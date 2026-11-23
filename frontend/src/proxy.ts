@@ -96,9 +96,9 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    // Keep API calls, Next internals, uploaded/static assets, and metadata off
+    // Keep API calls, the logged-in partner portal (/b2b), Next internals, uploaded/static assets, and metadata off
     // the redirect lookup path. `.html` is intentionally not excluded because
     // it is a common legacy URL suffix that may need redirecting.
-    "/((?!api|_next/static|_next/image|files|favicon\\.ico|robots\\.txt|sitemap\\.xml|site\\.webmanifest|.*\\.(?:avif|css|gif|ico|jpe?g|js|json|map|mp4|pdf|png|svg|webm|webp|woff2?|xml)$).*)",
+    "/((?!api|b2b(?:/|$)|_next/static|_next/image|files|favicon\\.ico|robots\\.txt|sitemap\\.xml|site\\.webmanifest|.*\\.(?:avif|css|gif|ico|jpe?g|js|json|map|mp4|pdf|png|svg|webm|webp|woff2?|xml)$).*)",
   ],
 };
