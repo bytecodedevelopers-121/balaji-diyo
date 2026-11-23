@@ -2,7 +2,7 @@ import { Request, Response } from 'express';
 import { B2BBookingService } from './b2b-booking.service';
 import {
   InstantBookingDto, OnRequestBookingDto, ListBookingsQueryDto, BookingParamsDto, CancelBookingDto, AmendBookingDto,
-  ApproveBookingDto, RejectBookingDto, ResolveAmendmentDto, AdminCancelDto,
+  ApproveBookingDto, RejectBookingDto, ResolveAmendmentDto, AdminCancelDto, PayBookingDto,
 } from './dto';
 import { SuccessResponseDto } from '../../common/dto/success-response.dto';
 import { ApiError } from '../../common/exceptions/api-error';
@@ -42,6 +42,18 @@ export class B2BBookingController {
     SuccessResponseDto.send(res, { message: 'Booking cancelled', data, req });
   };
 
+  paymentsDue = async (req: Request, res: Response) => {
+    const { partnerId } = partnerScope(req.user);
+    SuccessResponseDto.send(res, { message: 'Payments due retrieved', data: await this.service.paymentsDue(partnerId), req });
+  };
+
+  pay = async (req: Request, res: Response) => {
+    const { partnerId, userId } = partnerScope(req.user);
+    const { id } = BookingParamsDto.parse(req.params);
+    const data = await this.service.payFromWallet(partnerId, userId, id, PayBookingDto.parse(req.body));
+    SuccessResponseDto.send(res, { message: 'Payment recorded', data, req });
+  };
+
   amend = async (req: Request, res: Response) => {
     const { partnerId, userId } = partnerScope(req.user);
     const { id } = BookingParamsDto.parse(req.params);
@@ -57,6 +69,10 @@ const adminId = (req: Request): string => {
 
 export class B2BBookingAdminController {
   constructor(private service: B2BBookingService) {}
+
+  sweepPayments = async (req: Request, res: Response) => {
+    SuccessResponseDto.send(res, { message: 'Payment sweep completed', data: await this.service.sweepPayments(), req });
+  };
 
   list = async (req: Request, res: Response) => {
     const pagination = await this.service.listAdmin(ListBookingsQueryDto.parse(req.query));

@@ -13,6 +13,11 @@ export const TravellerDto = z.object({
   countryCode: z.string().trim().min(1).max(10),
   mobileNumber: text(30).optional(),
   passportNo: text(40).optional(),
+  // Pilgrim details (all optional at booking time; they can be completed later and are checked before departure)
+  passportExpiry: dateInput.optional(),
+  idType: z.enum(['PASSPORT', 'AADHAAR', 'VOTER_ID', 'NATIONAL_ID']).optional(),
+  emergencyContact: text(200).optional(),
+  dietary: text(60).optional(),
   isLead: z.boolean().optional(),
 });
 export type TravellerDtoType = z.infer<typeof TravellerDto>;
@@ -20,7 +25,9 @@ export type TravellerDtoType = z.infer<typeof TravellerDto>;
 export const CustomTravellerDto = TravellerDto.extend({ gender: z.string().trim().min(1).max(20) });
 
 const travellerList = z.array(TravellerDto).min(1).max(500);
-const FundingEnum = z.enum(['WALLET', 'CREDIT', 'WALLET_THEN_CREDIT']);
+const FundingEnum = z.enum(['WALLET', 'CREDIT', 'WALLET_THEN_CREDIT', 'TRANSFER']);
+// Paying part of an existing booking can only draw on the wallet/credit (transfers go through payment proofs).
+const PayFundingEnum = z.enum(['WALLET', 'CREDIT', 'WALLET_THEN_CREDIT']);
 const MarkupModeEnum = z.enum(['PER_PAX', 'TOTAL']);
 
 export const InstantBookingDto = z
@@ -89,13 +96,21 @@ export const ListBookingsQueryDto = z.object({
   page: z.coerce.number().int().min(1).default(1),
   perPage: z.coerce.number().int().min(1).max(100).default(10),
   kind: z.enum(['BOOKING', 'CUSTOM']).default('BOOKING'),
-  status: z.enum(['DRAFT', 'HELD', 'PENDING_APPROVAL', 'CONFIRMED', 'AMENDMENT_REQUESTED', 'CANCELLED', 'EXPIRED']).optional(),
+  status: z.enum(['DRAFT', 'HELD', 'PENDING_APPROVAL', 'PENDING_PAYMENT', 'CONFIRMED', 'AMENDMENT_REQUESTED', 'CANCELLED', 'EXPIRED', 'COMPLETED']).optional(),
+  paymentStatus: z.enum(['UNPAID', 'PARTIALLY_PAID', 'PAID', 'PARTIALLY_REFUNDED', 'REFUNDED']).optional(),
+  overdue: z.enum(['true', 'false']).optional().transform((v) => v === 'true'),
   partnerId: id.optional(), // admin only; ignored for partner calls
   q: text(100).optional(),
 });
 export type ListBookingsQueryDtoType = z.infer<typeof ListBookingsQueryDto>;
 
 export const BookingParamsDto = z.object({ id });
+
+export const PayBookingDto = z.object({
+  amount: moneyInput.refine((d) => d.gt(0), 'Amount must be greater than zero'),
+  fundingMethod: PayFundingEnum.default('WALLET'),
+});
+export type PayBookingDtoType = z.infer<typeof PayBookingDto>;
 
 export const ApproveBookingDto = z.object({
   note: text(1000).optional(),

@@ -78,7 +78,7 @@ export function RegisterWizard() {
       <ol className="my-6 flex flex-wrap items-center justify-center gap-2 text-sm">
         {STEPS.map((s, i) => (
           <li key={s} className="flex items-center gap-2">
-            <span className={`flex size-6 items-center justify-center rounded-full text-xs font-semibold ${i <= step ? "bg-neutral-900 text-white" : "bg-neutral-200 text-neutral-600"}`}>{i < step ? "✓" : i + 1}</span>
+            <span className={`flex size-6 items-center justify-center rounded-full text-xs font-semibold ${i <= step ? "bg-(--b2b-accent) text-white" : "bg-neutral-200 text-neutral-600"}`}>{i < step ? "✓" : i + 1}</span>
             <span className={i === step ? "font-semibold text-neutral-900" : "text-neutral-500"}>{s}</span>
             {i < STEPS.length - 1 && <span className="mx-1 h-px w-6 bg-neutral-300" />}
           </li>

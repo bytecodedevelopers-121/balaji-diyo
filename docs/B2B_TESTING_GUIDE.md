@@ -107,8 +107,16 @@ Staff screens are in the admin app, under the sidebar group **B2B Partners**. Pa
 4. Staff: **B2B Partners → partner → Wallet & credit → Record repayment** → utilisation drops and the alert re-arms below 50 %.
 
 ### F. Wallet top-up
+- **Pay by transfer (no gateway needed):** as `finance@himalaya-travels.example` (or an agency admin) → **Wallet → I paid by transfer**.
+  Pick the method, enter the reference (UTR / control number) and the amount, attach a receipt (PDF/JPG/PNG/WebP, ≤ 10 MB) → **Submit for verification**.
+  It appears under *Submitted payments* as **Awaiting verification**; the wallet does **not** change yet.
+  Then staff (Vite admin) → **B2B Partners → Payment verification** → **Review** → check the receipt, set *Amount actually received*
+  (less than submitted = part received) → **Approve & credit wallet** — or **Reject…** with a reason the agent will see.
+  Approval posts one immutable `WALLET_TOPUP` ledger entry keyed on the proof, so it can only credit once.
+  The same method + reference can't be submitted twice (a rejected one can be resubmitted). Max 10 proofs waiting per agency.
+  Set `B2B_PAYMENT_INSTRUCTIONS` (bank details etc.) to show them on the submit form.
 - **Real gateway:** Wallet → **Top up wallet** needs PACO configured (otherwise it says *"PACO payment gateway is not configured"* — expected).
-- **Without a gateway:** staff open the partner → **Adjust balance** (immutable ledger entry), or simulate a confirmed payment:
+- **Also without a gateway:** staff open the partner → **Adjust balance** (immutable ledger entry), or simulate a confirmed payment:
   insert a payment row for the partner, then `PATCH /api/payments/:id/status {"status":"SUCCESS"}` as staff (credits once, however often you repeat it — see §5).
 
 ### G. Settlements & statement
@@ -127,6 +135,36 @@ Approving, rejecting or cancelling the linked booking resolves its ticket automa
 update b2b_sla_tickets set "dueAt" = now() - interval '1 minute', "createdAt" = now() - interval '2 hours' where status = 'OPEN';
 ```
 The per-minute sweep moves it to **Escalated**, and later **Breached** once overdue by half its window (min. 1 h).
+
+### J. Pay by transfer: advance, balance, receipts (booking-level payments)
+1. Portal → **Catalog → package → Checkout**, choose **Pay by transfer**. The seats are booked at once and the booking is **Awaiting advance**.
+   The plan comes from the agency's tier (Gold = 30 % advance within 24 h, balance 30 days before departure; staff edit it under **B2B Partners → Tiers**).
+   If the departure is closer than the balance date, the whole price is due as the advance.
+2. Open the booking → **Payments**: *Pay from wallet / credit* (any amount up to what is due) and/or *I paid by transfer* (reference + receipt, scoped to this booking).
+3. Staff → **B2B Partners → Payment verification** → the receipt says *pays BA-…* → **Approve & apply to booking**. The money pays the booking directly (no wallet credit).
+   When the advance is covered the booking turns **Confirmed** (payment status stays *Partly paid* until the balance is in; then **Paid**).
+4. Booking status and payment status are separate: Awaiting advance → Confirmed → Completed, alongside Unpaid / Partly paid / Paid / (Partly) refunded / **Overdue**.
+5. Unpaid after the advance window → the booking is **released automatically** (seats returned, anything already paid refunded in full) unless a receipt is awaiting verification.
+   Balance reminders go out 30 / 15 / 7 days before the balance date and once when it is due. Staff can run the sweep now:
+   `POST /api/admin/b2b/bookings/sweep-payments` (the scheduler runs it every 10 minutes).
+6. Cancelling a part-paid booking applies the normal cancellation schedule; the refund (including money that came by transfer) goes back to the **wallet**.
+
+### K. Pilgrim details & documents
+- Booking → **Travellers**: *Edit details* (DOB, passport/ID no., expiry, emergency contact, dietary) and *Upload* (passport front/back, photo, ID proof, medical certificate). Details can be completed after booking, up to departure.
+- Rules: a passport must be valid **6 months after the trip ends** (blocked); Kailash-type trips need passport front + back + photo and warn at age 70+; Indian nationals can use an ID proof on other trips. "Strict" trips are those whose title contains a word from `B2B_STRICT_PACKAGE_KEYWORDS` (default `kailash`).
+- **Clients** (sidebar) lists pilgrims already booked (IDs masked); on checkout use *Fill from saved client*.
+- Staff see the same checklist in **Bookings → View**; **Departures & manifests** shows *pilgrims ready* per departure and downloads the manifest CSV.
+
+### L. Documents
+Booking → **Documents** (opens a print page — use *Print / save as PDF*): **Confirmation** (client-facing, agent letterhead, client price only), **Invoice** (company → agency, net price + payments + balance), **Travel voucher** (only once paid in full), and a **receipt** per payment.
+
+### M. Staff reports
+- **B2B Partners → Overview**: collected, receivable, overdue, payments awaiting verification, top agencies, departure fill.
+- **Bookings → Export CSV**, **Departures & manifests → Manifest CSV**.
+
+### N. Forgot password (agency users)
+Portal sign-in → *Forgot your password?* → email link (`B2B_PORTAL_URL/b2b/reset-password?token=…`, one use, 1 hour). Without SMTP configured the email is only logged; for a local test insert a token row
+(`sha256(token)` in `b2b_password_reset_tokens`) and open the link by hand.
 
 ## 4. Same flow with curl
 
@@ -213,6 +251,10 @@ Add endpoint `http://localhost:9000/`, **Send test**, then make/cancel a booking
 | `B2B_SECRET_ENCRYPTION_KEY` | encrypts webhook secrets at rest (falls back to `JWT_SECRET`) — set it in production |
 | `B2B_WEBHOOK_ALLOW_PRIVATE=true` | allow `http://localhost` webhook targets — **dev only** |
 | `B2B_WEBHOOK_BACKOFF_BASE_MS`, `B2B_WEBHOOK_TIMEOUT_MS` | speed up retries / shorten timeouts when testing |
+| `B2B_STRICT_PACKAGE_KEYWORDS`, `B2B_AGE_WARNING` | which trips need passport back page + age check (default `kailash`, age 70) |
+| `B2B_PORTAL_URL` | base URL used in password-reset emails |
+| `NEXT_PUBLIC_COMPANY_NAME` / `_EMAIL` / `_PHONE` / `_ADDRESS` / `_EMERGENCY` | operator details printed on invoices, receipts and vouchers |
+| `B2B_PAYMENT_INSTRUCTIONS` | text shown to agents on the *I paid by transfer* form (bank account, UPI id, …) |
 | `PACO_*` | real wallet top-ups (see `.env.example`); unset = top-up returns `503` |
 | `SMTP_*`, `BOOKING_ADMIN_EMAIL` | credit-alert and SLA emails (skipped when unset) |
 

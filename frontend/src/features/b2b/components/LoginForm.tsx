@@ -41,6 +41,7 @@ export function LoginForm() {
         <Input id="email" type="email" label="Email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
         <Input id="password" type="password" label="Password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
         <Btn type="submit" loading={loading} disabled={!email || !password} className="w-full">Sign in</Btn>
+        <p className="text-center text-sm"><Link href="/b2b/forgot-password" className="text-neutral-600 hover:underline">Forgot your password?</Link></p>
       </form>
       <p className="mt-5 text-center text-sm text-neutral-500">New agency? <Link href="/b2b/register" className="font-medium text-primary-600 hover:underline">Apply for a partner account</Link></p>
     </Card>

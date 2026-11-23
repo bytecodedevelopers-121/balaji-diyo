@@ -12,10 +12,10 @@ const prisma = new PrismaClient({
 
 // Lowest priorityOrder = entry tier assigned to new registrations.
 const tiers = [
-  { code: "BRONZE", name: "Bronze", priorityOrder: 1, defaultRateType: B2BRateType.COMMISSIONABLE, defaultCommissionPct: "8.00", defaultCreditLimit: "0", creditTermDays: 0, holdDurationMinutes: 30, slaResponseHours: 24 },
-  { code: "SILVER", name: "Silver", priorityOrder: 2, defaultRateType: B2BRateType.COMMISSIONABLE, defaultCommissionPct: "10.00", defaultCreditLimit: "5000", creditTermDays: 15, holdDurationMinutes: 60, slaResponseHours: 12 },
-  { code: "GOLD", name: "Gold", priorityOrder: 3, defaultRateType: B2BRateType.COMMISSIONABLE, defaultCommissionPct: "12.50", defaultCreditLimit: "20000", creditTermDays: 30, holdDurationMinutes: 120, slaResponseHours: 6 },
-  { code: "STRATEGIC", name: "Strategic", priorityOrder: 4, defaultRateType: B2BRateType.NET, defaultCommissionPct: "15.00", defaultCreditLimit: "50000", creditTermDays: 45, holdDurationMinutes: 240, slaResponseHours: 2 },
+  { code: "BRONZE", name: "Bronze", priorityOrder: 1, defaultRateType: B2BRateType.COMMISSIONABLE, defaultCommissionPct: "8.00", defaultCreditLimit: "0", creditTermDays: 0, holdDurationMinutes: 30, slaResponseHours: 24, advancePct: "50.00", balanceDueDays: 30, advanceWindowHours: 24 },
+  { code: "SILVER", name: "Silver", priorityOrder: 2, defaultRateType: B2BRateType.COMMISSIONABLE, defaultCommissionPct: "10.00", defaultCreditLimit: "5000", creditTermDays: 15, holdDurationMinutes: 60, slaResponseHours: 12, advancePct: "40.00", balanceDueDays: 30, advanceWindowHours: 24 },
+  { code: "GOLD", name: "Gold", priorityOrder: 3, defaultRateType: B2BRateType.COMMISSIONABLE, defaultCommissionPct: "12.50", defaultCreditLimit: "20000", creditTermDays: 30, holdDurationMinutes: 120, slaResponseHours: 6, advancePct: "30.00", balanceDueDays: 30, advanceWindowHours: 24 },
+  { code: "STRATEGIC", name: "Strategic", priorityOrder: 4, defaultRateType: B2BRateType.NET, defaultCommissionPct: "15.00", defaultCreditLimit: "50000", creditTermDays: 45, holdDurationMinutes: 240, slaResponseHours: 2, advancePct: "20.00", balanceDueDays: 30, advanceWindowHours: 24 },
 ];
 
 // Partner users need a Role row (User.roleId is required). It carries no

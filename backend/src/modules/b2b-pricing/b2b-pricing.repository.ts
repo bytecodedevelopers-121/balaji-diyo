@@ -7,7 +7,7 @@ export class B2BPricingRepository {
   findPartnerWithTier(partnerId: string) {
     return this.prisma.b2BPartner.findFirst({
       where: { id: partnerId, deletedAt: null },
-      select: { id: true, status: true, currency: true, tier: { select: { defaultRateType: true, defaultCommissionPct: true, holdDurationMinutes: true } } },
+      select: { id: true, status: true, currency: true, tier: { select: { defaultRateType: true, defaultCommissionPct: true, holdDurationMinutes: true, advancePct: true, balanceDueDays: true, advanceWindowHours: true } } },
     });
   }
 

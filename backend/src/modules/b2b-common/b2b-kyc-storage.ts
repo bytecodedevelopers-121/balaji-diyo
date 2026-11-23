@@ -5,7 +5,6 @@ import { PRIVATE_ROOT } from '../../config/storage';
 import { ApiError } from '../../common/exceptions/api-error';
 import { sanitizePathSegment } from '../../lib/sanitize';
 
-const KYC_ROOT = path.join(PRIVATE_ROOT, 'b2b-kyc');
 
 const EXT_BY_MIME: Record<string, string> = {
   'application/pdf': 'pdf',
@@ -33,11 +32,18 @@ export interface StoredKycFile {
   fileName: string;
 }
 
+/** Private, signature-checked document store. One instance per folder (KYC documents, payment receipts). */
 export class KycStorage {
+  private readonly root: string;
+
+  constructor(folder = 'b2b-kyc') {
+    this.root = path.join(PRIVATE_ROOT, folder);
+  }
+
   async save(partnerId: string, file: Express.Multer.File): Promise<StoredKycFile> {
     const ext = EXT_BY_MIME[file.mimetype];
     if (!ext || !hasValidSignature(file.mimetype, file.buffer)) {
-      throw new ApiError(400, 'Invalid KYC file. Allowed: PDF, JPG, PNG, WebP');
+      throw new ApiError(400, 'Invalid file. Allowed: PDF, JPG, PNG, WebP');
     }
     const key = `${sanitizePathSegment(partnerId)}/${randomUUID()}.${ext}`;
     const resolved = this.resolve(key);
@@ -49,8 +55,8 @@ export class KycStorage {
 
   /** Absolute path for a stored key, refusing anything that escapes the KYC folder. */
   resolve(key: string): string {
-    const resolved = path.resolve(KYC_ROOT, key);
-    if (!resolved.startsWith(KYC_ROOT + path.sep)) throw new ApiError(403, 'Access denied');
+    const resolved = path.resolve(this.root, key);
+    if (!resolved.startsWith(this.root + path.sep)) throw new ApiError(403, 'Access denied');
     return resolved;
   }
 

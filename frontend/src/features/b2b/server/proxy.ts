@@ -5,15 +5,21 @@ import { ACCESS_COOKIE, REFRESH_COOKIE, accessCookieOptions, backendUrl, refresh
 import { requireCsrfHeader } from "./csrf";
 
 // Only these backend areas are reachable from the browser through the portal.
-const PUBLIC_PATHS = new Set(["onboarding/register"]);
+const PUBLIC_PATHS = new Set(["onboarding/register", "auth/forgot-password", "auth/reset-password"]);
 const PASS_HEADERS = ["content-type", "content-disposition", "cache-control", "x-export-truncated", "retry-after"];
+
+/** Which backend area a proxy route reaches and, optionally, exactly which `path → methods` it may call. */
+export interface ProxyScope { base: string; allow?: Record<string, readonly string[]> }
+export const PARTNER_SCOPE: ProxyScope = { base: "/b2b" };
+/** The signed-in user's own profile and password only — never another user's. */
+export const ACCOUNT_SCOPE: ProxyScope = { base: "/users/me", allow: { profile: ["GET", "PATCH"], password: ["PATCH"] } };
 
 /**
  * Forwards a portal request to the Express API as `/b2b/<path>`, attaching the bearer token from the
  * httpOnly cookie. If the access token has expired it is refreshed once (and the new cookie is set on the
  * response). The backend remains the authority on tenancy and roles — the partner id comes from the token.
  */
-export async function proxyToBackend(request: Request, segments: string[]): Promise<Response> {
+export async function proxyToBackend(request: Request, segments: string[], scope: ProxyScope = PARTNER_SCOPE): Promise<Response> {
   const blocked = requireCsrfHeader(request);
   if (blocked) return blocked;
 
@@ -21,8 +27,11 @@ export async function proxyToBackend(request: Request, segments: string[]): Prom
   if (segments.some((s) => s === ".." || s === "." || s.includes("\\") || s.length === 0)) {
     return NextResponse.json({ status: "error", statusCode: 400, message: "Bad path" }, { status: 400 });
   }
+  if (scope.allow && !scope.allow[path]?.includes(request.method)) {
+    return NextResponse.json({ status: "error", statusCode: 404, message: "Not found" }, { status: 404 });
+  }
   const url = new URL(request.url);
-  const target = backendUrl(`/b2b/${path}${url.search}`);
+  const target = backendUrl(`${scope.base}/${path}${url.search}`);
   const isPublic = PUBLIC_PATHS.has(path);
 
   const jar = await cookies();

@@ -53,6 +53,10 @@ const tierFields = {
   creditTermDays: z.number().int().min(0).max(365),
   holdDurationMinutes: z.number().int().min(1).max(10_080),
   slaResponseHours: z.number().int().min(1).max(720),
+  // Pay-by-transfer plan
+  advancePct: z.number().min(1).max(100),
+  balanceDueDays: z.number().int().min(0).max(365),
+  advanceWindowHours: z.number().int().min(1).max(720),
   isActive: z.boolean(),
 };
 
@@ -66,6 +70,9 @@ export const CreateTierDto = z.object({
   creditTermDays: tierFields.creditTermDays.optional(),
   holdDurationMinutes: tierFields.holdDurationMinutes.optional(),
   slaResponseHours: tierFields.slaResponseHours.optional(),
+  advancePct: tierFields.advancePct.optional(),
+  balanceDueDays: tierFields.balanceDueDays.optional(),
+  advanceWindowHours: tierFields.advanceWindowHours.optional(),
   isActive: tierFields.isActive.optional(),
 });
 export type CreateTierDtoType = z.infer<typeof CreateTierDto>;

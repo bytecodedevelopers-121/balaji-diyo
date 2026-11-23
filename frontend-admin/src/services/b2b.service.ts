@@ -2,6 +2,11 @@ import api from "@/lib/axios";
 import type { ApiResponse, PaginatedResponse } from "@/types/api.types";
 import type { Departure } from "@/types/departure";
 import type {
+  DepartureReportRow,
+  PaymentProof,
+  PaymentStatus,
+  ReportOverview,
+  ProofStatus,
   RecordSettlementInput,
   SettlementOverviewRow,
   SettlementSummary,
@@ -64,6 +69,7 @@ function toTierPayload(t: Partial<B2BTier>) {
     ...(code !== undefined ? { code } : {}),
     ...(rest.defaultCommissionPct !== undefined ? { defaultCommissionPct: Number(rest.defaultCommissionPct) } : {}),
     ...(rest.defaultCreditLimit !== undefined ? { defaultCreditLimit: Number(rest.defaultCreditLimit) } : {}),
+    ...(rest.advancePct !== undefined ? { advancePct: Number(rest.advancePct) } : {}),
   };
 }
 
@@ -74,6 +80,22 @@ export async function openKycFile(url: string): Promise<void> {
   window.open(objectUrl, "_blank", "noopener");
   setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
 }
+
+/** Downloads an authenticated file (CSV etc.) — an <a href> can't send the bearer token. */
+export async function downloadFile(url: string, filename: string, params?: Record<string, string | undefined>): Promise<void> {
+  const res = await api.get<Blob>(url, { responseType: "blob", params });
+  const objectUrl = URL.createObjectURL(res.data);
+  const a = document.createElement("a");
+  a.href = objectUrl;
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(objectUrl), 10_000);
+}
+
+export const b2bReportService = {
+  overview: (params?: { from?: string; to?: string }) => api.get<ApiResponse<ReportOverview>>("/admin/b2b/reports/overview", { params }).then((r) => r.data),
+  departures: (params?: { from?: string; to?: string; packageId?: string }) => api.get<ApiResponse<DepartureReportRow[]>>("/admin/b2b/reports/departures", { params }).then((r) => r.data),
+};
 
 // ── Phase 2 ─────────────────────────────────────────────────────────────────
 
@@ -101,7 +123,7 @@ export const b2bAllotmentService = {
 // ── Phase 3 ─────────────────────────────────────────────────────────────────
 
 export const b2bAdminBookingService = {
-  list: (params?: { page?: number; perPage?: number; kind?: "BOOKING" | "CUSTOM"; status?: BookingStatus; partnerId?: string; q?: string }) =>
+  list: (params?: { page?: number; perPage?: number; kind?: "BOOKING" | "CUSTOM"; status?: BookingStatus; paymentStatus?: PaymentStatus; overdue?: boolean; partnerId?: string; q?: string }) =>
     api.get<ApiResponse<PaginatedResponse<AnyB2BBooking>>>("/admin/b2b/bookings", { params }).then((r) => r.data),
 
   get: (id: string) => api.get<ApiResponse<AnyB2BBooking>>(`/admin/b2b/bookings/${id}`).then((r) => r.data),
@@ -129,6 +151,17 @@ export const b2bAdminBookingService = {
 // ── Phase 4 ─────────────────────────────────────────────────────────────────
 
 export interface Period { from?: string; to?: string }
+
+export const b2bPaymentProofService = {
+  list: (params?: { page?: number; perPage?: number; status?: ProofStatus; q?: string; partnerId?: string }) =>
+    api.get<ApiResponse<PaginatedResponse<PaymentProof>>>("/admin/b2b/payment-proofs", { params }).then((r) => r.data),
+
+  approve: (id: string, data: { receivedAmount?: number; note?: string }) =>
+    api.post<ApiResponse<PaymentProof>>(`/admin/b2b/payment-proofs/${id}/approve`, data).then((r) => r.data),
+
+  reject: (id: string, reason: string) =>
+    api.post<ApiResponse<PaymentProof>>(`/admin/b2b/payment-proofs/${id}/reject`, { reason }).then((r) => r.data),
+};
 
 export const b2bSettlementService = {
   adminOverview: (p: Period & { page?: number; perPage?: number }) =>

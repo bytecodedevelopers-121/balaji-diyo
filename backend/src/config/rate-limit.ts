@@ -41,6 +41,15 @@ export const b2bRegisterLimiter = rateLimit({
   message: rateLimitResponse("Too many registration attempts, please try again later."),
 });
 
+/** Anonymous password-reset requests / attempts */
+export const b2bPasswordResetLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 20,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: rateLimitResponse("Too many attempts, please try again later."),
+});
+
 /**
  * Throttles repeated invalid API keys per IP. Only 401s count, so a legitimate client that
  * hits its own per-key limit (429) is never locked out here.

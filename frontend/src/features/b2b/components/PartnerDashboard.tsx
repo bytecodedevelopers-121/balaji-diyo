@@ -2,12 +2,14 @@
 
 import { useState } from "react";
 import { errorMessage, portal, useAction, useQuery } from "../lib/api";
-import { docTypeLabel, formatDate, formatMoney } from "../lib/format";
+import { docTypeLabel, formatDate, formatDateTime, formatMoney } from "../lib/format";
 import { PartnerStatusBadge, RoleBadge } from "./badges";
 import { KycFilePicker, newKycRow, validateKycRows, type KycRow } from "./KycFilePicker";
-import { Alert, Badge, Btn, Card, Centered, PageHeader, Spinner } from "./ui";
+import Link from "next/link";
+import { AlertTriangle, CreditCard, Gauge, Hourglass, Wallet } from "lucide-react";
+import { Alert, Badge, Btn, Card, Centered, PageHeader, Spinner, StatCard } from "./ui";
 import { useIsPartnerAdmin } from "./session";
-import type { MyPartner } from "../types";
+import type { MyPartner, PaymentsDue } from "../types";
 
 function StatusBanner({ p }: { p: MyPartner }) {
   switch (p.status) {
@@ -18,13 +20,10 @@ function StatusBanner({ p }: { p: MyPartner }) {
   }
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
-  return <div className="rounded-xl border border-neutral-200 p-4"><p className="text-xs font-medium uppercase tracking-wide text-neutral-500">{label}</p><p className="mt-1 text-xl font-semibold text-neutral-900">{value}</p></div>;
-}
-
 export function PartnerDashboard() {
   const isAdmin = useIsPartnerAdmin();
   const { data: p, error, loading, reload } = useQuery<MyPartner>("partner-me", () => portal.get<MyPartner>("partner/me"));
+  const dues = useQuery<PaymentsDue>(p?.status === "ACTIVE" ? "payments-due" : null, () => portal.get("payments/due"), { refetchMs: 60_000 });
   const [rows, setRows] = useState<KycRow[]>([newKycRow()]);
   const [formError, setFormError] = useState<string | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
@@ -58,12 +57,41 @@ export function PartnerDashboard() {
         </div>
         {p.status === "ACTIVE" ? (
           <div className="grid gap-3 sm:grid-cols-3">
-            <Stat label="Wallet balance" value={formatMoney(w.walletBalance, w.currency)} />
-            <Stat label="Credit available" value={formatMoney(w.creditAvailable, w.currency)} />
-            <Stat label="Credit used / limit" value={`${formatMoney(w.creditUsed, w.currency)} / ${formatMoney(w.creditLimit, w.currency)}`} />
+            <StatCard label="Wallet balance" tone="blue" icon={Wallet} value={formatMoney(w.walletBalance, w.currency)} />
+            <StatCard label="Credit available" tone="green" icon={CreditCard} value={formatMoney(w.creditAvailable, w.currency)} />
+            <StatCard label="Credit used / limit" tone="amber" icon={Gauge} value={`${formatMoney(w.creditUsed, w.currency)} / ${formatMoney(w.creditLimit, w.currency)}`} />
           </div>
         ) : <p className="text-sm text-neutral-500">Wallet and credit details appear here once your agency is active.</p>}
       </Card>
+
+      {p.status === "ACTIVE" && dues.data && (
+        <Card>
+          <h2 className="mb-3 font-semibold text-neutral-900">Payments due</h2>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <StatCard label="Outstanding" tone="amber" icon={Hourglass} value={formatMoney(dues.data.outstandingTotal, w.currency)} note={`${dues.data.bookingsOwing} booking${dues.data.bookingsOwing === 1 ? "" : "s"} with a balance`} />
+            <StatCard label="Due in 7 days" tone="blue" icon={CreditCard} value={String(dues.data.dueWithin7Days)} />
+            <StatCard label="Overdue" tone={dues.data.overdueCount > 0 ? "red" : "green"} icon={AlertTriangle} value={String(dues.data.overdueCount)} />
+          </div>
+          {dues.data.upcoming.length > 0 ? (
+            <div className="mt-4 overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead><tr className="text-xs uppercase tracking-wide text-neutral-500"><th className="py-1.5 pr-3">Booking</th><th className="pr-3">Trip</th><th className="pr-3">Pay by</th><th className="pr-3 text-right">Amount</th><th /></tr></thead>
+                <tbody className="divide-y divide-neutral-100">
+                  {dues.data.upcoming.map((d) => (
+                    <tr key={d.id}>
+                      <td className="py-2 pr-3 font-mono text-xs">{d.reference}</td>
+                      <td className="pr-3 text-neutral-700">{d.packageTitle ?? "—"} <span className="text-neutral-400">· {formatDate(d.startDate)}</span></td>
+                      <td className={`pr-3 ${d.overdue ? "font-medium text-red-600" : ""}`}>{d.dueAt ? (d.status === "PENDING_PAYMENT" ? formatDateTime(d.dueAt) : formatDate(d.dueAt)) : "—"}{d.overdue ? " · overdue" : ""}</td>
+                      <td className="pr-3 text-right font-medium">{formatMoney(d.amountDue, w.currency)}</td>
+                      <td className="text-right"><Link href={`/b2b/bookings/${d.id}`} className="text-(--b2b-accent) hover:underline">Pay</Link></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : <p className="mt-3 text-sm text-neutral-500">Nothing is owed — you&apos;re all paid up.</p>}
+        </Card>
+      )}
 
       <Card>
         <h2 className="mb-3 font-semibold text-neutral-900">KYC documents</h2>

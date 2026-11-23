@@ -1,0 +1,37 @@
+import { z } from 'zod';
+import { dateInput } from '../../b2b-common/b2b-inputs';
+
+const text = (max: number) => z.string().trim().max(max);
+
+export const UpdateTravellerDto = z
+  .object({
+    fullName: z.string().trim().min(1).max(150),
+    gender: text(20),
+    email: z.string().trim().email().max(254),
+    dateOfBirth: dateInput.nullable(),
+    nationality: z.string().trim().min(2).max(80),
+    countryCode: z.string().trim().min(1).max(10),
+    mobileNumber: text(30),
+    passportNo: text(40),
+    passportExpiry: dateInput.nullable(),
+    idType: z.enum(['PASSPORT', 'AADHAAR', 'VOTER_ID', 'NATIONAL_ID']).nullable(),
+    emergencyContact: text(200),
+    dietary: text(60),
+  })
+  .partial()
+  .refine((v) => Object.values(v).some((x) => x !== undefined), { message: 'Provide at least one field to change' });
+export type UpdateTravellerDtoType = z.infer<typeof UpdateTravellerDto>;
+
+export const DOC_TYPES = ['PASSPORT_FRONT', 'PASSPORT_BACK', 'PHOTO', 'ID_PROOF', 'MEDICAL_CERT', 'OTHER'] as const;
+export const UploadDocumentDto = z.object({ docType: z.enum(DOC_TYPES) });
+
+const id = z.string().min(1).max(64);
+export const TravellerParamsDto = z.object({ id, travellerId: id });
+export const DocumentParamsDto = z.object({ id, travellerId: id, docId: id });
+export const ClientParamsDto = z.object({ id });
+export const ClientsQueryDto = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  perPage: z.coerce.number().int().min(1).max(100).default(20),
+  q: text(100).optional(),
+});
+export type ClientsQueryDtoType = z.infer<typeof ClientsQueryDto>;

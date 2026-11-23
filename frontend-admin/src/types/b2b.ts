@@ -23,6 +23,9 @@ export interface B2BTier {
   creditTermDays: number;
   holdDurationMinutes: number;
   slaResponseHours: number;
+  advancePct: string;
+  balanceDueDays: number;
+  advanceWindowHours: number;
   isActive: boolean;
   _count?: { partners: number };
 }
@@ -313,8 +316,9 @@ export interface AdminAllotment {
 
 // ── Phase 3: bookings, wallet, ledger ──────────────────────────────────────
 
-export type BookingStatus = "DRAFT" | "HELD" | "PENDING_APPROVAL" | "CONFIRMED" | "AMENDMENT_REQUESTED" | "CANCELLED" | "EXPIRED";
-export type FundingMethod = "WALLET" | "CREDIT" | "WALLET_THEN_CREDIT";
+export type BookingStatus = "DRAFT" | "HELD" | "PENDING_APPROVAL" | "PENDING_PAYMENT" | "CONFIRMED" | "AMENDMENT_REQUESTED" | "CANCELLED" | "EXPIRED" | "COMPLETED";
+export type PaymentStatus = "UNPAID" | "PARTIALLY_PAID" | "PAID" | "PARTIALLY_REFUNDED" | "REFUNDED";
+export type FundingMethod = "WALLET" | "CREDIT" | "WALLET_THEN_CREDIT" | "TRANSFER";
 export type LedgerEntryType = "WALLET_TOPUP" | "BOOKING_DEBIT" | "CREDIT_LINE_DRAW" | "CREDIT_LINE_REPAYMENT" | "REFUND_CREDIT" | "COMMISSION_CREDIT" | "ADJUSTMENT";
 
 export interface LedgerEntry {
@@ -352,7 +356,38 @@ export interface BookingTraveller {
   countryCode: string;
   mobileNumber: string | null;
   passportNo: string | null;
+  dateOfBirth?: string | null;
+  passportExpiry?: string | null;
+  idType?: IdType | null;
+  emergencyContact?: string | null;
+  dietary?: string | null;
   isLead: boolean;
+  // Computed by the API for this trip
+  documents?: TravellerDocument[];
+  requiredDocs?: TravellerDocType[];
+  missingDocs?: TravellerDocType[];
+  issues?: { code: string; severity: "blocker" | "warning"; message: string }[];
+}
+
+export type IdType = "PASSPORT" | "AADHAAR" | "VOTER_ID" | "NATIONAL_ID";
+export type TravellerDocType = "PASSPORT_FRONT" | "PASSPORT_BACK" | "PHOTO" | "ID_PROOF" | "MEDICAL_CERT" | "OTHER";
+export const TRAVELLER_DOC_LABELS: Record<TravellerDocType, string> = {
+  PASSPORT_FRONT: "Passport (photo page)", PASSPORT_BACK: "Passport (back page)", PHOTO: "Photo (white background)", ID_PROOF: "ID proof (Aadhaar / voter ID)", MEDICAL_CERT: "Medical certificate", OTHER: "Other document",
+};
+export interface TravellerDocument { id: string; travellerId: string; docType: TravellerDocType; fileName: string; createdAt: string }
+
+export interface SavedClient {
+  id: string;
+  fullName: string;
+  email: string;
+  mobileNumber: string | null;
+  nationality: string;
+  idType: IdType | null;
+  idMasked: string | null;
+  passportExpiry: string | null;
+  passportExpiringSoon: boolean;
+  trips: number;
+  lastTrip: { title: string | null; startDate: string };
 }
 
 export interface BookingAmendment {
@@ -396,6 +431,18 @@ export interface B2BBooking {
   agentMarkup: string | null;
   commissionAmount: string | null;
   netPayable: string | null;
+  // Payment tracking (separate from the booking status)
+  paymentStatus: PaymentStatus | null;
+  amountPaid: string;
+  advanceRequired: string | null;
+  advanceDueAt: string | null;
+  balanceDueAt: string | null;
+  outstanding: string;
+  advanceOutstanding: string;
+  overdue: boolean;
+  payments?: BookingPayment[];
+  proofs?: BookingProofLite[];
+  docsReady?: { ready: number; total: number };
   travellers: BookingTraveller[];
   invoice: { id: string; invoiceAmount: string; invoicePayType: string; invoiceStatus: number; invoiceNote: string | null; transactionCode: string } | null;
   amendments: BookingAmendment[];
@@ -534,4 +581,92 @@ export interface SlaTicket {
   /** Internal; only present in admin responses. */
   notes?: string | null;
   partner?: { id: string; partnerCode: string; legalName: string };
+}
+
+// ── Manual payment proofs (pay by transfer, verified by finance staff) ──
+export const PAYMENT_METHODS = [
+  { value: "BANK_TRANSFER", label: "Bank transfer" },
+  { value: "UPI", label: "UPI" },
+  { value: "IME_REMITTANCE", label: "IME / IndoNepal remittance" },
+  { value: "ESEWA", label: "eSewa" },
+  { value: "KHALTI", label: "Khalti" },
+  { value: "FONEPAY", label: "Fonepay" },
+  { value: "OTHER", label: "Other" },
+] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number]["value"];
+export type ProofStatus = "PENDING" | "APPROVED" | "REJECTED";
+
+export interface PaymentProof {
+  id: string;
+  partnerId: string;
+  method: PaymentMethod;
+  referenceNo: string;
+  amount: string;
+  currency: string;
+  transferredAt: string | null;
+  note: string | null;
+  fileName: string;
+  status: ProofStatus;
+  receivedAmount: string | null;
+  reviewedAt: string | null;
+  reviewNote: string | null;
+  createdAt: string;
+  bookingId?: string | null;
+  bookingRef?: string | null;
+  partner?: { id: string; partnerCode: string; legalName: string; tradeName: string | null };
+}
+
+export interface BookingPayment {
+  id: string;
+  receiptNo: string;
+  direction: "IN" | "OUT";
+  source: "WALLET" | "CREDIT" | "MANUAL";
+  amount: string;
+  currency: string;
+  note: string | null;
+  createdAt: string;
+}
+
+export interface BookingProofLite {
+  id: string;
+  method: PaymentMethod;
+  referenceNo: string;
+  amount: string;
+  currency: string;
+  status: ProofStatus;
+  receivedAmount: string | null;
+  reviewNote: string | null;
+  createdAt: string;
+  fileName: string;
+}
+
+export interface PaymentsDue {
+  outstandingTotal: string;
+  bookingsOwing: number;
+  overdueCount: number;
+  dueWithin7Days: number;
+  upcoming: { id: string; reference: string; packageTitle: string | null; status: BookingStatus; startDate: string; dueAt: string | null; amountDue: string; outstanding: string; overdue: boolean }[];
+}
+
+// ── Reports ──
+export interface ReportOverview {
+  period: { from: string; to: string };
+  partners: Partial<Record<B2BPartnerStatus, number>>;
+  bookings: { status: BookingStatus | null; count: number; travellers: number; netPayable: string }[];
+  money: { collected: string; receivable: string; overdue: string; overdueBookings: number; awaitingVerification: { count: number; amount: string } };
+  topPartners: { partnerId: string | null; legalName: string; partnerCode: string; bookings: number; travellers: number; netPayable: string; paid: string; outstanding: string }[];
+  departureFill: { id: string; packageTitle: string; departureDate: string; totalSeats: number | null; booked: number; held: number }[];
+}
+
+export interface DepartureReportRow {
+  id: string;
+  packageTitle: string;
+  departureDate: string;
+  totalSeats: number | null;
+  booked: number;
+  held: number;
+  b2bBookings: number;
+  pilgrims: number;
+  pilgrimsReady: number;
+  outstanding: string;
 }

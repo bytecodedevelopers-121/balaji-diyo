@@ -165,6 +165,14 @@ export const uploadPrivate = multer({
 
 // ── B2B KYC upload — memory storage; B2B KycStorage verifies file signatures and writes to private disk ──
 
+// ── B2B payment receipt — one proof file per submission, same memory + signature-check pipeline ──
+
+export const uploadPaymentProof = multer({
+  storage: multer.memoryStorage(),
+  fileFilter: documentFilter,
+  limits: { fileSize: 10 * 1024 * 1024, files: 1 },
+});
+
 export const uploadKyc = multer({
   storage: multer.memoryStorage(),
   fileFilter: documentFilter,

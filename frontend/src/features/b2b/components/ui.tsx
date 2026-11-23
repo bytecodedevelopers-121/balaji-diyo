@@ -3,6 +3,7 @@
 import { forwardRef, useEffect, useId, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
+import { ArrowLeft, ChevronLeft, ChevronRight, Search, X, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 // ── layout ────────────────────────────────────────────────────────────────
@@ -10,15 +11,55 @@ export function Card({ children, className }: { children: ReactNode; className?:
   return <div className={cn("rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm", className)}>{children}</div>;
 }
 
-export function PageHeader({ title, back, action, subtitle }: { title: string; back?: { href: string; label: string }; action?: ReactNode; subtitle?: string }) {
+export interface Crumb { label: string; href?: string }
+
+export function PageHeader({ title, back, crumbs, action, subtitle }: { title: string; back?: { href: string; label: string }; crumbs?: Crumb[]; action?: ReactNode; subtitle?: string }) {
   return (
     <div className="mb-6">
-      {back && <Link href={back.href} className="mb-1 inline-block text-sm text-neutral-500 hover:text-neutral-800">← {back.label}</Link>}
+      {(back || (crumbs && crumbs.length > 0)) && (
+        <div className="mb-1.5 flex items-center gap-2 text-sm text-neutral-500">
+          {back && <Link href={back.href} aria-label={`Back to ${back.label}`} className="inline-flex items-center text-neutral-400 hover:text-neutral-700"><ArrowLeft className="size-4" /></Link>}
+          {crumbs && crumbs.length > 0 ? (
+            <nav aria-label="Breadcrumb" className="flex items-center gap-1.5">
+              {crumbs.map((c, i) => (
+                <span key={i} className="flex items-center gap-1.5">
+                  {c.href ? <Link href={c.href} className="hover:text-neutral-800">{c.label}</Link> : <span className="text-neutral-700">{c.label}</span>}
+                  {i < crumbs.length - 1 && <span className="text-neutral-300">/</span>}
+                </span>
+              ))}
+            </nav>
+          ) : back && <Link href={back.href} className="hover:text-neutral-800">{back.label}</Link>}
+        </div>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold text-neutral-900">{title}</h1>
         {action && <div className="flex items-center gap-2">{action}</div>}
       </div>
       {subtitle && <p className="mt-1 text-sm text-neutral-500">{subtitle}</p>}
+    </div>
+  );
+}
+
+const TONE = {
+  blue: ["border-blue-100 bg-blue-50/50", "bg-blue-100/70 text-blue-700"],
+  green: ["border-green-100 bg-green-50/50", "bg-green-100/70 text-green-700"],
+  amber: ["border-amber-100 bg-amber-50/50", "bg-amber-100/70 text-amber-700"],
+  red: ["border-red-100 bg-red-50/50", "bg-red-100/70 text-red-700"],
+  slate: ["border-slate-200 bg-white", "bg-slate-100 text-slate-600"],
+} as const;
+
+/** Headline number with an optional icon and a small note underneath. */
+export function StatCard({ label, value, icon: Icon, tone = "slate", note }: { label: string; value: ReactNode; icon?: LucideIcon; tone?: keyof typeof TONE; note?: ReactNode }) {
+  return (
+    <div className={cn("rounded-xl border p-4 shadow-xs", TONE[tone][0])}>
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-xs font-semibold uppercase tracking-wide text-neutral-500">{label}</p>
+          <p className="mt-1 text-2xl font-bold tracking-tight text-neutral-900">{value}</p>
+        </div>
+        {Icon && <span aria-hidden="true" className={cn("shrink-0 rounded-lg p-2", TONE[tone][1])}><Icon className="size-5" /></span>}
+      </div>
+      {note && <p className="mt-1.5 text-xs text-neutral-500">{note}</p>}
     </div>
   );
 }
@@ -57,7 +98,7 @@ export const Badge = ({ label, color = "gray" }: { label: string; color?: BadgeC
 
 // ── controls ──────────────────────────────────────────────────────────────
 const VARIANT = {
-  primary: "bg-neutral-900 text-white hover:bg-neutral-700",
+  primary: "bg-(--b2b-accent) text-white hover:bg-(--b2b-accent-strong)",
   secondary: "bg-neutral-100 text-neutral-900 hover:bg-neutral-200",
   outline: "border border-neutral-300 text-neutral-800 hover:bg-neutral-50",
   danger: "bg-red-600 text-white hover:bg-red-700",
@@ -80,7 +121,7 @@ export function Btn({ variant = "primary", size = "md", loading, className, chil
 
 interface FieldShell { label?: string; error?: string; hint?: string; required?: boolean }
 const fieldClass = (error?: string) =>
-  cn("w-full rounded-lg border bg-white px-3 py-2 text-sm text-neutral-900 outline-none transition-colors placeholder:text-neutral-400 focus:ring-2 disabled:cursor-not-allowed disabled:bg-neutral-50", error ? "border-red-400 focus:ring-red-300" : "border-neutral-300 focus:border-primary-500 focus:ring-primary-200");
+  cn("w-full rounded-lg border bg-white px-3 py-2 text-sm text-neutral-900 outline-none transition-colors placeholder:text-neutral-400 focus:ring-2 disabled:cursor-not-allowed disabled:bg-neutral-50", error ? "border-red-400 focus:ring-red-300" : "border-neutral-300 focus:border-(--b2b-accent) focus:ring-(--b2b-accent)/25");
 
 function Shell({ label, error, hint, required, id, children }: FieldShell & { id?: string; children: ReactNode }) {
   return (
@@ -142,16 +183,22 @@ export function Modal({ open, onClose, title, children, footer, wide }: { open: 
 // ── table ─────────────────────────────────────────────────────────────────
 export interface Column<T> { key: string; header: string; render: (row: T) => ReactNode }
 
-export function DataTable<T>({ columns, rows, loading, empty = "Nothing here yet", onRowClick }: { columns: Column<T>[]; rows: T[]; loading?: boolean; empty?: string; onRowClick?: (row: T) => void }) {
+export function DataTable<T>({ columns, rows, loading, empty = "Nothing here yet", emptyAction, skeletonRows = 5, onRowClick }: { columns: Column<T>[]; rows: T[]; loading?: boolean; empty?: string; emptyAction?: ReactNode; skeletonRows?: number; onRowClick?: (row: T) => void }) {
   return (
-    <div className="overflow-x-auto rounded-2xl border border-neutral-200 bg-white">
+    <div className="overflow-x-auto rounded-xl border border-neutral-200 bg-white">
       <table className="w-full min-w-[640px] text-left text-sm">
-        <thead className="bg-neutral-900"><tr>{columns.map((c) => <th key={c.key} className="whitespace-nowrap px-4 py-3 text-xs font-semibold uppercase tracking-wide text-white">{c.header}</th>)}</tr></thead>
+        <thead className="bg-(--b2b-accent)"><tr>{columns.map((c) => <th key={c.key} scope="col" className="whitespace-nowrap px-4 py-3 text-xs font-semibold uppercase tracking-wide text-white">{c.header}</th>)}</tr></thead>
         <tbody className="divide-y divide-neutral-100">
-          {loading ? <tr><td colSpan={columns.length} className="px-4 py-10 text-center"><Spinner /></td></tr>
-            : rows.length === 0 ? <tr><td colSpan={columns.length} className="px-4 py-10 text-center text-neutral-500">{empty}</td></tr>
+          {loading && rows.length === 0 ? Array.from({ length: skeletonRows }, (_, r) => (
+            <tr key={r} aria-hidden="true">{columns.map((c) => <td key={c.key} className="px-4 py-3"><div className="h-4 animate-pulse rounded bg-neutral-100" /></td>)}</tr>
+          ))
+            : rows.length === 0 ? <tr><td colSpan={columns.length} className="px-4 py-12 text-center"><p className="text-neutral-500">{empty}</p>{emptyAction && <div className="mt-3 flex justify-center">{emptyAction}</div>}</td></tr>
             : rows.map((row, i) => (
-              <tr key={i} className={cn("hover:bg-neutral-50", onRowClick && "cursor-pointer")} onClick={onRowClick ? () => onRowClick(row) : undefined}>
+              <tr
+                key={i}
+                className={cn("hover:bg-neutral-50", loading && "opacity-60", onRowClick && "cursor-pointer")}
+                onClick={onRowClick ? () => onRowClick(row) : undefined}
+              >
                 {columns.map((c) => <td key={c.key} className="px-4 py-3">{c.render(row)}</td>)}
               </tr>
             ))}
@@ -161,13 +208,55 @@ export function DataTable<T>({ columns, rows, loading, empty = "Nothing here yet
   );
 }
 
-export function Pager({ page, totalPages, onChange }: { page: number; totalPages: number; onChange: (p: number) => void }) {
-  if (totalPages <= 1) return null;
+const PER_PAGE_OPTIONS = [10, 25, 50];
+
+function pageNumbers(page: number, totalPages: number): (number | "gap")[] {
+  if (totalPages <= 5) return Array.from({ length: totalPages }, (_, i) => i + 1);
+  const keep = [...new Set([1, totalPages, page, Math.max(1, page - 1), Math.min(totalPages, page + 1)])].sort((a, b) => a - b);
+  const out: (number | "gap")[] = [];
+  keep.forEach((p, i) => { if (i > 0 && p - keep[i - 1] > 1) out.push("gap"); out.push(p); });
+  return out;
+}
+
+/** Numbered pagination. Pass `total` for the "x–y of n" label and `onPerPageChange` for the page-size picker. */
+export function Pager({ page, totalPages, onChange, total, perPage, onPerPageChange }: { page: number; totalPages: number; onChange: (p: number) => void; total?: number; perPage?: number; onPerPageChange?: (n: number) => void }) {
+  if (totalPages <= 1 && !onPerPageChange) return null;
+  const from = total !== undefined && perPage ? Math.min(total, (page - 1) * perPage + 1) : null;
+  const to = total !== undefined && perPage ? Math.min(total, page * perPage) : null;
+  const btn = "inline-flex size-8 items-center justify-center rounded-lg text-sm font-medium disabled:cursor-not-allowed disabled:opacity-40";
   return (
-    <div className="mt-4 flex items-center justify-end gap-3 text-sm text-neutral-600">
-      <Btn variant="outline" size="sm" disabled={page <= 1} onClick={() => onChange(page - 1)}>Previous</Btn>
-      <span>Page {page} of {totalPages}</span>
-      <Btn variant="outline" size="sm" disabled={page >= totalPages} onClick={() => onChange(page + 1)}>Next</Btn>
+    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm text-neutral-600">
+      <div className="flex items-center gap-3">
+        {from !== null && to !== null && total !== undefined && <span>{total === 0 ? "0 results" : `${from}–${to} of ${total}`}</span>}
+        {onPerPageChange && perPage && (
+          <label className="flex items-center gap-1.5">
+            <span className="text-neutral-500">Per page</span>
+            <select value={perPage} onChange={(e) => onPerPageChange(Number(e.target.value))} className="rounded-lg border border-neutral-300 bg-white px-2 py-1 text-sm">
+              {PER_PAGE_OPTIONS.map((n) => <option key={n} value={n}>{n}</option>)}
+            </select>
+          </label>
+        )}
+      </div>
+      {totalPages > 1 && (
+        <nav aria-label="Pagination" className="flex items-center gap-1">
+          <button type="button" aria-label="Previous page" className={cn(btn, "border border-neutral-300 hover:bg-neutral-50")} disabled={page <= 1} onClick={() => onChange(page - 1)}><ChevronLeft className="size-4" /></button>
+          {pageNumbers(page, totalPages).map((p, i) => p === "gap"
+            ? <span key={`g${i}`} className="px-1 text-neutral-400">…</span>
+            : <button key={p} type="button" aria-current={p === page ? "page" : undefined} className={cn(btn, p === page ? "bg-(--b2b-accent) text-white" : "hover:bg-neutral-100")} onClick={() => onChange(p)}>{p}</button>)}
+          <button type="button" aria-label="Next page" className={cn(btn, "border border-neutral-300 hover:bg-neutral-50")} disabled={page >= totalPages} onClick={() => onChange(page + 1)}><ChevronRight className="size-4" /></button>
+        </nav>
+      )}
+    </div>
+  );
+}
+
+/** Search box with a clear button; the caller owns debouncing. */
+export function SearchInput({ value, onChange, placeholder = "Search…", label = "Search", className }: { value: string; onChange: (v: string) => void; placeholder?: string; label?: string; className?: string }) {
+  return (
+    <div className={cn("relative", className)}>
+      <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-neutral-400" />
+      <input aria-label={label} type="search" value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} className={cn(fieldClass(), "pl-9 pr-9 [&::-webkit-search-cancel-button]:hidden")} />
+      {value && <button type="button" aria-label="Clear search" onClick={() => onChange("")} className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-neutral-400 hover:text-neutral-700"><X className="size-4" /></button>}
     </div>
   );
 }

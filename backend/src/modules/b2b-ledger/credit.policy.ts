@@ -1,6 +1,6 @@
 import { Dec, ZERO, round2 } from '../b2b-common/b2b-money';
 import { ApiError } from '../../common/exceptions/api-error';
-import type { FundingMethod, FundingPlan, LockedPartner } from './ledger.types';
+import type { FundingMethod, FundingPlan, ImmediateFunding, LockedPartner } from './ledger.types';
 
 /** Alert when credit use reaches 80% of the limit; re-arm once it falls below 50% (or the limit is raised enough to drop under 80%). */
 export const CREDIT_ALERT_THRESHOLD = new Dec('0.80');
@@ -37,7 +37,7 @@ export const availableCredit = (p: Pick<LockedPartner, 'creditLimit' | 'creditUs
  *  - WALLET_THEN_CREDIT: spend the wallet first, draw the remainder on credit.
  * Throws 402 when the chosen source(s) can't cover it. Nothing is mutated here.
  */
-export const planFunding = (method: FundingMethod, partner: LockedPartner, amount: Dec): FundingPlan => {
+export const planFunding = (method: ImmediateFunding, partner: LockedPartner, amount: Dec): FundingPlan => {
   const credit = availableCredit(partner);
   if (method === 'WALLET') {
     if (partner.walletBalance.lt(amount)) throw new ApiError(402, 'Insufficient wallet balance');
@@ -58,7 +58,7 @@ export const planFunding = (method: FundingMethod, partner: LockedPartner, amoun
 };
 
 export const paymentOptionsCode = (method: FundingMethod): string =>
-  method === 'WALLET' ? 'B2B_WALLET' : method === 'CREDIT' ? 'B2B_CREDIT' : 'B2B_SPLIT';
+  method === 'WALLET' ? 'B2B_WALLET' : method === 'CREDIT' ? 'B2B_CREDIT' : method === 'TRANSFER' ? 'B2B_TRANSFER' : 'B2B_SPLIT';
 
 export const fundingFromCode = (code: string | null | undefined): FundingMethod =>
-  code === 'B2B_WALLET' ? 'WALLET' : code === 'B2B_CREDIT' ? 'CREDIT' : 'WALLET_THEN_CREDIT';
+  code === 'B2B_WALLET' ? 'WALLET' : code === 'B2B_CREDIT' ? 'CREDIT' : code === 'B2B_TRANSFER' ? 'TRANSFER' : 'WALLET_THEN_CREDIT';

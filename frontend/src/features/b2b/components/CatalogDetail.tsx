@@ -15,7 +15,7 @@ export function CatalogDetail() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title={p.title} back={{ href: "/b2b/catalog", label: "Catalog" }} />
+      <PageHeader title={p.title} back={{ href: "/b2b/catalog", label: "Catalog" }} crumbs={[{ label: "Catalog", href: "/b2b/catalog" }, { label: p.title }]} />
       {p.abstract && <p className="max-w-3xl text-sm text-neutral-700">{p.abstract}</p>}
 
       {p.contracts.length > 0 && (

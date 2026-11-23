@@ -105,5 +105,8 @@ export const PATHS = {
   B2B_BOOKINGS: "/b2b/bookings",
   B2B_SLA: "/b2b/sla",
   B2B_SETTLEMENTS: "/b2b/settlements",
+  B2B_PAYMENT_PROOFS: "/b2b/payment-proofs",
+  B2B_OVERVIEW: "/b2b/overview",
+  B2B_DEPARTURES: "/b2b/departures",
 
 } as const;

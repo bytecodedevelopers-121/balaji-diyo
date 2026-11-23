@@ -15,10 +15,10 @@ const DAY = 86_400_000;
 const KYC_DIR = path.resolve(process.cwd(), "uploads", "private", "b2b-kyc");
 
 const tiersSeed = [
-  { code: "BRONZE", name: "Bronze", priorityOrder: 1, defaultRateType: "COMMISSIONABLE" as const, defaultCommissionPct: "8.00", defaultCreditLimit: "0", creditTermDays: 0, holdDurationMinutes: 30, slaResponseHours: 24 },
-  { code: "SILVER", name: "Silver", priorityOrder: 2, defaultRateType: "COMMISSIONABLE" as const, defaultCommissionPct: "10.00", defaultCreditLimit: "5000", creditTermDays: 15, holdDurationMinutes: 60, slaResponseHours: 12 },
-  { code: "GOLD", name: "Gold", priorityOrder: 3, defaultRateType: "COMMISSIONABLE" as const, defaultCommissionPct: "12.50", defaultCreditLimit: "20000", creditTermDays: 30, holdDurationMinutes: 120, slaResponseHours: 6 },
-  { code: "STRATEGIC", name: "Strategic", priorityOrder: 4, defaultRateType: "NET" as const, defaultCommissionPct: "15.00", defaultCreditLimit: "50000", creditTermDays: 45, holdDurationMinutes: 240, slaResponseHours: 2 },
+  { code: "BRONZE", name: "Bronze", priorityOrder: 1, defaultRateType: "COMMISSIONABLE" as const, defaultCommissionPct: "8.00", defaultCreditLimit: "0", creditTermDays: 0, holdDurationMinutes: 30, slaResponseHours: 24, advancePct: "50.00", balanceDueDays: 30, advanceWindowHours: 24 },
+  { code: "SILVER", name: "Silver", priorityOrder: 2, defaultRateType: "COMMISSIONABLE" as const, defaultCommissionPct: "10.00", defaultCreditLimit: "5000", creditTermDays: 15, holdDurationMinutes: 60, slaResponseHours: 12, advancePct: "40.00", balanceDueDays: 30, advanceWindowHours: 24 },
+  { code: "GOLD", name: "Gold", priorityOrder: 3, defaultRateType: "COMMISSIONABLE" as const, defaultCommissionPct: "12.50", defaultCreditLimit: "20000", creditTermDays: 30, holdDurationMinutes: 120, slaResponseHours: 6, advancePct: "30.00", balanceDueDays: 30, advanceWindowHours: 24 },
+  { code: "STRATEGIC", name: "Strategic", priorityOrder: 4, defaultRateType: "NET" as const, defaultCommissionPct: "15.00", defaultCreditLimit: "50000", creditTermDays: 45, holdDurationMinutes: 240, slaResponseHours: 2, advancePct: "20.00", balanceDueDays: 30, advanceWindowHours: 24 },
 ];
 
 async function ensureBase() {

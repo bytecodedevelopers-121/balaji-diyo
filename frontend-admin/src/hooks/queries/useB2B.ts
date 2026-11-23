@@ -1,9 +1,9 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/queryKeys";
 import { useSafeMutation } from "@/hooks/useSafeMutation";
-import { b2bSettlementService, b2bSlaService, b2bAdminBookingService, b2bAdminService, b2bAllotmentService, b2bContractService, type Period, type PartnerListParams } from "@/services/b2b.service";
+import { b2bReportService, b2bPaymentProofService, b2bSettlementService, b2bSlaService, b2bAdminBookingService, b2bAdminService, b2bAllotmentService, b2bContractService, type Period, type PartnerListParams } from "@/services/b2b.service";
 import { departureService } from "@/services/departure.service";
-import type { RecordSettlementInput, SlaPriority, SlaStatus, B2BTier, BookingStatus, ContractInput, FundingMethod, LedgerAdjustmentInput, PartnerDecisionInput } from "@/types/b2b";
+import type { PaymentStatus, ProofStatus, RecordSettlementInput, SlaPriority, SlaStatus, B2BTier, BookingStatus, ContractInput, FundingMethod, LedgerAdjustmentInput, PartnerDecisionInput } from "@/types/b2b";
 
 // Mutations here change wallet/holds/seats/SLA, so everything under the B2B key is refreshed afterwards.
 const useBookingMutation = <V, R>(fn: (v: V) => Promise<R>) => {
@@ -103,7 +103,7 @@ export const useSetCapacity = () => {
 
 // ── Phase 3 ─────────────────────────────────────────────────────────────────
 
-export const useAdminBookings = (params?: { page?: number; perPage?: number; kind?: "BOOKING" | "CUSTOM"; status?: BookingStatus; partnerId?: string; q?: string }) =>
+export const useAdminBookings = (params?: { page?: number; perPage?: number; kind?: "BOOKING" | "CUSTOM"; status?: BookingStatus; paymentStatus?: PaymentStatus; overdue?: boolean; partnerId?: string; q?: string }) =>
   useQuery({ queryKey: queryKeys.b2b.adminBookings(params), queryFn: () => b2bAdminBookingService.list(params) });
 
 export const useAdminBooking = (id: string | null) =>
@@ -124,6 +124,16 @@ export const useLedgerAdjustment = (partnerId: string) =>
   useBookingMutation((d: LedgerAdjustmentInput) => b2bAdminBookingService.adjust(partnerId, d));
 
 // ── Phase 4 ─────────────────────────────────────────────────────────────────
+
+export const useAdminPaymentProofs = (params?: { page?: number; perPage?: number; status?: ProofStatus; q?: string }) =>
+  useQuery({ queryKey: queryKeys.b2b.adminPaymentProofs(params), queryFn: () => b2bPaymentProofService.list(params), refetchInterval: 30_000 });
+export const useApprovePaymentProof = () => useBookingMutation(({ id, ...d }: { id: string; receivedAmount?: number; note?: string }) => b2bPaymentProofService.approve(id, d));
+export const useRejectPaymentProof = () => useBookingMutation(({ id, reason }: { id: string; reason: string }) => b2bPaymentProofService.reject(id, reason));
+
+export const useB2BOverview = (params?: { from?: string; to?: string }) =>
+  useQuery({ queryKey: ["b2b", "overview", params], queryFn: () => b2bReportService.overview(params), refetchInterval: 60_000 });
+export const useDepartureReport = (params?: { from?: string; to?: string; packageId?: string }) =>
+  useQuery({ queryKey: ["b2b", "departure-report", params], queryFn: () => b2bReportService.departures(params) });
 
 export const useAdminSettlements = (p: Period & { page?: number; perPage?: number }) =>
   useQuery({ queryKey: queryKeys.b2b.adminSettlements(p), queryFn: () => b2bSettlementService.adminOverview(p) });

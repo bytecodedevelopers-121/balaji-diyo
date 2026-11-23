@@ -14,3 +14,8 @@ export const LEDGER_TYPE_LABEL = {
   WALLET_TOPUP: "Top-up", BOOKING_DEBIT: "Booking (wallet)", CREDIT_LINE_DRAW: "Booking (credit)", CREDIT_LINE_REPAYMENT: "Credit repayment",
   REFUND_CREDIT: "Refund", COMMISSION_CREDIT: "Commission", ADJUSTMENT: "Adjustment",
 } as const;
+
+export const PROOF_STATUS = { PENDING: { label: "Awaiting verification", color: "yellow" }, APPROVED: { label: "Verified", color: "green" }, REJECTED: { label: "Rejected", color: "red" } } as const;
+
+export const formatDateTime = (iso: string): string =>
+  new Date(iso).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });

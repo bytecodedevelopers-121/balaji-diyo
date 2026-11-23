@@ -124,7 +124,7 @@ export class UserService {
     if (!target) throw new ApiError(404, 'User not found');
 
     const isValid = await bcrypt.compare(dto.currentPassword, target.password);
-    if (!isValid) throw new ApiError(401, 'Current password is incorrect');
+    if (!isValid) throw new ApiError(400, 'Current password is incorrect');
 
     const hashedPassword = await bcrypt.hash(dto.newPassword, 12);
     await this.repository.updatePassword(userId, hashedPassword);

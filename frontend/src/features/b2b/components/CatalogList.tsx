@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { portal, useQuery, type Page } from "../lib/api";
 import { formatDate, formatMoney } from "../lib/format";
-import { Alert, Badge, Card, Centered, Input, PageHeader, Pager, Spinner } from "./ui";
+import { Alert, Badge, Card, Centered, PageHeader, Pager, SearchInput, Spinner } from "./ui";
 import type { CatalogPackageRow, RateSummary } from "../types";
 
 function RateLine({ rate }: { rate: RateSummary }) {
@@ -27,7 +27,7 @@ export function CatalogList() {
   return (
     <div>
       <PageHeader title="Package catalog" />
-      <div className="mb-4 max-w-md"><Input aria-label="Search packages" placeholder="Search packages…" value={text} onChange={(e) => setText(e.target.value)} /></div>
+      <div className="mb-4 max-w-md"><SearchInput label="Search packages" placeholder="Search packages…" value={text} onChange={setText} /></div>
       {error && <Alert variant="error">{error}</Alert>}
       {loading ? <Centered><Spinner /></Centered> : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

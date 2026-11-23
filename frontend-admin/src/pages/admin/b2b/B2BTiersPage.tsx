@@ -25,15 +25,18 @@ interface Draft {
   creditTermDays: string;
   holdDurationMinutes: string;
   slaResponseHours: string;
+  advancePct: string;
+  balanceDueDays: string;
+  advanceWindowHours: string;
   isActive: boolean;
 }
 
-const EMPTY: Draft = { name: "", code: "", priorityOrder: "0", defaultRateType: "COMMISSIONABLE", defaultCommissionPct: "10", defaultCreditLimit: "0", creditTermDays: "0", holdDurationMinutes: "30", slaResponseHours: "4", isActive: true };
+const EMPTY: Draft = { name: "", code: "", priorityOrder: "0", defaultRateType: "COMMISSIONABLE", defaultCommissionPct: "10", defaultCreditLimit: "0", creditTermDays: "0", holdDurationMinutes: "30", slaResponseHours: "4", advancePct: "30", balanceDueDays: "30", advanceWindowHours: "24", isActive: true };
 
 const toDraft = (t: B2BTier): Draft => ({
   id: t.id, name: t.name, code: t.code, priorityOrder: String(t.priorityOrder), defaultRateType: t.defaultRateType,
   defaultCommissionPct: String(Number(t.defaultCommissionPct)), defaultCreditLimit: String(Number(t.defaultCreditLimit)),
-  creditTermDays: String(t.creditTermDays), holdDurationMinutes: String(t.holdDurationMinutes), slaResponseHours: String(t.slaResponseHours), isActive: t.isActive,
+  creditTermDays: String(t.creditTermDays), holdDurationMinutes: String(t.holdDurationMinutes), slaResponseHours: String(t.slaResponseHours), advancePct: String(Number(t.advancePct)), balanceDueDays: String(t.balanceDueDays), advanceWindowHours: String(t.advanceWindowHours), isActive: t.isActive,
 });
 
 export default function B2BTiersPage() {
@@ -59,6 +62,9 @@ export default function B2BTiersPage() {
       creditTermDays: Number(draft.creditTermDays),
       holdDurationMinutes: Number(draft.holdDurationMinutes),
       slaResponseHours: Number(draft.slaResponseHours),
+      advancePct: draft.advancePct,
+      balanceDueDays: Number(draft.balanceDueDays),
+      advanceWindowHours: Number(draft.advanceWindowHours),
       isActive: draft.isActive,
     };
     const opts = { onSuccess: () => setDraft(null), onError: (e: unknown) => setError(getDetailedErrorMessage(e)) };
@@ -71,6 +77,7 @@ export default function B2BTiersPage() {
     { key: "rate", header: "Default rate", render: (t) => `${t.defaultRateType === "NET" ? "Net" : "Commissionable"} · ${Number(t.defaultCommissionPct)}%` },
     { key: "credit", header: "Credit", render: (t) => `${Number(t.defaultCreditLimit).toLocaleString()} / ${t.creditTermDays}d` },
     { key: "hold", header: "Hold / SLA", render: (t) => `${t.holdDurationMinutes} min / ${t.slaResponseHours} h` },
+    { key: "adv", header: "Advance / balance", render: (t) => `${Number(t.advancePct)}% · balance ${t.balanceDueDays}d before` },
     { key: "partners", header: "Partners", render: (t) => t._count?.partners ?? 0 },
     { key: "status", header: "Status", render: (t) => <Badge label={t.isActive ? "Active" : "Inactive"} variant={t.isActive ? "green" : "gray"} /> },
     ...(canUpdate ? [{ key: "edit", header: "", render: (t: B2BTier) => <Button variant="outline" size="sm" onClick={() => { setError(null); setDraft(toDraft(t)); }}>Edit</Button> }] : []),
@@ -102,6 +109,9 @@ export default function B2BTiersPage() {
               <Input label="Credit term (days)" type="number" min={0} value={draft.creditTermDays} onChange={(e) => set("creditTermDays", e.target.value)} />
               <Input label="Seat hold (minutes)" type="number" min={1} value={draft.holdDurationMinutes} onChange={(e) => set("holdDurationMinutes", e.target.value)} />
               <Input label="SLA response (hours)" type="number" min={1} value={draft.slaResponseHours} onChange={(e) => set("slaResponseHours", e.target.value)} />
+              <Input label="Advance (% of price)" type="number" min={1} max={100} step="0.01" value={draft.advancePct} onChange={(e) => set("advancePct", e.target.value)} hint="Due within the advance window when paying by transfer" />
+              <Input label="Advance window (hours)" type="number" min={1} value={draft.advanceWindowHours} onChange={(e) => set("advanceWindowHours", e.target.value)} hint="Seats are released if the advance isn't paid in time" />
+              <Input label="Balance due (days before departure)" type="number" min={0} value={draft.balanceDueDays} onChange={(e) => set("balanceDueDays", e.target.value)} />
             </div>
             <label className="flex items-center gap-2 text-sm text-gray-700"><Checkbox checked={draft.isActive} onChange={() => set("isActive", !draft.isActive)} /> Active</label>
           </div>

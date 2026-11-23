@@ -10,21 +10,24 @@ import { Modal } from "@/components/ui/Modal";
 import { DataTable, type DataTableColumn } from "@/components/table/DataTable";
 import { Pagination } from "@/components/table/Pagination";
 import { SearchInput } from "@/components/table/SearchInput";
-import { BookingStatusBadge } from "@/components/b2b/b2b-ui";
+import { BookingStatusBadge, PaymentStatusBadge } from "@/components/b2b/b2b-ui";
+import { downloadFile, openKycFile } from "@/services/b2b.service";
 import { LEDGER_TYPE_LABEL, formatMoney } from "@/components/b2b/b2b-helpers";
 import { useAdminBooking, useAdminBookings, useAdminCancelBooking, useApproveBooking, useRejectBooking, useResolveAmendment } from "@/hooks/queries/useB2B";
 import { usePermission } from "@/hooks/usePermission";
 import { getDetailedErrorMessage } from "@/lib/apiError";
 import { formatDate } from "@/lib/formatDate";
-import type { AnyB2BBooking, BookingStatus, FundingMethod } from "@/types/b2b";
+import { TRAVELLER_DOC_LABELS, type AnyB2BBooking, type BookingStatus, type FundingMethod } from "@/types/b2b";
 
-type Tab = "PENDING_APPROVAL" | "AMENDMENT_REQUESTED" | "ALL";
+type Tab = "PENDING_APPROVAL" | "PENDING_PAYMENT" | "OVERDUE" | "AMENDMENT_REQUESTED" | "ALL";
 type Dialog =
   | { kind: "approve" | "reject" | "amendment" | "cancel" | "view"; booking: AnyB2BBooking }
   | null;
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "PENDING_APPROVAL", label: "Pending approval" },
+  { id: "PENDING_PAYMENT", label: "Awaiting advance" },
+  { id: "OVERDUE", label: "Overdue balances" },
   { id: "AMENDMENT_REQUESTED", label: "Amendments" },
   { id: "ALL", label: "All bookings" },
 ];
@@ -38,9 +41,9 @@ export default function B2BBookingsPage() {
   const [status, setStatus] = useState<BookingStatus | "">("");
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
-  const effectiveStatus = tab === "ALL" ? status || undefined : tab;
-  const effectiveKind = tab === "AMENDMENT_REQUESTED" ? "BOOKING" : kind;
-  const { data, isLoading } = useAdminBookings({ page, perPage: 15, kind: effectiveKind, status: effectiveStatus, q: q || undefined });
+  const effectiveStatus = tab === "ALL" ? status || undefined : tab === "OVERDUE" ? undefined : tab;
+  const effectiveKind = tab === "ALL" || tab === "PENDING_APPROVAL" ? kind : "BOOKING";
+  const { data, isLoading } = useAdminBookings({ page, perPage: 15, kind: effectiveKind, status: effectiveStatus, overdue: tab === "OVERDUE" ? true : undefined, q: q || undefined });
   const meta = data?.data.meta;
   const [dialog, setDialog] = useState<Dialog>(null);
 
@@ -49,7 +52,8 @@ export default function B2BBookingsPage() {
     { key: "partner", header: "Partner", render: (b) => <div><p className="text-gray-900">{b.b2bPartner?.legalName ?? "—"}</p><p className="text-xs text-gray-500">{b.b2bPartner?.partnerCode}</p></div> },
     { key: "pkg", header: "Package / travel", render: (b) => <div><p className="text-gray-900">{b.package?.title ?? "—"}</p><p className="text-xs text-gray-500">{formatDate(b.startDate)} · {b.numberOfTraveller} pax</p></div> },
     { key: "net", header: "Net", render: (b) => (b.netPayable ? formatMoney(b.netPayable, "USD") : <span className="text-gray-400">to be agreed</span>) },
-    { key: "status", header: "Status", render: (b) => <BookingStatusBadge status={b.b2bStatus} /> },
+    { key: "paid", header: "Paid / due", render: (b) => (b.kind === "BOOKING" ? <div><p className="text-gray-900">{formatMoney(b.amountPaid, "USD")}</p>{Number(b.outstanding) > 0 && <p className={`text-xs ${b.overdue ? "font-medium text-red-600" : "text-gray-500"}`}>{formatMoney(b.outstanding, "USD")} due{b.balanceDueAt ? ` · ${formatDate(b.balanceDueAt)}` : ""}</p>}</div> : <span className="text-gray-400">—</span>) },
+    { key: "status", header: "Status", render: (b) => <div className="flex flex-col items-start gap-1"><BookingStatusBadge status={b.b2bStatus} />{b.kind === "BOOKING" && <PaymentStatusBadge status={b.paymentStatus} overdue={b.overdue} />}</div> },
     { key: "act", header: "", render: (b) => (
       <div className="flex flex-wrap gap-1.5">
         <Button variant="ghost" size="sm" onClick={() => setDialog({ kind: "view", booking: b })}>View</Button>
@@ -62,7 +66,7 @@ export default function B2BBookingsPage() {
 
   return (
     <div>
-      <PageHeader title="B2B Bookings" />
+      <PageHeader title="B2B Bookings" action={<Button size="sm" variant="outline" onClick={() => downloadFile("/admin/b2b/reports/bookings.csv", `b2b-bookings-${new Date().toISOString().slice(0, 10)}.csv`, { from: "2000-01-01", ...(effectiveStatus ? { status: effectiveStatus } : {}) })}>Export CSV</Button>} />
       <div className="mb-4 flex flex-wrap gap-2 border-b border-gray-200">
         {TABS.map((t) => (
           <button key={t.id} onClick={() => { setTab(t.id); setPage(1); }} className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium ${tab === t.id ? "border-logo-navy-dark text-logo-navy-dark" : "border-transparent text-gray-500 hover:text-gray-700"}`}>{t.label}</button>
@@ -70,10 +74,10 @@ export default function B2BBookingsPage() {
       </div>
       <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_180px_200px]">
         <SearchInput value={q} onChange={(v) => { setQ(v); setPage(1); }} placeholder="Search BA number, name, email…" />
-        <Select aria-label="Type" value={effectiveKind} disabled={tab === "AMENDMENT_REQUESTED"} options={[{ value: "BOOKING", label: "Departure bookings" }, { value: "CUSTOM", label: "Custom requests" }]} onChange={(e) => { setKind(e.target.value as "BOOKING" | "CUSTOM"); setPage(1); }} />
-        {tab === "ALL" && <Select aria-label="Status" value={status} placeholder="All statuses" options={(["PENDING_APPROVAL", "CONFIRMED", "AMENDMENT_REQUESTED", "CANCELLED"] as const).map((s) => ({ value: s, label: s.replace(/_/g, " ").toLowerCase() }))} onChange={(e) => { setStatus(e.target.value as BookingStatus | ""); setPage(1); }} />}
+        <Select aria-label="Type" value={effectiveKind} disabled={tab !== "ALL" && tab !== "PENDING_APPROVAL"} options={[{ value: "BOOKING", label: "Departure bookings" }, { value: "CUSTOM", label: "Custom requests" }]} onChange={(e) => { setKind(e.target.value as "BOOKING" | "CUSTOM"); setPage(1); }} />
+        {tab === "ALL" && <Select aria-label="Status" value={status} placeholder="All statuses" options={(["PENDING_APPROVAL", "PENDING_PAYMENT", "CONFIRMED", "AMENDMENT_REQUESTED", "COMPLETED", "CANCELLED", "EXPIRED"] as const).map((s) => ({ value: s, label: s.replace(/_/g, " ").toLowerCase() }))} onChange={(e) => { setStatus(e.target.value as BookingStatus | ""); setPage(1); }} />}
       </div>
-      <DataTable columns={columns} data={data?.data.items ?? []} isLoading={isLoading} emptyMessage={tab === "ALL" ? "No bookings" : "Nothing waiting for review"} />
+      <DataTable columns={columns} data={data?.data.items ?? []} isLoading={isLoading} emptyMessage={tab === "ALL" ? "No bookings" : tab === "OVERDUE" ? "No overdue balances" : tab === "PENDING_PAYMENT" ? "No bookings awaiting an advance" : "Nothing waiting for review"} />
       {meta && meta.totalPages > 1 && <Pagination page={meta.currentPage} totalPages={meta.totalPages} total={meta.total} limit={meta.perPage} onPageChange={setPage} />}
 
       {dialog?.kind === "view" && <ViewDialog id={dialog.booking.id} onClose={() => setDialog(null)} />}
@@ -101,7 +105,42 @@ function ViewDialog({ id, onClose }: { id: string; onClose: () => void }) {
             <div className="flex justify-between"><dt className="text-gray-600">Net payable</dt><dd>{b.netPayable ? formatMoney(b.netPayable, "USD") : "—"}</dd></div>
             {b.kind === "BOOKING" && <><div className="flex justify-between"><dt className="text-gray-600">Client price</dt><dd>{formatMoney(b.totalPrice, "USD")}</dd></div><div className="flex justify-between"><dt className="text-gray-600">Commission / markup</dt><dd>{formatMoney(b.commissionAmount ?? 0, "USD")} / {formatMoney(b.agentMarkup ?? 0, "USD")}</dd></div></>}
           </dl>
-          <div><p className="mb-1 font-medium text-gray-900">Travellers</p><ul className="text-gray-700">{b.travellers.map((t) => <li key={t.id}>{t.fullName} · {t.email}{t.isLead ? " (lead)" : ""}</li>)}</ul></div>
+          {b.kind === "BOOKING" && (
+            <div className="rounded-lg border border-gray-100 p-3">
+              <div className="mb-2 flex items-center gap-2"><p className="font-medium text-gray-900">Payments</p><PaymentStatusBadge status={b.paymentStatus} overdue={b.overdue} /></div>
+              <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-3">
+                <div className="flex justify-between"><dt className="text-gray-600">Paid</dt><dd>{formatMoney(b.amountPaid, "USD")}</dd></div>
+                <div className="flex justify-between"><dt className="text-gray-600">Due</dt><dd>{formatMoney(b.outstanding, "USD")}</dd></div>
+                <div className="flex justify-between"><dt className="text-gray-600">{b.b2bStatus === "PENDING_PAYMENT" ? "Advance by" : "Balance by"}</dt><dd>{(b.b2bStatus === "PENDING_PAYMENT" ? b.advanceDueAt : b.balanceDueAt) ? formatDate((b.b2bStatus === "PENDING_PAYMENT" ? b.advanceDueAt : b.balanceDueAt) as string) : "—"}</dd></div>
+              </dl>
+              {(b.payments?.length ?? 0) > 0 && (
+                <ul className="mt-2 divide-y divide-gray-100">{b.payments?.map((p) => <li key={p.id} className="flex justify-between py-1"><span><span className="font-mono text-xs">{p.receiptNo}</span> · {p.source === "MANUAL" ? "transfer" : p.source.toLowerCase()}{p.direction === "OUT" ? " · refund" : ""} · {formatDate(p.createdAt)}</span><span>{p.direction === "OUT" ? "−" : "+"}{formatMoney(p.amount, p.currency)}</span></li>)}</ul>
+              )}
+            </div>
+          )}
+          <div>
+            <div className="mb-1 flex items-center gap-2"><p className="font-medium text-gray-900">Travellers</p>{b.kind === "BOOKING" && b.docsReady && <Badge label={`${b.docsReady.ready} of ${b.docsReady.total} documents ready`} variant={b.docsReady.ready === b.docsReady.total ? "green" : "yellow"} size="sm" />}</div>
+            <ul className="divide-y divide-gray-100 text-gray-700">
+              {b.travellers.map((t) => (
+                <li key={t.id} className="py-1.5">
+                  <p>{t.fullName} · {t.email}{t.isLead ? " (lead)" : ""}{"nationality" in t ? ` · ${t.nationality}` : ""}</p>
+                  {b.kind === "BOOKING" && "documents" in t && (
+                    <>
+                      {(t.issues ?? []).map((i) => <p key={i.code} className={`text-xs ${i.severity === "blocker" ? "text-red-600" : "text-amber-700"}`}>{i.message}</p>)}
+                      <p className="mt-0.5 flex flex-wrap gap-2 text-xs">
+                        {(t.requiredDocs ?? []).map((type) => {
+                          const d = t.documents?.find((x) => x.docType === type);
+                          return d
+                            ? <button key={type} type="button" className="rounded-full bg-green-50 px-2 py-0.5 text-green-800 hover:underline" onClick={() => openKycFile(`/admin/b2b/bookings/${b.id}/travellers/${t.id}/documents/${d.id}/file`)}>✓ {TRAVELLER_DOC_LABELS[type]}</button>
+                            : <span key={type} className="rounded-full bg-gray-100 px-2 py-0.5 text-gray-600">{TRAVELLER_DOC_LABELS[type]} — missing</span>;
+                        })}
+                      </p>
+                    </>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
           {b.kind === "BOOKING" && b.ledger && b.ledger.length > 0 && (
             <div><p className="mb-1 font-medium text-gray-900">Ledger</p>
               <ul className="divide-y divide-gray-100">{b.ledger.map((e) => <li key={e.id} className="flex justify-between py-1"><span>{LEDGER_TYPE_LABEL[e.entryType]} <Badge label={e.account.toLowerCase()} variant="gray" size="sm" /></span><span>{e.direction === "CREDIT" ? "+" : "−"}{formatMoney(e.amount, e.currency)}</span></li>)}</ul>
@@ -134,7 +173,7 @@ function ApproveDialog({ booking, onClose }: { booking: AnyB2BBooking; onClose: 
         {error && <Alert variant="error" message={error} />}
         <Alert variant="info" message={isCustom ? "Approving charges the agreed net price to the partner's wallet/credit." : `Approving charges ${formatMoney(booking.netPayable ?? 0, "USD")} to the partner and locks the seats.`} />
         {isCustom && <Input label="Agreed net price (USD)" type="number" min={0} step="0.01" value={net} onChange={(e) => setNet(e.target.value)} required />}
-        <Select label="Charge to" value={funding} placeholder="As requested by the partner" options={[{ value: "WALLET", label: "Wallet" }, { value: "CREDIT", label: "Credit line" }, { value: "WALLET_THEN_CREDIT", label: "Wallet, then credit" }]} onChange={(e) => setFunding(e.target.value as FundingMethod | "")} />
+        <Select label="Charge to" value={funding} placeholder="As requested by the partner" options={[{ value: "WALLET", label: "Wallet" }, { value: "CREDIT", label: "Credit line" }, { value: "WALLET_THEN_CREDIT", label: "Wallet, then credit" }, ...(isCustom ? [] : [{ value: "TRANSFER", label: "Transfer (advance, then balance)" }])]} onChange={(e) => setFunding(e.target.value as FundingMethod | "")} />
         <Textarea label="Note to the partner (optional)" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
       </div>
     </Modal>

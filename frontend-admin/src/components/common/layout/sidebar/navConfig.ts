@@ -276,10 +276,13 @@ export const NAV_ITEMS: NavItem[] = [
     permission: "read:b2b_partner",
     section: "main",
     children: [
+      { label: "Overview", path: PATHS.B2B_OVERVIEW, permission: "read:b2b_finance" },
       { label: "Partners & KYC", path: PATHS.B2B_PARTNERS, permission: "read:b2b_partner" },
       { label: "Tiers", path: PATHS.B2B_TIERS, permission: "read:b2b_tier" },
       { label: "Bookings & approvals", path: PATHS.B2B_BOOKINGS, permission: "read:b2b_booking" },
       { label: "SLA tickets", path: PATHS.B2B_SLA, permission: "read:b2b_sla" },
+      { label: "Departures & manifests", path: PATHS.B2B_DEPARTURES, permission: "read:b2b_booking" },
+      { label: "Payment verification", path: PATHS.B2B_PAYMENT_PROOFS, permission: "read:b2b_finance" },
       { label: "Settlements", path: PATHS.B2B_SETTLEMENTS, permission: "read:b2b_finance" },
       { label: "Contracts", path: PATHS.B2B_CONTRACTS, permission: "read:b2b_contract" },
       { label: "Allotments & capacity", path: PATHS.B2B_ALLOTMENTS, permission: "read:b2b_allotment" },

@@ -62,13 +62,51 @@ export class FinanceTx extends InventoryTx {
     return this.tx.b2BLedgerEntry.findFirst({ where: { entryType, account, referenceType, referenceId }, select: { id: true } });
   }
 
-  /** All ledger movements that belong to a booking: its own entries plus those of its amendments. */
+  /** All ledger movements that belong to a booking: its own entries, its instalments and those of its amendments. */
   async findBookingLedger(bookingId: string) {
-    const amendments = await this.tx.b2BBookingAmendment.findMany({ where: { bookingId }, select: { id: true } });
+    const [amendments, payments] = await Promise.all([
+      this.tx.b2BBookingAmendment.findMany({ where: { bookingId }, select: { id: true } }),
+      this.tx.b2BBookingPayment.findMany({ where: { bookingId, source: { in: ['WALLET', 'CREDIT'] }, direction: 'IN' }, select: { id: true } }),
+    ]);
     return this.tx.b2BLedgerEntry.findMany({
-      where: { OR: [{ referenceType: 'BOOKING', referenceId: bookingId }, { referenceType: 'AMENDMENT', referenceId: { in: amendments.map((a) => a.id) } }] },
+      where: { OR: [
+        { referenceType: 'BOOKING', referenceId: bookingId },
+        { referenceType: 'AMENDMENT', referenceId: { in: amendments.map((a) => a.id) } },
+        { referenceType: 'BOOKING_PAYMENT', referenceId: { in: payments.map((p) => p.id) } },
+      ] },
       orderBy: { createdAt: 'asc' },
     });
+  }
+
+  /** Locks a payment proof row (take it BEFORE the partner row: proof → partner). */
+  async lockProof(id: string) {
+    const rows = await this.tx.$queryRaw<{ id: string; partnerId: string; status: 'PENDING' | 'APPROVED' | 'REJECTED'; bookingId: string | null; amount: Prisma.Decimal | string; method: string; referenceNo: string }[]>`
+      SELECT id, "partnerId", "bookingId", status, amount, method::text AS method, "referenceNo" FROM b2b_payment_proofs WHERE id = ${id} FOR UPDATE`;
+    const r = rows[0];
+    return r ? { ...r, amount: new Dec(r.amount.toString()) } : null;
+  }
+
+  decideProof(id: string, data: Prisma.B2BPaymentProofUncheckedUpdateInput) {
+    return this.tx.b2BPaymentProof.update({ where: { id }, data, select: { id: true } });
+  }
+
+  // ── booking payments ────────────────────────────────────────────────────
+  async nextReceiptNo(): Promise<string> {
+    const rows = await this.tx.$queryRaw<{ n: bigint }[]>`SELECT nextval('b2b_receipt_seq') AS n`;
+    return `RCT-${rows[0]?.n.toString()}`;
+  }
+
+  insertBookingPayment(data: Prisma.B2BBookingPaymentUncheckedCreateInput) {
+    return this.tx.b2BBookingPayment.create({ data });
+  }
+
+  /** Storage keys of every pilgrim document on a booking (to delete the files when travellers are replaced). */
+  async findTravellerDocKeys(bookingId: string): Promise<string[]> {
+    return (await this.tx.b2BTravellerDocument.findMany({ where: { bookingId }, select: { fileUrl: true } })).map((d) => d.fileUrl);
+  }
+
+  findPendingProofCount(bookingId: string) {
+    return this.tx.b2BPaymentProof.count({ where: { bookingId, status: 'PENDING' } });
   }
 
   findPayment(id: string) {
@@ -78,7 +116,7 @@ export class FinanceTx extends InventoryTx {
   // ── pricing context ─────────────────────────────────────────────────────
   async findPricingInputs(partnerId: string, packageId: string) {
     const [partner, pkg, priceGroups, contracts] = await Promise.all([
-      this.tx.b2BPartner.findFirst({ where: { id: partnerId, deletedAt: null }, select: { tier: { select: { defaultRateType: true, defaultCommissionPct: true, holdDurationMinutes: true, slaResponseHours: true } } } }),
+      this.tx.b2BPartner.findFirst({ where: { id: partnerId, deletedAt: null }, select: { tier: { select: { defaultRateType: true, defaultCommissionPct: true, holdDurationMinutes: true, slaResponseHours: true, advancePct: true, balanceDueDays: true, advanceWindowHours: true } } } }),
       this.tx.package.findFirst({ where: { id: packageId, isActive: true, deletedAt: null }, select: { id: true, title: true, price: true, discount: true, duration: true, durationType: true } }),
       this.tx.priceGroup.findMany({ where: { packageId }, select: { minPeople: true, maxPeople: true, unitPrice: true, offerUnitPrice: true, isDefault: true } }),
       this.tx.b2BPartnerContract.findMany({ where: { partnerId, packageId, isActive: true } }),
@@ -358,10 +396,71 @@ export class B2BFinanceRepository {
   }
 
   async findBookingLedgerRead(bookingId: string) {
-    const amendments = await this.prisma.b2BBookingAmendment.findMany({ where: { bookingId }, select: { id: true } });
+    const [amendments, payments] = await Promise.all([
+      this.prisma.b2BBookingAmendment.findMany({ where: { bookingId }, select: { id: true } }),
+      this.prisma.b2BBookingPayment.findMany({ where: { bookingId, source: { in: ['WALLET', 'CREDIT'] }, direction: 'IN' }, select: { id: true } }),
+    ]);
     return this.prisma.b2BLedgerEntry.findMany({
-      where: { OR: [{ referenceType: 'BOOKING', referenceId: bookingId }, { referenceType: 'AMENDMENT', referenceId: { in: amendments.map((a) => a.id) } }] },
+      where: { OR: [
+        { referenceType: 'BOOKING', referenceId: bookingId },
+        { referenceType: 'AMENDMENT', referenceId: { in: amendments.map((a) => a.id) } },
+        { referenceType: 'BOOKING_PAYMENT', referenceId: { in: payments.map((p) => p.id) } },
+      ] },
       orderBy: { createdAt: 'asc' },
     });
+  }
+
+  findTravellerDocsRead(bookingId: string) {
+    return this.prisma.b2BTravellerDocument.findMany({ where: { bookingId }, orderBy: { createdAt: 'asc' }, select: { id: true, travellerId: true, docType: true, fileName: true, createdAt: true } });
+  }
+
+  findBookingPaymentsRead(bookingId: string) {
+    return this.prisma.b2BBookingPayment.findMany({ where: { bookingId }, orderBy: { createdAt: 'asc' } });
+  }
+
+  /** Receipts the agent submitted against this booking (without the storage key). */
+  findProofsForBookingRead(bookingId: string) {
+    return this.prisma.b2BPaymentProof.findMany({
+      where: { bookingId }, orderBy: { createdAt: 'desc' },
+      select: { id: true, method: true, referenceNo: true, amount: true, currency: true, status: true, receivedAmount: true, reviewNote: true, createdAt: true, fileName: true },
+    });
+  }
+
+  /** Bookings whose advance window has passed without the advance being covered. */
+  findUnpaidPastDeadline(now: Date, take: number) {
+    return this.prisma.booking.findMany({
+      where: { channel: 'B2B', b2bStatus: 'PENDING_PAYMENT', advanceDueAt: { lte: now }, paymentProofs: { none: { status: 'PENDING' } } },
+      select: { id: true, departureId: true, b2bPartnerId: true }, orderBy: { advanceDueAt: 'asc' }, take,
+    });
+  }
+
+  /** Confirmed bookings with money still owed (for balance reminders). */
+  findWithBalanceDue(take: number) {
+    return this.prisma.booking.findMany({
+      where: { channel: 'B2B', b2bStatus: { in: ['CONFIRMED', 'AMENDMENT_REQUESTED'] }, paymentStatus: { in: ['UNPAID', 'PARTIALLY_PAID'] }, balanceDueAt: { not: null } },
+      select: { id: true, b2bPartnerId: true, bookingNumber: true, netPayable: true, amountPaid: true, balanceDueAt: true, lastReminderDays: true, startDate: true }, orderBy: { balanceDueAt: 'asc' }, take,
+    });
+  }
+
+  /** Everything an agency still owes, for its dashboard. */
+  findOpenDues(partnerId: string, take: number) {
+    return this.prisma.booking.findMany({
+      where: { channel: 'B2B', b2bPartnerId: partnerId, b2bStatus: { in: ['PENDING_PAYMENT', 'CONFIRMED', 'AMENDMENT_REQUESTED'] }, paymentStatus: { in: ['UNPAID', 'PARTIALLY_PAID'] } },
+      select: { id: true, bookingNumber: true, b2bStatus: true, netPayable: true, amountPaid: true, advanceRequired: true, advanceDueAt: true, balanceDueAt: true, paymentStatus: true, startDate: true, package: { select: { title: true } } },
+      orderBy: { startDate: 'asc' }, take,
+    });
+  }
+
+  findDeparted(now: Date, take: number) {
+    return this.prisma.booking.findMany({
+      where: { channel: 'B2B', b2bStatus: 'CONFIRMED', endDate: { lt: now } },
+      select: { id: true, b2bPartnerId: true }, take,
+    });
+  }
+
+  findPartnerNotifyEmails(partnerId: string): Promise<string[]> {
+    return this.prisma.user
+      .findMany({ where: { b2bPartnerId: partnerId, isActive: true, deletedAt: null, b2bRole: { in: ['AGENCY_ADMIN', 'FINANCE_MANAGER'] } }, select: { email: true } })
+      .then((u) => u.map((x) => x.email));
   }
 }

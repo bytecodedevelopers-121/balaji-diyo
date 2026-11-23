@@ -24,8 +24,9 @@ function TimeLeft({ t }: { t: SlaTicket }) {
 
 export function RequestsView() {
   const [page, setPage] = useState(1);
+  const [perPage, setPerPage] = useState(10);
   const [status, setStatus] = useState<SlaStatus | "">("");
-  const { data, loading } = useQuery<Page<SlaTicket>>(`sla:${page}:${status}`, () => portal.get("sla-tickets", { page, perPage: 15, status }), { refetchMs: 60_000 });
+  const { data, loading } = useQuery<Page<SlaTicket>>(`sla:${page}:${perPage}:${status}`, () => portal.get("sla-tickets", { page, perPage, status }), { refetchMs: 60_000 });
   const columns: Column<SlaTicket>[] = [
     { key: "ref", header: "Reference", render: (t) => <span className="font-mono">{t.reference ?? "—"}</span> },
     { key: "subject", header: "Request", render: (t) => t.subject },
@@ -38,7 +39,7 @@ export function RequestsView() {
       <PageHeader title="Request tracking" subtitle="On-request bookings and amendments are answered within your tier's response time." />
       <div className="mb-4 max-w-xs"><Select aria-label="Status" value={status} placeholder="All statuses" options={(["OPEN", "IN_PROGRESS", "ESCALATED", "BREACHED", "RESOLVED"] as const).map((s) => ({ value: s, label: pretty(s) }))} onChange={(e) => { setStatus(e.target.value as SlaStatus | ""); setPage(1); }} /></div>
       <DataTable columns={columns} rows={data?.items ?? []} loading={loading} empty="No requests yet" />
-      {data && <Pager page={data.meta.currentPage} totalPages={data.meta.totalPages} onChange={setPage} />}
+      {data && <Pager page={data.meta.currentPage} totalPages={data.meta.totalPages} onChange={setPage} total={data.meta.total} perPage={perPage} onPerPageChange={(n) => { setPerPage(n); setPage(1); }} />}
     </div>
   );
 }

@@ -24,6 +24,17 @@ import { B2BAllotmentService } from '../modules/b2b-allotment/b2b-allotment.serv
 import { B2BAllotmentController } from '../modules/b2b-allotment/b2b-allotment.controller';
 import { B2BFinanceRepository } from '../modules/b2b-finance/b2b-finance.repository';
 import { B2BLedgerService } from '../modules/b2b-ledger/b2b-ledger.service';
+import { B2BAccountService } from '../modules/b2b-account/b2b-account.service';
+import { B2BAccountController } from '../modules/b2b-account/b2b-account.controller';
+import { B2BReportRepository } from '../modules/b2b-report/b2b-report.repository';
+import { B2BReportService } from '../modules/b2b-report/b2b-report.service';
+import { B2BReportController } from '../modules/b2b-report/b2b-report.controller';
+import { B2BTravellerRepository } from '../modules/b2b-traveller/b2b-traveller.repository';
+import { B2BTravellerService } from '../modules/b2b-traveller/b2b-traveller.service';
+import { B2BTravellerController } from '../modules/b2b-traveller/b2b-traveller.controller';
+import { B2BPaymentProofRepository } from '../modules/b2b-payment-proof/b2b-payment-proof.repository';
+import { B2BPaymentProofService } from '../modules/b2b-payment-proof/b2b-payment-proof.service';
+import { B2BPaymentProofController } from '../modules/b2b-payment-proof/b2b-payment-proof.controller';
 import { B2BWalletService } from '../modules/b2b-ledger/b2b-wallet.service';
 import { B2BWalletController, B2BLedgerAdminController } from '../modules/b2b-ledger/b2b-ledger.controller';
 import { B2BBookingService } from '../modules/b2b-booking/b2b-booking.service';
@@ -420,7 +431,15 @@ export const b2bLedgerAdminController = new B2BLedgerAdminController(b2bLedgerSe
 const b2bIntegrationRepository = new B2BIntegrationRepository(prisma);
 export const apiKeyLimiter = new SlidingWindowLimiter();
 export const webhookDispatcher = new WebhookDispatcher(b2bIntegrationRepository, (err) => console.error('❌ Webhook dispatch failed:', err));
-const b2bBookingService = new B2BBookingService(b2bFinanceRepository, b2bLedgerService, webhookDispatcher);
+const travellerDocStorage = new KycStorage('b2b-traveller-docs');
+export const b2bBookingService = new B2BBookingService(b2bFinanceRepository, b2bLedgerService, webhookDispatcher, travellerDocStorage);
+// Manual payment proofs: receipts live in their own private folder, apart from KYC documents.
+export const b2bPaymentProofController = new B2BPaymentProofController(
+  new B2BPaymentProofService(new B2BPaymentProofRepository(prisma), b2bFinanceRepository, b2bLedgerService, new KycStorage('b2b-payment-proofs'), b2bBookingService),
+);
+export const b2bTravellerController = new B2BTravellerController(new B2BTravellerService(new B2BTravellerRepository(prisma), b2bFinanceRepository, travellerDocStorage));
+export const b2bReportController = new B2BReportController(new B2BReportService(new B2BReportRepository(prisma)));
+export const b2bAccountController = new B2BAccountController(new B2BAccountService(prisma));
 export const b2bBookingController = new B2BBookingController(b2bBookingService);
 export const b2bBookingAdminController = new B2BBookingAdminController(b2bBookingService);
 

@@ -1,3 +1,4 @@
+import { csvCell } from '../b2b-common/b2b-csv';
 import { Prisma, B2BBookingStatus } from '@prisma/client';
 import { ApiError } from '../../common/exceptions/api-error';
 import { PaginationDto, PaginationQueryDto } from '../../common/dto/pagination.dto';
@@ -12,13 +13,6 @@ import type { Period, RecordSettlementDtoType } from './dto';
 const EXPORT_LIMIT = 10_000;
 const STATUSES: B2BBookingStatus[] = ['CONFIRMED', 'AMENDMENT_REQUESTED', 'PENDING_APPROVAL', 'CANCELLED'];
 const dec = (v: Prisma.Decimal | null | undefined): Dec => (v ? new Dec(v.toString()) : ZERO);
-
-/** Neutralises spreadsheet formula injection and quotes fields that need it. */
-const csvCell = (value: string | number | null | undefined): string => {
-  let s = value === null || value === undefined ? '' : String(value);
-  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
-  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-};
 
 export class B2BSettlementService {
   constructor(

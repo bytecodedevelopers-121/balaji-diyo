@@ -87,6 +87,9 @@ const RedirectsPage = lazy(() => import("@/pages/content/redirects/RedirectsPage
 const B2BContractsPage = lazy(() => import("@/pages/admin/b2b/B2BContractsPage"));
 const B2BAllotmentsPage = lazy(() => import("@/pages/admin/b2b/B2BAllotmentsPage"));
 const B2BSlaPage = lazy(() => import("@/pages/admin/b2b/B2BSlaPage"));
+const B2BPaymentProofsPage = lazy(() => import("@/pages/admin/b2b/B2BPaymentProofsPage"));
+const B2BOverviewPage = lazy(() => import("@/pages/admin/b2b/B2BOverviewPage"));
+const B2BDeparturesPage = lazy(() => import("@/pages/admin/b2b/B2BDeparturesPage"));
 const B2BSettlementsPage = lazy(() => import("@/pages/admin/b2b/B2BSettlementsPage"));
 const B2BBookingsPage = lazy(() => import("@/pages/admin/b2b/B2BBookingsPage"));
 const B2BPartnersPage = lazy(() => import("@/pages/admin/b2b/B2BPartnersPage"));
@@ -349,8 +352,16 @@ export const router = createBrowserRouter([
                 children: [{ path: "b2b/sla", element: withSuspense(<B2BSlaPage />) }],
               },
               {
+                element: <PermissionRoute permission="read:b2b_booking" />,
+                children: [{ path: "b2b/departures", element: withSuspense(<B2BDeparturesPage />) }],
+              },
+              {
                 element: <PermissionRoute permission="read:b2b_finance" />,
-                children: [{ path: "b2b/settlements", element: withSuspense(<B2BSettlementsPage />) }],
+                children: [
+                  { path: "b2b/settlements", element: withSuspense(<B2BSettlementsPage />) },
+                  { path: "b2b/payment-proofs", element: withSuspense(<B2BPaymentProofsPage />) },
+                  { path: "b2b/overview", element: withSuspense(<B2BOverviewPage />) },
+                ],
               },
               {
                 element: <PermissionRoute permission="read:b2b_booking" />,

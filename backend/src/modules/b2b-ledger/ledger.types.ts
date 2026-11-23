@@ -17,13 +17,15 @@ export interface PostEntryInput {
   direction: LedgerDirection;
   entryType: LedgerEntryType;
   amount: Dec;
-  referenceType?: 'BOOKING' | 'PAYMENT' | 'CUSTOM_BOOKING' | 'INVOICE' | 'AMENDMENT' | 'SETTLEMENT';
+  referenceType?: 'BOOKING' | 'BOOKING_PAYMENT' | 'PAYMENT' | 'PAYMENT_PROOF' | 'CUSTOM_BOOKING' | 'INVOICE' | 'AMENDMENT' | 'SETTLEMENT';
   referenceId?: string;
   description?: string;
   createdById?: string;
 }
 
-export type FundingMethod = 'WALLET' | 'CREDIT' | 'WALLET_THEN_CREDIT';
+/** How a booking is paid. TRANSFER = advance + balance by bank transfer/receipts (and/or wallet later); the rest charge the full price now. */
+export type FundingMethod = 'WALLET' | 'CREDIT' | 'WALLET_THEN_CREDIT' | 'TRANSFER';
+export type ImmediateFunding = Exclude<FundingMethod, 'TRANSFER'>;
 
 export interface FundingPlan { wallet: Dec; credit: Dec }
 

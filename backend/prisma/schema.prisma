@@ -1212,6 +1212,16 @@ model Booking {
   agentMarkup      Decimal?              @db.Decimal(12, 2)
   commissionAmount Decimal?              @db.Decimal(12, 2)
   netPayable       Decimal?              @db.Decimal(12, 2)
+  // Payment tracking (B2B only; null for B2C). amountPaid = verified money currently held for this booking.
+  paymentStatus    B2BPaymentStatus?
+  amountPaid       Decimal               @default(0) @db.Decimal(12, 2)
+  advanceRequired  Decimal?              @db.Decimal(12, 2)
+  advanceDueAt     DateTime?
+  balanceDueAt     DateTime?
+  // Smallest reminder threshold (days before departure) already emailed, so each reminder goes out once.
+  lastReminderDays Int?
+  b2bPayments      B2BBookingPayment[]
+  paymentProofs    B2BPaymentProof[]
   // The departure a B2B booking is for (null for B2C). Restrict: a departure with B2B bookings can't be deleted.
   departureId      String?
   departure        Departure?            @relation(fields: [departureId], references: [id], onDelete: Restrict)
@@ -1233,26 +1243,60 @@ model Booking {
 // flow collects travellers in a separate step not fully covered in the code
 // read so far; verify against the dump.
 model Traveller {
-  id            String    @id @default(cuid())
-  bookingId     String
-  booking       Booking   @relation(fields: [bookingId], references: [id])
-  fullName      String
-  gender        String?
-  email         String
-  dateOfBirth   DateTime?
-  nationality   String
-  countryCode   String
-  mobileNumber  String?
-  passportNo    String?
-  passportImage String?
-  photo         String?
-  isLead        Boolean   @default(false)
-  isActive      Boolean   @default(true)
+  id               String                 @id @default(cuid())
+  bookingId        String
+  booking          Booking                @relation(fields: [bookingId], references: [id])
+  fullName         String
+  gender           String?
+  email            String
+  dateOfBirth      DateTime?
+  nationality      String
+  countryCode      String
+  mobileNumber     String?
+  passportNo       String?
+  passportImage    String?
+  photo            String?
+  isLead           Boolean                @default(false)
+  isActive         Boolean                @default(true)
+  // B2B pilgrim details (the public booking form leaves these empty)
+  passportExpiry   DateTime?
+  idType           String?                @db.VarChar(20) // PASSPORT | AADHAAR | VOTER_ID | NATIONAL_ID — what passportNo holds
+  emergencyContact String?                @db.VarChar(200)
+  dietary          String?                @db.VarChar(60)
+  documents        B2BTravellerDocument[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@map("travellers")
+}
+
+enum B2BTravellerDocType {
+  PASSPORT_FRONT
+  PASSPORT_BACK
+  PHOTO
+  ID_PROOF // Aadhaar / voter ID / national ID
+  MEDICAL_CERT
+  OTHER
+}
+
+// A file uploaded for one pilgrim of a B2B booking. Private storage; the key is never exposed.
+model B2BTravellerDocument {
+  id           String              @id @default(cuid())
+  travellerId  String
+  traveller    Traveller           @relation(fields: [travellerId], references: [id], onDelete: Cascade)
+  bookingId    String
+  partnerId    String
+  docType      B2BTravellerDocType
+  fileUrl      String
+  fileName     String
+  uploadedById String?
+
+  createdAt DateTime @default(now())
+
+  @@index([bookingId])
+  @@index([travellerId, docType])
+  @@map("b2b_traveller_documents")
 }
 
 model CustomBooking {
@@ -1571,10 +1615,24 @@ enum B2BBookingStatus {
   DRAFT
   HELD
   PENDING_APPROVAL
+  // Seats are booked but the advance has not been paid/verified yet (pay-by-transfer bookings).
+  PENDING_PAYMENT
   CONFIRMED
   AMENDMENT_REQUESTED
   CANCELLED
   EXPIRED
+  // Departure date has passed on a confirmed booking.
+  COMPLETED
+}
+
+// Money status, kept apart from the booking status: a booking can be CONFIRMED while a balance is still due.
+// "Overdue" is derived (balanceDueAt in the past while not PAID), not stored.
+enum B2BPaymentStatus {
+  UNPAID
+  PARTIALLY_PAID
+  PAID
+  PARTIALLY_REFUNDED
+  REFUNDED
 }
 
 model B2BPartnerTier {
@@ -1588,6 +1646,11 @@ model B2BPartnerTier {
   creditTermDays       Int         @default(0)
   holdDurationMinutes  Int         @default(30)
   slaResponseHours     Int         @default(4)
+  // Pay-by-transfer plan: this share of the net price is due up-front, the rest `balanceDueDays` before departure.
+  advancePct           Decimal     @default(30.0) @db.Decimal(5, 2)
+  balanceDueDays       Int         @default(30)
+  // How long seats stay booked waiting for the advance before the booking is released.
+  advanceWindowHours   Int         @default(24)
   isActive             Boolean     @default(true)
 
   partners B2BPartner[]
@@ -1638,9 +1701,10 @@ model B2BPartner {
   webhooks       B2BWebhookEndpoint[]
   slaTickets     B2BSlaTicket[]
 
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
-  deletedAt DateTime?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+  deletedAt     DateTime?
+  paymentProofs B2BPaymentProof[]
 
   @@index([status, tierId])
   @@map("b2b_partners")
@@ -1904,4 +1968,108 @@ model B2BSlaTicket {
   @@index([bookingId])
   @@index([customBookingId])
   @@map("b2b_sla_tickets")
+}
+
+// ==================== B2B MANUAL PAYMENT PROOFS ====================
+// A partner pays outside the portal (bank transfer, UPI, remittance, wallet app) and submits the
+// reference + receipt. Finance staff verify it; approval credits the wallet through the ledger,
+// keyed on this row's id so it can only ever credit once. A given (method, reference) can only be
+// used by one non-rejected proof (partial unique index in the migration SQL).
+enum B2BPaymentMethod {
+  BANK_TRANSFER
+  UPI
+  IME_REMITTANCE
+  ESEWA
+  KHALTI
+  FONEPAY
+  OTHER
+}
+
+enum B2BPaymentProofStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model B2BPaymentProof {
+  id        String     @id @default(cuid())
+  partnerId String
+  partner   B2BPartner @relation(fields: [partnerId], references: [id], onDelete: Restrict)
+  // Set = pays this booking directly (no wallet movement); null = tops up the wallet.
+  bookingId String?
+  booking   Booking?   @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+
+  submittedById String
+  method        B2BPaymentMethod
+  referenceNo   String           @db.VarChar(100)
+  amount        Decimal          @db.Decimal(12, 2) // what the partner says they sent
+  currency      String           @default("USD") @db.VarChar(3)
+  transferredAt DateTime?
+  note          String?          @db.Text
+  // Private storage key (never a public URL); served only through authorised endpoints.
+  fileUrl       String
+  fileName      String
+
+  status         B2BPaymentProofStatus @default(PENDING)
+  receivedAmount Decimal?              @db.Decimal(12, 2) // what finance confirmed; may be less than `amount`
+  reviewedById   String?
+  reviewedAt     DateTime?
+  reviewNote     String?               @db.Text
+  ledgerEntryId  String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([partnerId, createdAt])
+  @@index([status, createdAt])
+  @@index([bookingId])
+  @@map("b2b_payment_proofs")
+}
+
+enum B2BPaymentDirection {
+  IN // payment received for the booking
+  OUT // refund returned to the agency wallet
+}
+
+enum B2BBookingPaymentSource {
+  WALLET
+  CREDIT
+  MANUAL // verified transfer receipt (B2BPaymentProof)
+}
+
+// One row per verified movement of money for a booking.
+// Receipts are generated from IN rows. Wallet/credit rows point at their ledger entries.
+model B2BBookingPayment {
+  id            String                  @id @default(cuid())
+  bookingId     String
+  booking       Booking                 @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  partnerId     String
+  receiptNo     String                  @unique
+  direction     B2BPaymentDirection
+  source        B2BBookingPaymentSource
+  amount        Decimal                 @db.Decimal(12, 2)
+  currency      String                  @default("USD") @db.VarChar(3)
+  proofId       String?
+  ledgerEntryId String?
+  note          String?
+  createdById   String?
+  createdAt     DateTime                @default(now())
+
+  @@index([bookingId, createdAt])
+  @@index([partnerId, createdAt])
+  @@map("b2b_booking_payments")
+}
+
+// ==================== B2B PASSWORD RESET ====================
+// Self-service reset for agency users. Only a SHA-256 of the emailed token is stored; a token works once and expires.
+model B2BPasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, createdAt])
+  @@map("b2b_password_reset_tokens")
 }

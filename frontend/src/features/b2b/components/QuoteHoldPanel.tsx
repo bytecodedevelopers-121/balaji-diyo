@@ -86,7 +86,7 @@ export function QuoteHoldPanel({ packageId, departures }: { packageId: string; d
             <div className="text-sm"><p className="font-semibold text-neutral-900">{holdActive ? "Seats held" : "Hold expired"} — {hold.seatsHeld} seat{hold.seatsHeld > 1 ? "s" : ""}</p><p className="text-neutral-600">{hold.departure.package.title} · {formatDate(hold.departure.departureDate)}</p></div>
             <div className="flex items-center gap-3">
               <Countdown expiresAt={hold.expiresAt} />
-              {holdActive && <Link href={`/b2b/checkout?holdId=${hold.id}${markup !== "" ? `&markup=${markup}&mode=${mode}` : ""}`} className="rounded-lg bg-neutral-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-neutral-700">Checkout</Link>}
+              {holdActive && <Link href={`/b2b/checkout?holdId=${hold.id}${markup !== "" ? `&markup=${markup}&mode=${mode}` : ""}`} className="rounded-lg bg-(--b2b-accent) px-3 py-1.5 text-sm font-medium text-white hover:bg-(--b2b-accent-strong)">Checkout</Link>}
               {holdActive && <Btn variant="outline" size="sm" loading={releaseA.pending} onClick={async () => { if (await releaseA.run(hold.id)) setHold(null); }}>Release hold</Btn>}
             </div>
           </div>

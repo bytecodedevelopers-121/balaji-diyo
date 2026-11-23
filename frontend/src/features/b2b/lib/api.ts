@@ -73,6 +73,13 @@ export const portal = {
   logout: async () => { await request("/b2b/api/auth/logout", { method: "POST" }).catch(() => undefined); },
 };
 
+/** The signed-in user's own profile and password, through `/b2b/api/account/*`. */
+export const account = {
+  get: async <T>(path: string): Promise<T> => (await parse<T>(await request(`/b2b/api/account/${path}`))).data,
+  patch: async <T>(path: string, body: unknown): Promise<T> =>
+    (await parse<T>(await request(`/b2b/api/account/${path}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }))).data,
+};
+
 export const errorMessage = (e: unknown): string => (e instanceof PortalApiError ? e.detailed : e instanceof Error ? e.message : "Something went wrong");
 
 export interface QueryState<T> { data: T | undefined; error: string | null; loading: boolean; reload: () => void }

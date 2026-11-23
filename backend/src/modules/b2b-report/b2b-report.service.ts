@@ -1,0 +1,125 @@
+import type { Prisma } from '@prisma/client';
+import { ApiError } from '../../common/exceptions/api-error';
+import { Dec, ZERO } from '../b2b-common/b2b-money';
+import { toCsv } from '../b2b-common/b2b-csv';
+import { missingDocTypes, travellerIssues } from '../b2b-traveller/traveller.rules';
+import { B2BReportRepository } from './b2b-report.repository';
+import type { BookingsExportQueryDtoType, DepartureReportQueryDtoType, ReportPeriodDtoType } from './dto';
+
+const DAY_MS = 86_400_000;
+const EXPORT_LIMIT = 20_000;
+const d = (v: Prisma.Decimal | null | undefined): Dec => (v ? new Dec(v.toString()) : ZERO);
+const day = (v: Date | null | undefined): string => (v ? v.toISOString().slice(0, 10) : '');
+
+/** Inclusive UTC day range; defaults to the last 90 days. */
+const period = (p: ReportPeriodDtoType): { from: Date; to: Date } => {
+  const to = p.to ? new Date(`${p.to}T23:59:59.999Z`) : new Date();
+  const from = p.from ? new Date(`${p.from}T00:00:00.000Z`) : new Date(to.getTime() - 90 * DAY_MS);
+  if (from.getTime() > to.getTime()) throw new ApiError(400, '"from" must not be after "to"');
+  return { from, to };
+};
+
+export class B2BReportService {
+  constructor(private repository: B2BReportRepository) {}
+
+  async overview(query: ReportPeriodDtoType) {
+    const { from, to } = period(query);
+    const now = new Date();
+    const [partners, bookings, collected, receivables, pending, top, departures] = await Promise.all([
+      this.repository.partnersByStatus(), this.repository.bookingsByStatus(from, to), this.repository.collected(from, to), this.repository.openReceivables(now),
+      this.repository.pendingProofs(), this.repository.topPartners(from, to),
+      this.repository.upcomingDepartures({ departureDate: { gte: now }, totalSeats: { not: null } }, 8),
+    ]);
+
+    const owedBy = new Map<string, Dec>();
+    let receivable = ZERO, overdueAmount = ZERO, overdueCount = 0;
+    for (const r of receivables) {
+      const owed = d(r.netPayable).minus(d(r.amountPaid));
+      receivable = receivable.plus(owed);
+      if (r.late) { overdueAmount = overdueAmount.plus(owed); overdueCount += 1; }
+      if (r.b2bPartnerId) owedBy.set(r.b2bPartnerId, (owedBy.get(r.b2bPartnerId) ?? ZERO).plus(owed));
+    }
+    const names = new Map((await this.repository.partnerNames(top.map((t) => t.b2bPartnerId).filter((x): x is string => !!x))).map((p) => [p.id, p]));
+
+    return {
+      period: { from, to },
+      partners: Object.fromEntries(partners.map((p) => [p.status, p._count._all])),
+      bookings: bookings.map((b) => ({ status: b.b2bStatus, count: b._count._all, travellers: b._sum.numberOfTraveller ?? 0, netPayable: d(b._sum.netPayable) })),
+      money: {
+        collected: d(collected.in).minus(d(collected.out)), receivable, overdue: overdueAmount, overdueBookings: overdueCount,
+        awaitingVerification: { count: pending._count._all, amount: d(pending._sum.amount) },
+      },
+      topPartners: top.map((t) => ({
+        partnerId: t.b2bPartnerId, legalName: t.b2bPartnerId ? names.get(t.b2bPartnerId)?.legalName ?? '—' : '—', partnerCode: t.b2bPartnerId ? names.get(t.b2bPartnerId)?.partnerCode ?? '' : '',
+        bookings: t._count._all, travellers: t._sum.numberOfTraveller ?? 0, netPayable: d(t._sum.netPayable), paid: d(t._sum.amountPaid), outstanding: t.b2bPartnerId ? owedBy.get(t.b2bPartnerId) ?? ZERO : ZERO,
+      })),
+      departureFill: departures.map((x) => ({ id: x.id, packageTitle: x.package.title, departureDate: x.departureDate, totalSeats: x.totalSeats, booked: x.bookedSeats, held: x.heldSeats })),
+    };
+  }
+
+  /** Upcoming departures with who is booked, how many pilgrims are travel-ready, and what is still owed. */
+  async departures(query: DepartureReportQueryDtoType) {
+    const now = new Date();
+    const from = query.from ? new Date(`${query.from}T00:00:00.000Z`) : now;
+    const where: Prisma.DepartureWhereInput = { departureDate: { gte: from, ...(query.to ? { lte: new Date(`${query.to}T23:59:59.999Z`) } : {}) }, ...(query.packageId ? { packageId: query.packageId } : {}) };
+    const deps = await this.repository.upcomingDepartures(where, 200);
+    const bookings = deps.length ? await this.repository.bookingsForDepartures(deps.map((x) => x.id)) : [];
+    const docs = bookings.length ? await this.repository.documentTypesByTraveller(bookings.map((b) => b.id)) : [];
+    const have = new Map<string, string[]>();
+    for (const x of docs) have.set(x.travellerId, [...(have.get(x.travellerId) ?? []), x.docType]);
+
+    return deps.map((dep) => {
+      const mine = bookings.filter((b) => b.departureId === dep.id);
+      let pilgrims = 0, ready = 0, owed = ZERO;
+      for (const b of mine) {
+        owed = owed.plus(d(b.netPayable).minus(d(b.amountPaid)));
+        const title = b.package?.title ?? '';
+        for (const t of b.travellers) {
+          pilgrims += 1;
+          const missing = missingDocTypes(t, title, (have.get(t.id) ?? []) as never[]);
+          const blocked = travellerIssues(t, { endDate: b.endDate, packageTitle: title }).some((i) => i.code === 'DETAILS_MISSING' || i.severity === 'blocker');
+          if (missing.length === 0 && !blocked) ready += 1;
+        }
+      }
+      return {
+        id: dep.id, packageTitle: dep.package.title, departureDate: dep.departureDate, totalSeats: dep.totalSeats, booked: dep.bookedSeats, held: dep.heldSeats,
+        b2bBookings: mine.length, pilgrims, pilgrimsReady: ready, outstanding: owed,
+      };
+    });
+  }
+
+  /** Pilgrim list for visa/permit applications and hotels. Contains personal data: staff with booking access only. */
+  async manifestCsv(departureId: string): Promise<{ csv: string; filename: string }> {
+    const dep = await this.repository.findDeparture(departureId);
+    if (!dep) throw new ApiError(404, 'Departure not found');
+    const bookings = await this.repository.manifestRows(departureId);
+    const header = ['No', 'Booking', 'Agency', 'Name', 'Lead', 'Gender', 'Date of birth', 'Nationality', 'ID type', 'Passport / ID no', 'Passport expiry', 'Mobile', 'Email', 'Emergency contact', 'Dietary', 'Booking status', 'Payment status'];
+    const rows: (string | number | null)[][] = [];
+    let n = 0;
+    for (const b of bookings) {
+      for (const t of b.travellers) {
+        n += 1;
+        rows.push([n, `BA-${b.bookingNumber}`, b.b2bPartner?.legalName ?? '', t.fullName, t.isLead ? 'Yes' : '', t.gender, day(t.dateOfBirth), t.nationality, t.idType, t.passportNo, day(t.passportExpiry), t.mobileNumber, t.email, t.emergencyContact, t.dietary, b.b2bStatus, b.paymentStatus]);
+      }
+    }
+    return { csv: toCsv(header, rows), filename: `manifest-${day(dep.departureDate)}-${dep.id.slice(-6)}.csv` };
+  }
+
+  async bookingsCsv(q: BookingsExportQueryDtoType): Promise<{ csv: string; truncated: boolean }> {
+    const { from, to } = period(q);
+    const where: Prisma.BookingWhereInput = {
+      channel: 'B2B', createdAt: { gte: from, lte: to },
+      ...(q.partnerId ? { b2bPartnerId: q.partnerId } : {}), ...(q.packageId ? { packageId: q.packageId } : {}), ...(q.departureId ? { departureId: q.departureId } : {}),
+      ...(q.status ? { b2bStatus: q.status } : {}), ...(q.paymentStatus ? { paymentStatus: q.paymentStatus } : {}),
+    };
+    const rows = await this.repository.bookingsForExport(where, EXPORT_LIMIT + 1);
+    const truncated = rows.length > EXPORT_LIMIT;
+    const header = ['Booking', 'Created', 'Agency', 'Agency code', 'Package', 'Departure', 'Travellers', 'Lead', 'Client price', 'Markup', 'Commission', 'Net payable', 'Paid', 'Outstanding', 'Advance required', 'Advance due', 'Balance due', 'Booking status', 'Payment status'];
+    const out = rows.slice(0, EXPORT_LIMIT).map((b) => [
+      `BA-${b.bookingNumber}`, day(b.createdAt), b.b2bPartner?.legalName ?? '', b.b2bPartner?.partnerCode ?? '', b.package?.title ?? '', day(b.startDate), b.numberOfTraveller, b.fullName,
+      d(b.totalPrice).toString(), d(b.agentMarkup).toString(), d(b.commissionAmount).toString(), d(b.netPayable).toString(), d(b.amountPaid).toString(), d(b.netPayable).minus(d(b.amountPaid)).toString(),
+      d(b.advanceRequired).toString(), day(b.advanceDueAt), day(b.balanceDueAt), b.b2bStatus, b.paymentStatus,
+    ]);
+    return { csv: toCsv(header, out), truncated };
+  }
+}
