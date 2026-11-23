@@ -16,6 +16,10 @@ const NAV: NavItem[] = [
   { href: "/b2b/holds", label: "Holds", needsActive: true },
   { href: "/b2b/bookings", label: "Bookings", needsActive: true },
   { href: "/b2b/wallet", label: "Wallet", needsActive: true },
+  { href: "/b2b/settlements", label: "Settlements", needsActive: true, roles: ["AGENCY_ADMIN", "FINANCE_MANAGER"] },
+  { href: "/b2b/requests", label: "Requests", needsActive: true },
+  { href: "/b2b/team", label: "Team", needsActive: true, roles: ["AGENCY_ADMIN"] },
+  { href: "/b2b/developer", label: "Developer", needsActive: true, roles: ["AGENCY_ADMIN"] },
 ];
 
 function Header() {

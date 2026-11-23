@@ -5,10 +5,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { errorMessage, portal } from "../lib/api";
+import { safeNext } from "../lib/safe-next";
 import { Alert, Btn, Card, Input } from "./ui";
-
-/** Only same-site /b2b paths are honoured as a post-login destination (no open redirects). */
-const safeNext = (raw: string | null): string => (raw && /^\/b2b(\/[A-Za-z0-9._~\-/?=&%]*)?$/.test(raw) && !raw.startsWith("//") ? raw : "/b2b");
 
 export function LoginForm() {
   const params = useSearchParams();

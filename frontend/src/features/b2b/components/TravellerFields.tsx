@@ -18,7 +18,7 @@ export function validateTravellers(list: TravellerInput[]): string | null {
     const label = `Traveller ${i + 1}`;
     if (!t.fullName.trim()) return `${label}: full name is required.`;
     if (!/^\S+@\S+\.\S+$/.test(t.email.trim())) return `${label}: a valid email is required.`;
-    if (!t.nationality.trim()) return `${label}: nationality is required.`;
+    if (t.nationality.trim().length < 2) return `${label}: nationality is required (2+ characters).`;
     if (!t.countryCode.trim()) return `${label}: country code is required.`;
   }
   return null;

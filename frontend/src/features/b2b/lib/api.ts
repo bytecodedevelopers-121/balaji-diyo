@@ -105,20 +105,28 @@ export function useQuery<T>(key: string | null, fetcher: () => Promise<T>, optio
   return { data, error, loading, reload };
 }
 
-/** Wraps an async action with pending/error state. `run` resolves to the result, or undefined if it failed. */
+/**
+ * Wraps an async action with pending/error state. `run` resolves to the result, or undefined if it failed.
+ * `run` is referentially stable (it always calls the latest `fn`), so it is safe in effect dependency lists.
+ */
 export function useAction<A extends unknown[], R>(fn: (...args: A) => Promise<R>, opts: { success?: string } = {}) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const fnRef = useRef(fn);
+  const successRef = useRef(opts.success);
+  useEffect(() => { fnRef.current = fn; successRef.current = opts.success; });
+
   const run = useCallback(async (...args: A): Promise<R | undefined> => {
     setPending(true); setError(null);
     try {
-      const r = await fn(...args);
-      if (opts.success) toast.success(opts.success);
+      const r = await fnRef.current(...args);
+      if (successRef.current) toast.success(successRef.current);
       return r;
     } catch (e) {
       setError(errorMessage(e));
       return undefined;
     } finally { setPending(false); }
-  }, [fn, opts.success]);
-  return { run, pending, error, clearError: () => setError(null) };
+  }, []);
+  const clearError = useCallback(() => setError(null), []);
+  return { run, pending, error, clearError };
 }
