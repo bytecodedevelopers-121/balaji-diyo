@@ -1,4 +1,4 @@
-import { forwardRef, type TextareaHTMLAttributes } from "react";
+import { forwardRef, useId, type TextareaHTMLAttributes } from "react";
 import { cn } from "@/utils";
 
 export interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
@@ -12,17 +12,19 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function 
   { label, error, hint, disabled, required, className, id, rows = 3, ...rest },
   ref,
 ) {
+  const autoId = useId();
+  const fieldId = id ?? autoId;
   return (
     <div>
       {label && (
-        <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-gray-700">
+        <label htmlFor={fieldId} className="mb-1.5 block text-sm font-medium text-gray-700">
           {label}
           {required && <span className="ml-0.5 text-red-500">*</span>}
         </label>
       )}
       <textarea
         ref={ref}
-        id={id}
+        id={fieldId}
         rows={rows}
         disabled={disabled}
         className={cn(

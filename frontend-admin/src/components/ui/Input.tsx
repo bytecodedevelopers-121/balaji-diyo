@@ -1,4 +1,4 @@
-import { forwardRef, type InputHTMLAttributes, type ReactNode } from "react";
+import { forwardRef, useId, type InputHTMLAttributes, type ReactNode } from "react";
 import { cn } from "@/utils";
 
 export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
@@ -13,10 +13,12 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
   { label, error, hint, leftIcon, rightIcon, disabled, required, className, id, ...rest },
   ref,
 ) {
+  const autoId = useId();
+  const fieldId = id ?? autoId;
   return (
     <div>
       {label && (
-        <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-gray-700">
+        <label htmlFor={fieldId} className="mb-1.5 block text-sm font-medium text-gray-700">
           {label}
           {required && <span className="ml-0.5 text-red-500">*</span>}
         </label>
@@ -29,7 +31,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
         )}
         <input
           ref={ref}
-          id={id}
+          id={fieldId}
           disabled={disabled}
           className={cn(
             "w-full rounded-lg border px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400",

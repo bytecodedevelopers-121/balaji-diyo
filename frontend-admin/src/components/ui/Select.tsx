@@ -1,4 +1,4 @@
-import { forwardRef, type SelectHTMLAttributes } from "react";
+import { forwardRef, useId, type SelectHTMLAttributes } from "react";
 import { cn } from "@/utils";
 
 export interface SelectOption {
@@ -18,17 +18,19 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
   { label, error, hint, options, placeholder, disabled, required, className, id, ...rest },
   ref,
 ) {
+  const autoId = useId();
+  const fieldId = id ?? autoId;
   return (
     <div>
       {label && (
-        <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-gray-700">
+        <label htmlFor={fieldId} className="mb-1.5 block text-sm font-medium text-gray-700">
           {label}
           {required && <span className="ml-0.5 text-red-500">*</span>}
         </label>
       )}
       <select
         ref={ref}
-        id={id}
+        id={fieldId}
         disabled={disabled}
         className={cn(
           "w-full rounded-lg border bg-white px-3 py-2 text-sm text-gray-900",
