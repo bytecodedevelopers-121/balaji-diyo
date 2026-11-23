@@ -9,7 +9,7 @@ import { absoluteUrl, isProduction } from "@/lib/seo/canonical";
  */
 export default function robots(): MetadataRoute.Robots {
   const rules: MetadataRoute.Robots["rules"] = isProduction()
-    ? { userAgent: "*", allow: "/" }
+    ? { userAgent: "*", allow: "/", disallow: "/b2b" }
     : { userAgent: "*", disallow: "/" };
 
   return {

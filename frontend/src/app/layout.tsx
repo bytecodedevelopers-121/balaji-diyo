@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { Footer } from "@/components/layout/Footer";
+import { SiteChrome } from "@/components/layout/SiteChrome";
 import { MotionProvider } from "@/components/animation/MotionProvider";
 import { ScrollRestoration } from "@/components/layout/ScrollRestoration";
 import { GoogleAnalytics } from "@/components/analytics/GoogleAnalytics";
@@ -120,6 +121,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
             so it stays global, here. */}
         {children}
         <Toaster />
+        <SiteChrome>
         <Footer
           footerColumns={footerColumns}
           siteName={settings.companyName}
@@ -135,6 +137,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
             section. */}
         <WhatsAppButton />
         <ScrollToTopButton />
+        </SiteChrome>
         <GoogleAnalytics />
       </body>
     </html>

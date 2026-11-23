@@ -119,9 +119,10 @@ export default function PartnerCheckoutPage() {
     );
   }
 
-  const blockers = quote?.reasons ?? [];
+  // A live hold already secures its seats, but the fresh quote counts them as taken.
+  const blockers = (quote?.reasons ?? []).filter((b) => !(hold && b.code === "INSUFFICIENT_SEATS"));
   const seatShortage = blockers.length > 0 && blockers.every((b) => b.code === "INSUFFICIENT_SEATS");
-  const canInstant = !!quote && quote.eligible;
+  const canInstant = !!quote && blockers.length === 0;
   const mustRequest = !canInstant && seatShortage;
   const requestMode = asRequest || mustRequest;
   const cur = quote?.currency ?? "USD";
