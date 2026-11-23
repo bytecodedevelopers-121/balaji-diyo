@@ -12,7 +12,7 @@ import { DataTable, type DataTableColumn } from "@/components/table/DataTable";
 import { Pagination } from "@/components/table/Pagination";
 import { formatMoney } from "@/components/b2b/b2b-helpers";
 import { PartnerStatusBadge } from "@/components/b2b/b2b-ui";
-import { SettlementReport } from "@/pages/partner/PartnerSettlementsPage";
+import { SettlementReport } from "@/components/b2b/SettlementReport";
 import { useAdminPartnerSettlement, useAdminSettlements, useRecordSettlement } from "@/hooks/queries/useB2B";
 import { usePermission } from "@/hooks/usePermission";
 import { getDetailedErrorMessage } from "@/lib/apiError";

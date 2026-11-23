@@ -106,18 +106,4 @@ export const PATHS = {
   B2B_SLA: "/b2b/sla",
   B2B_SETTLEMENTS: "/b2b/settlements",
 
-  // B2B — partner (agency) portal
-  PARTNER_REGISTER: "/partner/register",
-  PARTNER_HOME: "/partner",
-  PARTNER_TEAM: "/partner/team",
-  PARTNER_CATALOG: "/partner/catalog",
-  PARTNER_PACKAGE: (id: string) => `/partner/catalog/${id}`,
-  PARTNER_HOLDS: "/partner/holds",
-  PARTNER_CHECKOUT: "/partner/checkout",
-  PARTNER_BOOKINGS: "/partner/bookings",
-  PARTNER_BOOKING: (id: string) => `/partner/bookings/${id}`,
-  PARTNER_WALLET: "/partner/wallet",
-  PARTNER_SETTLEMENTS: "/partner/settlements",
-  PARTNER_DEVELOPER: "/partner/developer",
-  PARTNER_TICKETS: "/partner/tickets",
 } as const;

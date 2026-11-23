@@ -113,9 +113,10 @@ export default function LoginPage() {
     setIsSubmitting(true);
 
     try {
-      const user = await login(values.email, values.password);
+      await login(values.email, values.password);
 
-      navigate(user.b2bPartnerId ? PATHS.PARTNER_HOME : PATHS.DASHBOARD, { replace: true });
+      // Partner-agency accounts land on a screen pointing them at the partner portal (see InternalRoute).
+      navigate(PATHS.DASHBOARD, { replace: true });
     } catch (error) {
       const message = isAxiosError<{ message?: string }>(error)
         ? (error.response?.data?.message ?? "Invalid email or password.")

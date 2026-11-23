@@ -1,8 +1,15 @@
 # B2B Platform — Setup, Demo Data & Full-Flow Test Guide
 
 Everything B2B (partner onboarding → pricing → holds → bookings → wallet/credit → settlements → API keys/webhooks → SLA)
-lives in `backend/` (Express + Prisma) and the **admin app** `frontend-admin/` (Vite). Partners and staff use the same app;
-the router sends each account type to its own area after login.
+lives in `backend/` (Express + Prisma) and two front ends:
+
+| Audience | App | URL (dev) |
+|---|---|---|
+| **Staff** (KYC, tiers, contracts, approvals, ledger, SLA) | `frontend-admin/` (Vite) | http://localhost:5173 |
+| **Partner agencies** (register, catalog, quote/hold, bookings, wallet, team, developer) | `frontend/` (Next.js), under `/b2b` | http://localhost:3000/b2b |
+
+The partner portal signs in through Next.js route handlers that keep tokens in httpOnly cookies (scoped to `/b2b`); the browser never sees them.
+An agency account that opens the staff admin panel is shown a pointer to the partner portal.
 
 ---
 
@@ -21,26 +28,34 @@ npm run seed:b2b-demo       # demo partners, users, package, departures, contrac
 npm run dev                 # API on http://localhost:5000
 ```
 
-Admin app:
+Staff admin app (Vite):
 
 ```bash
 cd frontend-admin
-cp .env.example .env        # VITE_API_URL=http://localhost:5000/api
+cp .env.example .env        # VITE_API_URL=http://localhost:5000/api, VITE_PARTNER_PORTAL_URL=http://localhost:3000/b2b/login
 npm ci && npm run dev       # http://localhost:5173
+```
+
+Partner portal (Next.js public site):
+
+```bash
+cd frontend
+cp .env.example .env.local  # API_URL=http://localhost:5000/api (server-side) is what the portal uses
+npm ci && npm run dev       # http://localhost:3000  →  portal at /b2b
 ```
 
 `seed:b2b-demo` is idempotent — run it again any time; existing demo records are left alone. **Never run it in production.**
 
 ## 2. Accounts
 
-| Who | Email | Password | Lands on |
+| Who | Email | Password | Sign in at |
 |---|---|---|---|
-| Staff (Super Admin) | `superadmin@example.local` | `SuperAdmin@1234` | `/dashboard` (admin console) |
-| Agency admin — wallet agency | `admin@himalaya-travels.example` | `Demo@1234` | `/partner` |
-| Booking agent | `agent@himalaya-travels.example` | `Demo@1234` | `/partner` |
-| Finance manager | `finance@himalaya-travels.example` | `Demo@1234` | `/partner` |
-| Agency admin — credit-line agency | `admin@summit-credit.example` | `Demo@1234` | `/partner` |
-| Agency admin — still pending KYC | `admin@everest-new.example` | `Demo@1234` | `/partner` (limited) |
+| Staff (Super Admin) | `superadmin@example.local` | `SuperAdmin@1234` | Admin app `/login` → `/dashboard` |
+| Agency admin — wallet agency | `admin@himalaya-travels.example` | `Demo@1234` | `/b2b` (Next.js) |
+| Booking agent | `agent@himalaya-travels.example` | `Demo@1234` | `/b2b` (Next.js) |
+| Finance manager | `finance@himalaya-travels.example` | `Demo@1234` | `/b2b` (Next.js) |
+| Agency admin — credit-line agency | `admin@summit-credit.example` | `Demo@1234` | `/b2b` (Next.js) |
+| Agency admin — still pending KYC | `admin@everest-new.example` | `Demo@1234` | `/b2b` (limited) |
 
 ### What the demo seed creates
 
@@ -58,16 +73,16 @@ npm ci && npm run dev       # http://localhost:5173
 
 ## 3. Walkthrough in the UI
 
-Sign out between roles (top right). Admin screens are under the sidebar group **B2B Partners**.
+Staff screens are in the admin app, under the sidebar group **B2B Partners**. Partner screens are in the Next.js portal at `/b2b`. Sign out between roles (top right).
 
 ### A. Partner onboarding & KYC
-1. Open `/partner/register`, fill the 3 steps (agency → admin account → KYC file), submit. You land on `/partner` with a *Pending KYC* banner.
-2. Sign in as **superadmin** → **B2B Partners → Partners & KYC**. The new agency (and `Everest New Agency`) is in the queue.
+1. Open `http://localhost:3000/b2b/register`, fill the 3 steps (agency → admin account → KYC file), submit. You land on `/b2b` with a *Pending KYC* banner.
+2. In the admin app, sign in as **superadmin** → **B2B Partners → Partners & KYC**. The new agency (and `Everest New Agency`) is in the queue.
 3. Open it → **Verify** its document → pick a **tier** and optional **credit limit** → **Approve & Activate**.
 4. Sign back in as that agency: the dashboard now shows tier, wallet and credit, and the **Catalog / Holds / Bookings / Wallet / Team / Requests / Developer** tabs appear.
 5. Try **Reject** (reason required) and **Suspend** on a partner, then confirm its user gets clear `403`s.
 
-### B. Pricing, holds & instant booking (as `admin@himalaya-travels.example`)
+### B. Pricing, holds & instant booking (portal, as `admin@himalaya-travels.example`)
 1. **Catalog → Demo Package.** The contract card shows NET $700. Pick `demo-dep-capped` (the first departure), 2 travellers, markup `100`, **Calculate quote**:
    net **$1,400**, client sees **$1,500**, source *contract*, availability *4 (your allotment)*.
 2. **Hold 2 seats** — a live countdown starts (Gold tier = 120 min). **Release hold** frees them; **Holds** lists history.
@@ -157,7 +172,7 @@ Endpoint map: partner `/api/b2b/*`, staff `/api/admin/b2b/*`, API-key `/api/v1/b
 | Agency A reads agency B's booking/hold/key by id | `404` |
 | Agency user calls `/api/admin/b2b/*` | `403` |
 | Pending-KYC agency opens wallet/team/catalog | `403` "pending KYC approval" |
-| Suspended agency | operational routes `403`, `/partner/me` still works |
+| Suspended agency | operational routes `403`, `GET /api/b2b/partner/me` still works |
 | API key past 60 req/min (or its own limit) | `429` + `Retry-After` |
 | Edit/delete a ledger row in SQL | rejected by the database (append-only trigger) |
 
@@ -210,7 +225,8 @@ npm run seed:b2b-tiers && npm run seed:b2b-demo
 
 ## 9. Troubleshooting
 
-- **Login works but a page shows 403** — a partner account is being used on a staff page (or vice versa); sign out and use the right account.
+- **Partner login on the admin app shows "Partner accounts use the partner portal"** — expected; agencies sign in at `/b2b`. Staff accounts signing in at `/b2b/login` are refused the same way.
+- **Portal shows "Please sign in" repeatedly** — cookies are scoped to `/b2b`; check the Next app can reach the API (`API_URL`) and that the API is running.
 - **"Partner account is not active"** — the agency is pending/suspended; approve it from **Partners & KYC**.
 - **Catalog is empty** — run `npm run seed:b2b-demo`; the package must be active and have a future departure.
 - **Wallet top-up says gateway not configured** — expected without PACO keys; use *Adjust balance* as staff.

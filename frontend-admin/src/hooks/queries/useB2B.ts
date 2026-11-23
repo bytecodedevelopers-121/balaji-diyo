@@ -1,52 +1,16 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/queryKeys";
 import { useSafeMutation } from "@/hooks/useSafeMutation";
-import {
-  b2bDeveloperService, b2bSettlementService, b2bSlaService, type Period,
-  b2bAdminBookingService, b2bBookingService, b2bAdminService, b2bAllotmentService, b2bCatalogService, b2bContractService, b2bPartnerService, type PartnerListParams,
-} from "@/services/b2b.service";
+import { b2bSettlementService, b2bSlaService, b2bAdminBookingService, b2bAdminService, b2bAllotmentService, b2bContractService, type Period, type PartnerListParams } from "@/services/b2b.service";
 import { departureService } from "@/services/departure.service";
-import type {
-  RecordSettlementInput, SlaPriority, SlaStatus, WebhookEvent,
-  B2BTier, B2BUserRole, BookingStatus, ContractInput, FundingMethod, HoldStatus, InstantBookingInput, KycUpload, LedgerAdjustmentInput,
-  LedgerEntryType, OnRequestInput, PartnerDecisionInput, QuoteInput, TravellerInput,
-} from "@/types/b2b";
+import type { RecordSettlementInput, SlaPriority, SlaStatus, B2BTier, BookingStatus, ContractInput, FundingMethod, LedgerAdjustmentInput, PartnerDecisionInput } from "@/types/b2b";
 
-// ── Partner portal ──────────────────────────────────────────────────────────
-
-export const useMyPartner = () =>
-  useQuery({ queryKey: queryKeys.b2b.me, queryFn: b2bPartnerService.me });
-
-export const useUploadKyc = () => {
+// Mutations here change wallet/holds/seats/SLA, so everything under the B2B key is refreshed afterwards.
+const useBookingMutation = <V, R>(fn: (v: V) => Promise<R>) => {
   const qc = useQueryClient();
-  return useSafeMutation({
-    mutationFn: (docs: KycUpload[]) => b2bPartnerService.uploadKyc(docs),
-    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.b2b.me }),
-  });
+  return useSafeMutation({ mutationFn: fn, onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.b2b.all }) });
 };
 
-// `enabled` lets a non-admin / non-ACTIVE partner skip a request the API would 403.
-export const useTeam = (enabled: boolean) =>
-  useQuery({ queryKey: queryKeys.b2b.team, queryFn: b2bPartnerService.team, enabled });
-
-export const useInviteMember = () => {
-  const qc = useQueryClient();
-  return useSafeMutation({
-    mutationFn: b2bPartnerService.invite,
-    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.b2b.team }),
-  });
-};
-
-export const useUpdateMember = () => {
-  const qc = useQueryClient();
-  return useSafeMutation({
-    mutationFn: ({ userId, ...data }: { userId: string; b2bRole?: B2BUserRole; isActive?: boolean }) =>
-      b2bPartnerService.updateMember(userId, data),
-    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.b2b.team }),
-  });
-};
-
-// ── Admin console ───────────────────────────────────────────────────────────
 
 export const useAdminPartners = (params?: PartnerListParams) =>
   useQuery({ queryKey: queryKeys.b2b.partners(params), queryFn: () => b2bAdminService.partners(params) });
@@ -91,34 +55,6 @@ export const useUpdateTier = () => {
 };
 
 // ── Phase 2 ─────────────────────────────────────────────────────────────────
-
-export const useCatalog = (params?: { page?: number; perPage?: number; q?: string }) =>
-  useQuery({ queryKey: queryKeys.b2b.catalog(params), queryFn: () => b2bCatalogService.list(params) });
-
-export const useCatalogPackage = (id: string) =>
-  useQuery({ queryKey: queryKeys.b2b.catalogPackage(id), queryFn: () => b2bCatalogService.detail(id), enabled: !!id });
-
-export const useQuote = () => useSafeMutation({ mutationFn: (data: QuoteInput) => b2bCatalogService.quote(data) });
-
-export const useHolds = (params?: { page?: number; perPage?: number; status?: HoldStatus }) =>
-  useQuery({ queryKey: queryKeys.b2b.holds(params), queryFn: () => b2bCatalogService.holds(params), refetchInterval: 30_000 });
-
-// Holds change seat availability, so the catalog views are refreshed with them.
-export const useCreateHold = () => {
-  const qc = useQueryClient();
-  return useSafeMutation({
-    mutationFn: (data: { departureId: string; seatsHeld: number }) => b2bCatalogService.createHold(data),
-    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.b2b.all }),
-  });
-};
-
-export const useReleaseHold = () => {
-  const qc = useQueryClient();
-  return useSafeMutation({
-    mutationFn: (id: string) => b2bCatalogService.releaseHold(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.b2b.all }),
-  });
-};
 
 export const useContracts = (params?: { page?: number; perPage?: number; partnerId?: string; packageId?: string; isActive?: boolean }) =>
   useQuery({ queryKey: queryKeys.b2b.contracts(params), queryFn: () => b2bContractService.list(params) });
@@ -167,35 +103,6 @@ export const useSetCapacity = () => {
 
 // ── Phase 3 ─────────────────────────────────────────────────────────────────
 
-export const useHold = (id: string) =>
-  useQuery({ queryKey: queryKeys.b2b.hold(id), queryFn: () => b2bBookingService.hold(id), enabled: !!id });
-
-export const useWalletSummary = () =>
-  useQuery({ queryKey: queryKeys.b2b.wallet, queryFn: b2bBookingService.walletSummary, refetchInterval: 60_000 });
-
-export const useLedger = (params?: { page?: number; perPage?: number; entryType?: LedgerEntryType; account?: "WALLET" | "CREDIT" }, enabled = true) =>
-  useQuery({ queryKey: queryKeys.b2b.ledger(params), queryFn: () => b2bBookingService.ledger(params), enabled });
-
-export const useInitiateTopUp = () => useSafeMutation({ mutationFn: b2bBookingService.initiateTopUp });
-
-export const useMyBookings = (params?: { page?: number; perPage?: number; kind?: "BOOKING" | "CUSTOM"; status?: BookingStatus; q?: string }) =>
-  useQuery({ queryKey: queryKeys.b2b.bookings(params), queryFn: () => b2bBookingService.list(params) });
-
-export const useMyBooking = (id: string) =>
-  useQuery({ queryKey: queryKeys.b2b.booking(id), queryFn: () => b2bBookingService.get(id), enabled: !!id });
-
-// A booking changes wallet, holds and seat availability, so everything under the B2B key is refreshed.
-const useBookingMutation = <V, R>(fn: (v: V) => Promise<R>) => {
-  const qc = useQueryClient();
-  return useSafeMutation({ mutationFn: fn, onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.b2b.all }) });
-};
-
-export const useInstantBooking = () => useBookingMutation((d: InstantBookingInput) => b2bBookingService.instant(d));
-export const useOnRequestBooking = () => useBookingMutation((d: OnRequestInput) => b2bBookingService.onRequest(d));
-export const useCancelBooking = () => useBookingMutation(({ id, reason }: { id: string; reason?: string }) => b2bBookingService.cancel(id, reason));
-export const useAmendBooking = () =>
-  useBookingMutation(({ id, ...data }: { id: string; reason: string; changes: { paxCount?: number; departureId?: string; travellers?: TravellerInput[] } }) => b2bBookingService.amend(id, data));
-
 export const useAdminBookings = (params?: { page?: number; perPage?: number; kind?: "BOOKING" | "CUSTOM"; status?: BookingStatus; partnerId?: string; q?: string }) =>
   useQuery({ queryKey: queryKeys.b2b.adminBookings(params), queryFn: () => b2bAdminBookingService.list(params) });
 
@@ -218,9 +125,6 @@ export const useLedgerAdjustment = (partnerId: string) =>
 
 // ── Phase 4 ─────────────────────────────────────────────────────────────────
 
-export const useSettlementSummary = (p: Period) =>
-  useQuery({ queryKey: queryKeys.b2b.settlement(p), queryFn: () => b2bSettlementService.summary(p) });
-
 export const useAdminSettlements = (p: Period & { page?: number; perPage?: number }) =>
   useQuery({ queryKey: queryKeys.b2b.adminSettlements(p), queryFn: () => b2bSettlementService.adminOverview(p) });
 
@@ -230,22 +134,6 @@ export const useAdminPartnerSettlement = (partnerId: string | null, p: Period) =
 export const useRecordSettlement = (partnerId: string) =>
   useBookingMutation((d: RecordSettlementInput) => b2bSettlementService.record(partnerId, d));
 
-export const useApiKeys = () => useQuery({ queryKey: queryKeys.b2b.apiKeys, queryFn: b2bDeveloperService.keys });
-export const useCreateApiKey = () => useBookingMutation((d: { name: string; rateLimitRpm?: number; expiresAt?: string }) => b2bDeveloperService.createKey(d));
-export const useRotateApiKey = () => useBookingMutation((id: string) => b2bDeveloperService.rotateKey(id));
-export const useRevokeApiKey = () => useBookingMutation((id: string) => b2bDeveloperService.revokeKey(id));
-
-export const useWebhooks = () => useQuery({ queryKey: queryKeys.b2b.webhooks, queryFn: b2bDeveloperService.webhooks, refetchInterval: 15_000 });
-export const useCreateWebhook = () => useBookingMutation((d: { url: string; events: WebhookEvent[]; isActive?: boolean }) => b2bDeveloperService.createWebhook(d));
-export const useUpdateWebhook = () => useBookingMutation(({ id, ...d }: { id: string; url?: string; events?: WebhookEvent[]; isActive?: boolean }) => b2bDeveloperService.updateWebhook(id, d));
-export const useDeleteWebhook = () => useBookingMutation((id: string) => b2bDeveloperService.deleteWebhook(id));
-export const useRotateWebhookSecret = () => useBookingMutation((id: string) => b2bDeveloperService.rotateSecret(id));
-export const useSendWebhookTest = () => useBookingMutation((id: string) => b2bDeveloperService.sendTest(id));
-export const useWebhookDeliveries = (id: string | null, params?: { page?: number; perPage?: number; status?: string }) =>
-  useQuery({ queryKey: queryKeys.b2b.deliveries(id ?? "", params), queryFn: () => b2bDeveloperService.deliveries(id as string, params), enabled: !!id, refetchInterval: 10_000 });
-
-export const useMySlaTickets = (params?: { page?: number; perPage?: number; status?: SlaStatus }) =>
-  useQuery({ queryKey: queryKeys.b2b.sla(params), queryFn: () => b2bSlaService.mine(params), refetchInterval: 60_000 });
 export const useAdminSlaTickets = (params?: { page?: number; perPage?: number; status?: SlaStatus; priority?: SlaPriority; partnerId?: string; overdue?: boolean }) =>
   useQuery({ queryKey: queryKeys.b2b.adminSla(params), queryFn: () => b2bSlaService.adminList(params), refetchInterval: 30_000 });
 export const useUpdateSlaTicket = () =>
