@@ -11,6 +11,7 @@ const router = Router();
 // then the usual permission check.
 router.use(authenticate, requireInternalStaff);
 
+router.post('/partners', authorize('create:b2b_partner'), asyncHandler(b2bAdminController.createPartner));
 router.get('/partners', authorize('read:b2b_partner'), asyncHandler(b2bAdminController.listPartners));
 router.get('/partners/:id', authorize('read:b2b_partner'), asyncHandler(b2bAdminController.getPartner));
 router.get('/partners/:id/kyc-documents/:docId/file', authorize('read:b2b_partner'), asyncHandler(b2bAdminController.downloadKycDocument));

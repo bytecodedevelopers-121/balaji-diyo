@@ -14,6 +14,7 @@ partnerBookingRoutes.get('/bookings', ...partnerOperational(), asyncHandler(b2bB
 partnerBookingRoutes.get('/bookings/:id', ...partnerOperational(), asyncHandler(b2bBookingController.get));
 partnerBookingRoutes.post('/bookings/:id/cancel', ...partnerOperational('AGENCY_ADMIN', 'BOOKING_AGENT'), asyncHandler(b2bBookingController.cancel));
 partnerBookingRoutes.post('/bookings/:id/pay', ...partnerOperational('AGENCY_ADMIN', 'FINANCE_MANAGER'), asyncHandler(b2bBookingController.pay));
+partnerBookingRoutes.post('/bookings/:id/resubmit', ...partnerOperational('AGENCY_ADMIN', 'BOOKING_AGENT'), asyncHandler(b2bBookingController.resubmit));
 partnerBookingRoutes.post('/bookings/:id/amend', ...partnerOperational('AGENCY_ADMIN', 'BOOKING_AGENT'), asyncHandler(b2bBookingController.amend));
 
 // Internal routes — mounted at /api/admin/b2b
@@ -24,6 +25,7 @@ adminBookingRoutes.post('/bookings/sweep-payments', ...staff, authorize('update:
 adminBookingRoutes.get('/bookings', ...staff, authorize('read:b2b_booking'), asyncHandler(b2bBookingAdminController.list));
 adminBookingRoutes.get('/bookings/:id', ...staff, authorize('read:b2b_booking'), asyncHandler(b2bBookingAdminController.get));
 adminBookingRoutes.post('/bookings/:id/approve', ...staff, authorize('update:b2b_booking'), asyncHandler(b2bBookingAdminController.approve));
+adminBookingRoutes.post('/bookings/:id/request-changes', ...staff, authorize('update:b2b_booking'), asyncHandler(b2bBookingAdminController.requestChanges));
 adminBookingRoutes.post('/bookings/:id/reject', ...staff, authorize('update:b2b_booking'), asyncHandler(b2bBookingAdminController.reject));
 adminBookingRoutes.post('/bookings/:id/cancel', ...staff, authorize('update:b2b_booking'), asyncHandler(b2bBookingAdminController.cancel));
 adminBookingRoutes.post('/bookings/:id/amendment/resolve', ...staff, authorize('update:b2b_booking'), asyncHandler(b2bBookingAdminController.resolveAmendment));

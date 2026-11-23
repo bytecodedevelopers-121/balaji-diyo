@@ -160,6 +160,7 @@ const permissionsData = [
   { action: "delete", subject: "contact", name: "delete:contact" },
 
   // B2B partner management (internal staff) — see b2b-admin.routes.ts
+  { action: "create", subject: "b2b_partner", name: "create:b2b_partner" },
   { action: "read", subject: "b2b_partner", name: "read:b2b_partner" },
   { action: "update", subject: "b2b_partner", name: "update:b2b_partner" },
   { action: "read", subject: "b2b_tier", name: "read:b2b_tier" },

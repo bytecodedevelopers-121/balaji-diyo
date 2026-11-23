@@ -45,6 +45,8 @@ export interface TeamUser {
   firstName: string | null;
   lastName: string | null;
   b2bRole: B2BUserRole | null;
+  /** null = role default (booking agents see only their own bookings; admins and finance see all). */
+  b2bSeeAllBookings?: boolean | null;
   isActive: boolean;
   lastLoginAt: string | null;
   createdAt: string;
@@ -315,7 +317,7 @@ export interface AdminAllotment {
 
 // ── Phase 3: bookings, wallet, ledger ──────────────────────────────────────
 
-export type BookingStatus = "DRAFT" | "HELD" | "PENDING_APPROVAL" | "PENDING_PAYMENT" | "CONFIRMED" | "AMENDMENT_REQUESTED" | "CANCELLED" | "EXPIRED" | "COMPLETED";
+export type BookingStatus = "DRAFT" | "HELD" | "PENDING_APPROVAL" | "CHANGES_REQUESTED" | "PENDING_PAYMENT" | "CONFIRMED" | "AMENDMENT_REQUESTED" | "CANCELLED" | "EXPIRED" | "COMPLETED";
 export type PaymentStatus = "UNPAID" | "PARTIALLY_PAID" | "PAID" | "PARTIALLY_REFUNDED" | "REFUNDED";
 export type FundingMethod = "WALLET" | "CREDIT" | "WALLET_THEN_CREDIT" | "TRANSFER";
 export type LedgerEntryType = "WALLET_TOPUP" | "BOOKING_DEBIT" | "CREDIT_LINE_DRAW" | "CREDIT_LINE_REPAYMENT" | "REFUND_CREDIT" | "COMMISSION_CREDIT" | "ADJUSTMENT";

@@ -29,6 +29,7 @@ const BOOKING_STATUS: Record<BookingStatus, { label: string; variant: BadgeVaria
   DRAFT: { label: "Draft", variant: "gray" },
   HELD: { label: "Held", variant: "blue" },
   PENDING_APPROVAL: { label: "Pending approval", variant: "yellow" },
+  CHANGES_REQUESTED: { label: "Changes requested", variant: "orange" },
   PENDING_PAYMENT: { label: "Awaiting advance", variant: "yellow" },
   CONFIRMED: { label: "Confirmed", variant: "green" },
   AMENDMENT_REQUESTED: { label: "Amendment requested", variant: "orange" },

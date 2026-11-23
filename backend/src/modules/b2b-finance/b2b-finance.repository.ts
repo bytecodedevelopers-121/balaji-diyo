@@ -443,9 +443,9 @@ export class B2BFinanceRepository {
   }
 
   /** Everything an agency still owes, for its dashboard. */
-  findOpenDues(partnerId: string, take: number) {
+  findOpenDues(partnerId: string, take: number, owner?: string) {
     return this.prisma.booking.findMany({
-      where: { channel: 'B2B', b2bPartnerId: partnerId, b2bStatus: { in: ['PENDING_PAYMENT', 'CONFIRMED', 'AMENDMENT_REQUESTED'] }, paymentStatus: { in: ['UNPAID', 'PARTIALLY_PAID'] } },
+      where: { channel: 'B2B', b2bPartnerId: partnerId, ...(owner ? { b2bCreatedById: owner } : {}), b2bStatus: { in: ['PENDING_PAYMENT', 'CONFIRMED', 'AMENDMENT_REQUESTED'] }, paymentStatus: { in: ['UNPAID', 'PARTIALLY_PAID'] } },
       select: { id: true, bookingNumber: true, b2bStatus: true, netPayable: true, amountPaid: true, advanceRequired: true, advanceDueAt: true, balanceDueAt: true, paymentStatus: true, startDate: true, package: { select: { title: true } } },
       orderBy: { startDate: 'asc' }, take,
     });

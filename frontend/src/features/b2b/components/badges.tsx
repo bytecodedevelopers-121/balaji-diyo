@@ -4,7 +4,7 @@ import type { B2BPartnerStatus, B2BUserRole, BookingStatus, PaymentStatus } from
 
 const PARTNER: Record<B2BPartnerStatus, [string, BadgeColor]> = { PENDING_KYC: ["Pending KYC", "yellow"], ACTIVE: ["Active", "green"], SUSPENDED: ["Suspended", "orange"], REJECTED: ["Rejected", "red"] };
 const BOOKING: Record<BookingStatus, [string, BadgeColor]> = {
-  DRAFT: ["Draft", "gray"], HELD: ["Held", "blue"], PENDING_APPROVAL: ["Pending approval", "yellow"], PENDING_PAYMENT: ["Awaiting advance", "yellow"], CONFIRMED: ["Confirmed", "green"],
+  DRAFT: ["Draft", "gray"], HELD: ["Held", "blue"], PENDING_APPROVAL: ["Pending approval", "yellow"], CHANGES_REQUESTED: ["Changes requested", "orange"], PENDING_PAYMENT: ["Awaiting advance", "yellow"], CONFIRMED: ["Confirmed", "green"],
   AMENDMENT_REQUESTED: ["Amendment requested", "orange"], CANCELLED: ["Cancelled", "red"], EXPIRED: ["Expired", "gray"], COMPLETED: ["Completed", "blue"],
 };
 

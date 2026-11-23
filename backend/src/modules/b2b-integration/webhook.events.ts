@@ -5,6 +5,7 @@ export const WEBHOOK_EVENTS = [
   'booking.payment_received',
   'booking.expired',
   'booking.rejected',
+  'booking.changes_requested',
   'sla.escalated',
   'sla.breached',
 ] as const;

@@ -5,7 +5,10 @@ import { B2BAdminRepository, DecisionPlan } from './b2b-admin.repository';
 import { KycStorage } from '../b2b-common/b2b-kyc-storage';
 import { buildAuditEntry } from '../b2b-common/b2b-audit';
 import { toPartnerView } from '../b2b-common/b2b-partner.mapper';
-import type { ListPartnersQueryDtoType, ReviewKycDtoType, PartnerDecisionDtoType, CreateTierDtoType, UpdateTierDtoType } from './dto';
+import bcrypt from 'bcrypt';
+import { createHash, randomBytes, randomUUID } from 'crypto';
+import { sendMail } from '../../lib/mail';
+import type { CreatePartnerDtoType, ListPartnersQueryDtoType, ReviewKycDtoType, PartnerDecisionDtoType, CreateTierDtoType, UpdateTierDtoType } from './dto';
 
 // from → allowed targets. Re-activating a SUSPENDED partner skips the KYC-document gate (already approved once).
 const TRANSITIONS: Record<B2BPartnerStatus, B2BPartnerStatus[]> = {
@@ -22,6 +25,36 @@ export class B2BAdminService {
   ) {}
 
   // ── Partners ──────────────────────────────────────────────────────────────
+
+  /**
+   * Staff create an agency directly (existing partners, offline onboarding): it starts ACTIVE, and its first admin sets
+   * their own password through a one-time link (valid 3 days). The link is returned once so staff can pass it on when
+   * email isn't configured; the password itself is never known to anyone.
+   */
+  async createPartner(adminId: string, dto: CreatePartnerDtoType) {
+    if (await this.repository.findUserByEmail(dto.adminEmail)) throw new ApiError(409, 'An account with this email already exists');
+    if (dto.taxOrRegNumber && (await this.repository.findPartnerByTaxNumber(dto.taxOrRegNumber))) throw new ApiError(409, 'A partner with this tax / registration number already exists');
+    const tier = await this.repository.findTier(dto.tierId);
+    if (!tier || !tier.isActive) throw new ApiError(404, 'Tier not found or inactive');
+    const role = await this.repository.ensurePartnerRole();
+
+    const token = randomBytes(32).toString('base64url');
+    const { adminFirstName, adminLastName, adminEmail, tierId, creditLimit, ...rest } = dto;
+    const code = `JT-${Array.from(randomBytes(8), (b) => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b % 32]).join('')}`;
+    const result = await this.repository.createActivePartner({
+      partnerId: randomUUID(), partnerCode: code, roleId: role.id, adminId,
+      passwordHash: await bcrypt.hash(randomBytes(24).toString('base64url'), 12), // unusable until the admin sets their own
+      tokenHash: createHash('sha256').update(token).digest('hex'), tokenExpiresAt: new Date(Date.now() + 3 * 86_400_000),
+      partner: { ...Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)), legalName: dto.legalName, email: dto.email, country: dto.country, tierId, creditLimit: (creditLimit ?? tier.defaultCreditLimit).toString() } as never,
+      admin: { email: adminEmail, firstName: adminFirstName, lastName: adminLastName },
+    });
+    const setupLink = `${(process.env.B2B_PORTAL_URL || 'http://localhost:3000').replace(/\/$/, '')}/b2b/reset-password?token=${encodeURIComponent(token)}`;
+    void sendMail({
+      to: adminEmail, subject: 'Your partner portal account is ready',
+      html: `<p>Hello ${adminFirstName.replace(/[<>&"']/g, '')},</p><p>An account for <strong>${dto.legalName.replace(/[<>&"']/g, '')}</strong> has been created. Choose your password here (link valid for 3 days):</p><p><a href="${setupLink}">Set my password</a></p>`,
+    });
+    return { ...result, setupLink };
+  }
 
   async listPartners(dto: ListPartnersQueryDtoType) {
     const pagination = new PaginationQueryDto({ page: dto.page, perPage: dto.perPage });

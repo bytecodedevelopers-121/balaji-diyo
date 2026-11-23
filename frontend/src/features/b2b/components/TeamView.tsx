@@ -17,7 +17,7 @@ export function TeamView() {
   const me = useQuery<MyPartner>("team-me", () => portal.get("partner/me"));
   const team = useQuery<TeamUser[]>(isAdmin ? "team" : null, () => portal.get("team"));
   const invite = useAction((body: Record<string, unknown>) => portal.send<TeamUser>("POST", "team/invite", body), { success: "Team member invited" });
-  const update = useAction((id: string, body: { b2bRole?: B2BUserRole; isActive?: boolean }) => portal.send<TeamUser>("PATCH", `team/${id}`, body), { success: "Team member updated" });
+  const update = useAction((id: string, body: { b2bRole?: B2BUserRole; isActive?: boolean; seeAllBookings?: boolean | null }) => portal.send<TeamUser>("PATCH", `team/${id}`, body), { success: "Team member updated" });
   const [open, setOpen] = useState(false);
   const [f, setF] = useState({ firstName: "", lastName: "", email: "", b2bRole: "BOOKING_AGENT" as B2BUserRole, password: "" });
   const [formError, setFormError] = useState<string | null>(null);
@@ -31,7 +31,7 @@ export function TeamView() {
     );
   }
 
-  const change = async (id: string, body: { b2bRole?: B2BUserRole; isActive?: boolean }) => { if (await update.run(id, body)) team.reload(); };
+  const change = async (id: string, body: { b2bRole?: B2BUserRole; isActive?: boolean; seeAllBookings?: boolean | null }) => { if (await update.run(id, body)) team.reload(); };
   const submit = async () => {
     setFormError(null);
     if (!f.firstName.trim() || !f.lastName.trim()) return setFormError("Enter the member's first and last name.");
@@ -43,6 +43,22 @@ export function TeamView() {
   const columns: Column<TeamUser>[] = [
     { key: "name", header: "Name", render: (u) => <div><p className="font-medium text-neutral-900">{[u.firstName, u.lastName].filter(Boolean).join(" ") || "—"}{u.id === user.userId && <span className="ml-2 text-xs text-neutral-400">(you)</span>}</p><p className="text-xs text-neutral-500">{u.email}</p></div> },
     { key: "role", header: "Role", render: (u) => <div className="flex items-center gap-2"><RoleBadge role={u.b2bRole} /><select aria-label={`Change role for ${u.email}`} className="rounded-md border border-neutral-300 px-1.5 py-1 text-xs" value={u.b2bRole ?? ""} disabled={update.pending} onChange={(e) => change(u.id, { b2bRole: e.target.value as B2BUserRole })}>{ROLE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></div> },
+    {
+      key: "scope", header: "Bookings visible",
+      render: (u) => {
+        const effective = u.b2bSeeAllBookings ?? u.b2bRole !== "BOOKING_AGENT";
+        const value = u.b2bSeeAllBookings === null || u.b2bSeeAllBookings === undefined ? "default" : u.b2bSeeAllBookings ? "all" : "own";
+        return (
+          <div>
+            <select aria-label={`Booking visibility for ${u.email}`} className="rounded-md border border-neutral-300 px-1.5 py-1 text-xs" value={value} disabled={update.pending}
+              onChange={(e) => change(u.id, { seeAllBookings: e.target.value === "default" ? null : e.target.value === "all" })}>
+              <option value="default">Role default</option><option value="all">All agency bookings</option><option value="own">Only their own</option>
+            </select>
+            <p className="mt-0.5 text-xs text-neutral-500">{effective ? "Sees all bookings" : "Sees only own bookings"}</p>
+          </div>
+        );
+      },
+    },
     { key: "status", header: "Status", render: (u) => <Badge label={u.isActive ? "Active" : "Disabled"} color={u.isActive ? "green" : "gray"} /> },
     { key: "last", header: "Last login", render: (u) => <span className="text-neutral-600">{u.lastLoginAt ? formatDate(u.lastLoginAt) : "Never"}</span> },
     { key: "act", header: "", render: (u) => <Btn variant={u.isActive ? "outline" : "secondary"} size="sm" disabled={update.pending} onClick={() => change(u.id, { isActive: !u.isActive })}>{u.isActive ? "Deactivate" : "Activate"}</Btn> },

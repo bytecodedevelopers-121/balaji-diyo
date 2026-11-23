@@ -21,6 +21,7 @@ export const teamUserSelect = {
   firstName: true,
   lastName: true,
   b2bRole: true,
+  b2bSeeAllBookings: true,
   isActive: true,
   lastLoginAt: true,
   createdAt: true,

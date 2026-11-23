@@ -39,7 +39,15 @@ export interface PartnerListParams {
   q?: string;
 }
 
+export interface CreatePartnerInput {
+  legalName: string; tradeName?: string; email: string; phone?: string; country: string; city?: string; address?: string; website?: string; taxOrRegNumber?: string;
+  tierId: string; creditLimit?: number; adminFirstName: string; adminLastName: string; adminEmail: string;
+}
+
 export const b2bAdminService = {
+  createPartner: (data: CreatePartnerInput) =>
+    api.post<ApiResponse<{ partner: { id: string; partnerCode: string; legalName: string }; user: { email: string }; setupLink: string }>>("/admin/b2b/partners", data).then((r) => r.data),
+
   partners: (params?: PartnerListParams) =>
     api.get<ApiResponse<PaginatedResponse<AdminPartnerRow>>>("/admin/b2b/partners", { params }).then((r) => r.data),
 
@@ -123,7 +131,10 @@ export const b2bAllotmentService = {
 // ── Phase 3 ─────────────────────────────────────────────────────────────────
 
 export const b2bAdminBookingService = {
-  list: (params?: { page?: number; perPage?: number; kind?: "BOOKING" | "CUSTOM"; status?: BookingStatus; paymentStatus?: PaymentStatus; overdue?: boolean; partnerId?: string; q?: string }) =>
+  requestChanges: (id: string, message: string) =>
+    api.post<ApiResponse<AnyB2BBooking>>(`/admin/b2b/bookings/${id}/request-changes`, { message }).then((r) => r.data),
+
+  list: (params?: { page?: number; perPage?: number; kind?: "BOOKING" | "CUSTOM"; status?: BookingStatus; paymentStatus?: PaymentStatus; overdue?: boolean; partnerId?: string; packageId?: string; departureId?: string; from?: string; to?: string; q?: string }) =>
     api.get<ApiResponse<PaginatedResponse<AnyB2BBooking>>>("/admin/b2b/bookings", { params }).then((r) => r.data),
 
   get: (id: string) => api.get<ApiResponse<AnyB2BBooking>>(`/admin/b2b/bookings/${id}`).then((r) => r.data),

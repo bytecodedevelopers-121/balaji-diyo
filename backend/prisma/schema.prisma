@@ -47,9 +47,12 @@ model User {
   isSuperAdmin Boolean @default(false)
 
   // B2B tenancy — null for internal staff / B2C-side accounts.
-  b2bPartnerId String?
-  b2bPartner   B2BPartner?  @relation(fields: [b2bPartnerId], references: [id])
-  b2bRole      B2BUserRole?
+  b2bPartnerId      String?
+  b2bPartner        B2BPartner?  @relation(fields: [b2bPartnerId], references: [id])
+  b2bRole           B2BUserRole?
+  // Booking visibility inside the agency. null = role default (booking agents see only the bookings they created;
+  // admins and finance managers see all). true/false lets an agency admin override per user.
+  b2bSeeAllBookings Boolean?
 
   isActive    Boolean   @default(true)
   lastLoginAt DateTime?
@@ -1209,6 +1212,8 @@ model Booking {
   b2bPartnerId     String?
   b2bPartner       B2BPartner?           @relation(fields: [b2bPartnerId], references: [id])
   b2bStatus        B2BBookingStatus?
+  // The agency user who created it (null for bookings made before this was tracked and for API-key bookings).
+  b2bCreatedById   String?
   agentMarkup      Decimal?              @db.Decimal(12, 2)
   commissionAmount Decimal?              @db.Decimal(12, 2)
   netPayable       Decimal?              @db.Decimal(12, 2)
@@ -1321,6 +1326,7 @@ model CustomBooking {
   b2bPartnerId    String?
   b2bPartner      B2BPartner?       @relation(fields: [b2bPartnerId], references: [id])
   b2bStatus       B2BBookingStatus?
+  b2bCreatedById  String?
   b2bStatusReason String?           @db.Text
   // Agreed at approval (custom itineraries have no catalog price).
   netPayable      Decimal?          @db.Decimal(12, 2)
@@ -1615,6 +1621,8 @@ enum B2BBookingStatus {
   DRAFT
   HELD
   PENDING_APPROVAL
+  // Staff asked the agency to change something (note in b2bStatusReason); the agency updates and resubmits.
+  CHANGES_REQUESTED
   // Seats are booked but the advance has not been paid/verified yet (pay-by-transfer bookings).
   PENDING_PAYMENT
   CONFIRMED

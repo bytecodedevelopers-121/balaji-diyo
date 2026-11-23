@@ -20,9 +20,9 @@ export class B2BPaymentProofRepository {
   }
 
   /** The booking a receipt wants to pay, with what is still owed (null if it is not this agency's). */
-  findBookingForProof(partnerId: string, bookingId: string) {
+  findBookingForProof(partnerId: string, bookingId: string, owner?: string) {
     return this.prisma.booking.findFirst({
-      where: { id: bookingId, channel: 'B2B', b2bPartnerId: partnerId },
+      where: { id: bookingId, channel: 'B2B', b2bPartnerId: partnerId, ...(owner ? { b2bCreatedById: owner } : {}) },
       select: { id: true, bookingNumber: true, b2bStatus: true, netPayable: true, amountPaid: true },
     });
   }

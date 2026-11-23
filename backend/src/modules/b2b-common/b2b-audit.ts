@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 
 export type B2BAuditAction =
   | 'partner.registered'
+  | 'partner.created_by_staff'
   | 'partner.kyc_uploaded'
   | 'partner.kyc_resubmitted'
   | 'partner.kyc_document_verified'
@@ -24,6 +25,8 @@ export type B2BAuditAction =
   | 'booking.on_request_submitted'
   | 'booking.approved'
   | 'booking.rejected'
+  | 'booking.changes_requested'
+  | 'booking.resubmitted'
   | 'booking.cancelled'
   | 'traveller.updated'
   | 'traveller.document_uploaded'

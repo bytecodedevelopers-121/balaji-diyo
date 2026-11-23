@@ -1,0 +1,2 @@
+-- AlterEnum
+ALTER TYPE "B2BBookingStatus" ADD VALUE 'CHANGES_REQUESTED';

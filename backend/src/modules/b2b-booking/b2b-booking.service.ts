@@ -18,10 +18,10 @@ import { travellerIssues, requiredDocTypes, missingDocTypes, type TravellerIssue
 import { allocateRefund, daysUntil, derivePaymentStatus, isOverdue, penaltyPctFor, planPayments, summariseSettlement, type PaymentPlan, type PlanTier, type Settlement } from './booking.policy';
 import {
   AdminCancelDtoType, AmendBookingDtoType, ApproveBookingDtoType, CancelBookingDtoType, InstantBookingDtoType, ListBookingsQueryDtoType,
-  OnRequestBookingDtoType, PayBookingDtoType, RejectBookingDtoType, ResolveAmendmentDtoType, TravellerDto, type TravellerDtoType,
+  OnRequestBookingDtoType, PayBookingDtoType, RejectBookingDtoType, RequestChangesDtoType, ResubmitBookingDtoType, ResolveAmendmentDtoType, TravellerDto, type TravellerDtoType,
 } from './dto';
 
-export type Actor = { kind: 'partner'; partnerId: string; userId: string } | { kind: 'admin'; userId: string };
+export type Actor = { kind: 'partner'; partnerId: string; userId: string; ownOnly?: boolean } | { kind: 'admin'; userId: string };
 
 type TravellerRow = Prisma.TravellerCreateWithoutBookingInput;
 interface LockedDeparturePair { dep: LockedDeparture; allotments: AllotmentSeats[] }
@@ -160,6 +160,7 @@ export class B2BBookingService {
     travellers: TravellerRow[]; status: 'CONFIRMED' | 'PENDING_APPROVAL' | 'PENDING_PAYMENT'; method: FundingMethod; markup: Dec; pickupDetails?: string | null;
     /** Instalment plan for pay-by-transfer bookings; omitted for bookings charged in full to the wallet/credit. */
     plan?: PaymentPlan | null;
+    createdById?: string | null;
   }): Prisma.BookingUncheckedCreateInput {
     const lead = a.travellers.find((t) => t.isLead) ?? a.travellers[0];
     if (!lead) throw ApiError.badRequest('At least one traveller is required');
@@ -175,7 +176,7 @@ export class B2BBookingService {
       // totalPrice = what the agent's end client pays; the partner owes `netPayable`.
       totalPrice: a.rate.clientDisplayAmount,
       payablePercentage: 100,
-      channel: 'B2B', b2bPartnerId: a.partnerId, b2bStatus: a.status,
+      channel: 'B2B', b2bPartnerId: a.partnerId, b2bStatus: a.status, b2bCreatedById: a.createdById ?? null,
       agentMarkup: a.markup, commissionAmount: a.rate.commissionAmount, netPayable: a.rate.netPayable,
       // Wallet/credit bookings are settled in the same transaction (amountPaid is set when that happens, see recordImmediatePayment).
       paymentStatus: 'UNPAID', amountPaid: 0,
@@ -317,9 +318,10 @@ export class B2BBookingService {
   }
 
   /** Agency pays (part of) a booking from its wallet and/or credit line. */
-  async payFromWallet(partnerId: string, userId: string, id: string, dto: PayBookingDtoType) {
+  async payFromWallet(partnerId: string, userId: string, id: string, dto: PayBookingDtoType, owner?: string) {
     const pre = await this.repository.findBooking(id);
     if (!pre || pre.channel !== 'B2B' || pre.b2bPartnerId !== partnerId) throw new ApiError(404, 'Booking not found');
+    this.assertVisible(pre, owner);
     const out = await this.repository.withTransaction(async (tx) => {
       const partner = await this.lockActivePartner(tx, partnerId);
       assertUsdSettlement(partner);
@@ -424,7 +426,7 @@ export class B2BBookingService {
 
       const booking = await tx.createBooking(this.bookingData({
         partnerId, dep, pkg: inputs.pkg as NonNullable<typeof inputs.pkg>, rate, pax, travellers: toTravellerRows(dto.travellers), status: transfer ? 'PENDING_PAYMENT' : 'CONFIRMED',
-        method: dto.fundingMethod, markup: rate.agentMarkup, pickupDetails: dto.pickupDetails, plan: payPlan,
+        method: dto.fundingMethod, markup: rate.agentMarkup, pickupDetails: dto.pickupDetails, plan: payPlan, createdById: userId,
       }));
 
       if (hold) {
@@ -492,7 +494,7 @@ export class B2BBookingService {
 
       const booking = await tx.createBooking(this.bookingData({
         partnerId, dep, pkg: inputs.pkg as NonNullable<typeof inputs.pkg>, rate, pax: dto.paxCount, travellers: toTravellerRows(dto.travellers),
-        status: 'PENDING_APPROVAL', method: dto.fundingMethod, markup: rate.agentMarkup, pickupDetails: [dto.pickupDetails, dto.specialRequirement && `Request: ${dto.specialRequirement}`].filter(Boolean).join(' | ') || null,
+        status: 'PENDING_APPROVAL', createdById: userId, method: dto.fundingMethod, markup: rate.agentMarkup, pickupDetails: [dto.pickupDetails, dto.specialRequirement && `Request: ${dto.specialRequirement}`].filter(Boolean).join(' | ') || null,
       }));
 
       // Best-effort seat hold while ops review; funds are NOT touched until approval.
@@ -527,7 +529,7 @@ export class B2BBookingService {
         arrivalDate: dto.arrivalDate ?? null, arrivalFlightNo: dto.arrivalFlightNo ?? null, airportPickup: dto.airportPickup,
         departureDate: dto.departureDate ?? null, departureFlightNo: dto.departureFlightNo ?? null, airportDropoff: dto.airportDropoff,
         travelInsurance: dto.travelInsurance, specialRequirement: dto.specialRequirement ?? null,
-        channel: 'B2B', b2bPartnerId: partnerId, b2bStatus: 'PENDING_APPROVAL', fundingMethod: paymentOptionsCode(dto.fundingMethod),
+        channel: 'B2B', b2bPartnerId: partnerId, b2bStatus: 'PENDING_APPROVAL', b2bCreatedById: userId, fundingMethod: paymentOptionsCode(dto.fundingMethod),
         travellers: {
           create: toTravellerRows(dto.travellers).map((t) => ({
             fullName: t.fullName, gender: t.gender ?? 'N/A', email: t.email, dateOfBirth: t.dateOfBirth, nationality: t.nationality,
@@ -645,6 +647,46 @@ export class B2BBookingService {
     });
   }
 
+  /** Staff ask the agency to fix something before they will approve. The note is shown to the agency; seats stay as they are. */
+  async requestChanges(adminId: string, id: string, dto: RequestChangesDtoType) {
+    const pre = await this.repository.findBooking(id);
+    if (!pre || pre.channel !== 'B2B' || !pre.b2bPartnerId) throw new ApiError(404, 'Booking not found');
+    const partnerId = pre.b2bPartnerId;
+    await this.repository.withTransaction(async (tx) => {
+      const now = new Date();
+      await tx.lockBooking(id);
+      const b = await tx.findBooking(id);
+      if (!b || b.b2bStatus !== 'PENDING_APPROVAL') throw new ApiError(409, 'Changes can only be requested on a booking awaiting approval');
+      const updated = await tx.updateBooking(id, { b2bStatus: 'CHANGES_REQUESTED', b2bStatusReason: dto.message });
+      await this.closeSla(tx, { bookingId: id }, now, { kind: 'admin', userId: adminId });
+      await this.audit(tx, { kind: 'admin', userId: adminId }, 'booking.changes_requested', 'Changes requested on booking', id, { partnerId, reference: bookingRef(b.bookingNumber), message: dto.message });
+      await tx.enqueueWebhookEvent(partnerId, 'booking.changes_requested', this.eventData(updated, 'CHANGES_REQUESTED', { message: dto.message }));
+    });
+    this.webhooks.kick();
+    await this.notifyPartner(partnerId, `Changes needed on ${bookingRef(pre.bookingNumber)}`,
+      `<p>We reviewed booking <strong>${bookingRef(pre.bookingNumber)}</strong> and need a change before we can approve it:</p><blockquote>${dto.message.replace(/[<>&]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' })[c] as string)}</blockquote><p>Update the booking in the partner portal and resubmit it.</p>`);
+    return this.getAdminBooking(id);
+  }
+
+  /** The agency has made the changes: back into the approval queue, with a fresh response clock. */
+  async resubmit(partnerId: string, userId: string, id: string, dto: ResubmitBookingDtoType, owner?: string) {
+    const pre = await this.repository.findBooking(id);
+    if (!pre || pre.channel !== 'B2B' || pre.b2bPartnerId !== partnerId) throw new ApiError(404, 'Booking not found');
+    this.assertVisible(pre, owner);
+    await this.repository.withTransaction(async (tx) => {
+      const now = new Date();
+      await this.lockActivePartner(tx, partnerId);
+      await tx.lockBooking(id);
+      const b = await tx.findBooking(id);
+      if (!b || b.b2bStatus !== 'CHANGES_REQUESTED') throw new ApiError(409, 'This booking is not waiting for changes');
+      await tx.updateBooking(id, { b2bStatus: 'PENDING_APPROVAL', b2bStatusReason: dto.message ? `Agency: ${dto.message}` : null });
+      const tier = (await tx.findPricingInputs(partnerId, b.packageId ?? '')).tier;
+      await this.openSla(tx, partnerId, { bookingId: id }, `Resubmitted ${bookingRef(b.bookingNumber)}`, tier?.slaResponseHours ?? 4, now);
+      await this.audit(tx, { kind: 'partner', partnerId, userId }, 'booking.resubmitted', 'Booking resubmitted after changes', id, { partnerId, reference: bookingRef(b.bookingNumber), message: dto.message ?? null });
+    });
+    return this.getPartnerBooking(partnerId, id);
+  }
+
   async reject(adminId: string, id: string, dto: RejectBookingDtoType) {
     const pre = await this.repository.findBooking(id);
     await this.repository.withTransaction(async (tx) => {
@@ -654,7 +696,7 @@ export class B2BBookingService {
         await this.lockDepartures(tx, [pre.departureId]);
         await tx.lockBooking(id);
         const b = await tx.findBooking(id);
-        if (!b || b.b2bStatus !== 'PENDING_APPROVAL') throw new ApiError(409, 'Booking is not awaiting approval');
+        if (!b || !['PENDING_APPROVAL', 'CHANGES_REQUESTED'].includes(b.b2bStatus ?? '')) throw new ApiError(409, 'Booking is not awaiting approval');
         await this.releaseBookingSeats(tx, id, now);
         const rejected = await tx.updateBooking(id, { b2bStatus: 'CANCELLED', b2bStatusReason: dto.reason });
         await this.closeSla(tx, { bookingId: id }, now, { kind: 'admin', userId: adminId });
@@ -682,6 +724,7 @@ export class B2BBookingService {
     if (!pre) return this.cancelCustom(actor, id, dto.reason);
     if (pre.channel !== 'B2B' || !pre.b2bPartnerId) throw new ApiError(404, 'Booking not found');
     if (actor.kind === 'partner' && pre.b2bPartnerId !== actor.partnerId) throw new ApiError(404, 'Booking not found'); // tenant isolation
+    if (actor.kind === 'partner') this.assertVisible(pre, actor.ownOnly ? actor.userId : undefined);
     const partnerId = pre.b2bPartnerId;
     const override = 'penaltyAmount' in dto && actor.kind === 'admin' ? dto.penaltyAmount : undefined;
 
@@ -759,6 +802,7 @@ export class B2BBookingService {
     const pre = await this.repository.findCustomBooking(id);
     if (!pre || pre.channel !== 'B2B' || !pre.b2bPartnerId) throw new ApiError(404, 'Booking not found');
     if (actor.kind === 'partner' && pre.b2bPartnerId !== actor.partnerId) throw new ApiError(404, 'Booking not found');
+    if (actor.kind === 'partner') this.assertVisible(pre, actor.ownOnly ? actor.userId : undefined);
     await this.repository.withTransaction(async (tx) => {
       await tx.lockCustomBooking(id);
       const c = await tx.findCustomBooking(id);
@@ -774,9 +818,10 @@ export class B2BBookingService {
 
   // ═════════════════════════════ amendments ═════════════════════════════
 
-  async requestAmendment(partnerId: string, userId: string, id: string, dto: AmendBookingDtoType) {
+  async requestAmendment(partnerId: string, userId: string, id: string, dto: AmendBookingDtoType, owner?: string) {
     const pre = await this.repository.findBooking(id);
     if (!pre || pre.channel !== 'B2B' || pre.b2bPartnerId !== partnerId) throw new ApiError(404, 'Booking not found');
+    this.assertVisible(pre, owner);
 
     await this.repository.withTransaction(async (tx) => {
       await this.lockActivePartner(tx, partnerId);
@@ -924,9 +969,9 @@ export class B2BBookingService {
   }
 
   /** Dashboard: total owed, what is late, and the next payments to make. */
-  async paymentsDue(partnerId: string) {
+  async paymentsDue(partnerId: string, owner?: string) {
     const now = new Date();
-    const rows = (await this.repository.findOpenDues(partnerId, 200)).map((b) => {
+    const rows = (await this.repository.findOpenDues(partnerId, 200, owner)).map((b) => {
       const sum = this.paymentSummary(b);
       // While the advance is outstanding that is the deadline that matters; afterwards it is the balance date.
       const dueAt = b.b2bStatus === 'PENDING_PAYMENT' ? b.advanceDueAt : b.balanceDueAt;
@@ -1050,6 +1095,11 @@ export class B2BBookingService {
 
   // ═════════════════════════════ reads ═════════════════════════════
 
+  /** Another user's booking is indistinguishable from a missing one when the viewer is limited to their own. */
+  private assertVisible(row: { b2bCreatedById: string | null }, owner: string | undefined): void {
+    if (owner && row.b2bCreatedById !== owner) throw new ApiError(404, 'Booking not found');
+  }
+
   /** What is still owed and whether the balance is late — derived, never stored. */
   private paymentSummary(b: { netPayable: Prisma.Decimal | null; amountPaid: Prisma.Decimal; advanceRequired: Prisma.Decimal | null; paymentStatus: BookingPaymentStatus | null; b2bStatus: string | null; balanceDueAt: Date | null }) {
     const net = new Dec((b.netPayable ?? ZERO).toString());
@@ -1080,11 +1130,11 @@ export class B2BBookingService {
     return { kind: 'BOOKING' as const, ...b, travellers, docsReady: { ready, total: travellers.length }, reference: bookingRef(b.bookingNumber), settlement, ledger, payments, proofs, ...this.paymentSummary(b) };
   }
 
-  async getPartnerBooking(partnerId: string, id: string) {
+  async getPartnerBooking(partnerId: string, id: string, owner?: string) {
     const b = await this.repository.findBooking(id);
-    if (b && b.channel === 'B2B' && b.b2bPartnerId === partnerId) return this.bookingView(b);
+    if (b && b.channel === 'B2B' && b.b2bPartnerId === partnerId) { this.assertVisible(b, owner); return this.bookingView(b); }
     const c = await this.repository.findCustomBooking(id);
-    if (c && c.channel === 'B2B' && c.b2bPartnerId === partnerId) return { kind: 'CUSTOM' as const, ...c };
+    if (c && c.channel === 'B2B' && c.b2bPartnerId === partnerId) { this.assertVisible(c, owner); return { kind: 'CUSTOM' as const, ...c }; }
     throw new ApiError(404, 'Booking not found'); // another tenant's id is indistinguishable from a missing one
   }
 
@@ -1098,19 +1148,22 @@ export class B2BBookingService {
 
   private paymentFilter(dto: ListBookingsQueryDtoType): Prisma.BookingWhereInput {
     return {
+      ...(dto.packageId ? { packageId: dto.packageId } : {}),
+      ...(dto.departureId ? { departureId: dto.departureId } : {}),
+      ...(dto.from || dto.to ? { createdAt: { ...(dto.from ? { gte: new Date(`${dto.from}T00:00:00.000Z`) } : {}), ...(dto.to ? { lte: new Date(`${dto.to}T23:59:59.999Z`) } : {}) } } : {}),
       ...(dto.paymentStatus ? { paymentStatus: dto.paymentStatus } : {}),
       ...(dto.overdue ? { balanceDueAt: { lt: new Date() }, paymentStatus: { in: ['UNPAID', 'PARTIALLY_PAID'] }, b2bStatus: { in: ['PENDING_PAYMENT', 'CONFIRMED', 'AMENDMENT_REQUESTED'] } } : {}),
     };
   }
 
-  async listPartner(partnerId: string, dto: ListBookingsQueryDtoType) {
+  async listPartner(partnerId: string, dto: ListBookingsQueryDtoType, owner?: string) {
     const pagination = new PaginationQueryDto({ page: dto.page, perPage: dto.perPage });
     if (dto.kind === 'CUSTOM') {
-      const where: Prisma.CustomBookingWhereInput = dto.status ? { b2bStatus: dto.status } : {};
+      const where: Prisma.CustomBookingWhereInput = { ...(dto.status ? { b2bStatus: dto.status } : {}), ...(owner ? { b2bCreatedById: owner } : {}) };
       const { items, total } = await this.repository.listPartnerCustomBookings(partnerId, where, pagination.skip, pagination.take);
       return PaginationDto.create({ items: items.map((c) => ({ kind: 'CUSTOM' as const, ...c })), page: pagination.page, perPage: pagination.perPage, total });
     }
-    const where: Prisma.BookingWhereInput = { ...(dto.status ? { b2bStatus: dto.status } : {}), ...this.paymentFilter(dto), ...(dto.q ? { OR: searchWhere(dto.q) } : {}) };
+    const where: Prisma.BookingWhereInput = { ...(dto.status ? { b2bStatus: dto.status } : {}), ...(owner ? { b2bCreatedById: owner } : {}), ...this.paymentFilter(dto), ...(dto.q ? { OR: searchWhere(dto.q) } : {}) };
     const { items, total } = await this.repository.listPartnerBookings(partnerId, where, pagination.skip, pagination.take);
     return PaginationDto.create({ items: items.map((b) => ({ kind: 'BOOKING' as const, ...b, reference: bookingRef(b.bookingNumber), ...this.paymentSummary(b) })), page: pagination.page, perPage: pagination.perPage, total });
   }

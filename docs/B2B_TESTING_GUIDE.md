@@ -166,6 +166,18 @@ Booking → **Documents** (opens a print page — use *Print / save as PDF*): **
 Portal sign-in → *Forgot your password?* → email link (`B2B_PORTAL_URL/b2b/reset-password?token=…`, one use, 1 hour). Without SMTP configured the email is only logged; for a local test insert a token row
 (`sha256(token)` in `b2b_password_reset_tokens`) and open the link by hand.
 
+### O. Who sees which bookings (team visibility)
+- Default by role: **agency admins and finance managers see every booking of the agency; booking agents see only the bookings they created** (list, detail, cancel, amend, pilgrim details/documents, dashboard dues, saved clients).
+  A colleague's booking is a 404 to them, not a "forbidden".
+- **Team → Bookings visible** lets an agency admin override per user: *All agency bookings*, *Only their own*, or *Role default*. It takes effect on the user's next request.
+- Bookings created before this feature existed have no recorded creator, so "only their own" users do not see them (admins and finance still do); API-key bookings likewise.
+- Roles still decide what a user can *do* (e.g. only admin/finance pay; only admin/booking agent book).
+
+### P. Staff create an agency · request changes · staff filters
+- **B2B Partners → Create agency** (permission `create:b2b_partner`; the Super Admin has it after `npm run seed`): the agency starts **Active** (no KYC wait) in the chosen tier; its first admin gets a **one-time setup link** (3 days) shown once in the dialog and emailed if SMTP is set. No one ever sees a password.
+- **Request changes** (Bookings → Pending approval → *Request changes*): the booking becomes **Changes requested**, the agency sees your note, edits pilgrim details, and clicks **Resubmit for approval** (back to *Pending approval* with a new response clock). You can't approve while it waits; you can still reject it, and the agency can cancel it. Tab **Waiting for agency** lists them.
+- **Bookings → All bookings** filters: agency, package, payment status, created from/to (plus status, search). **View → Print invoice** and a receipt number (click it) print the agency invoice/receipt for staff.
+
 ## 4. Same flow with curl
 
 ```bash

@@ -8,7 +8,7 @@ import { BookingStatusBadge, PaymentStatusBadge } from "./badges";
 import { DataTable, PageHeader, SearchInput, Pager, Select, type Column } from "./ui";
 import type { AnyB2BBooking, BookingStatus } from "../types";
 
-const STATUSES: BookingStatus[] = ["PENDING_APPROVAL", "PENDING_PAYMENT", "CONFIRMED", "AMENDMENT_REQUESTED", "COMPLETED", "CANCELLED", "EXPIRED"];
+const STATUSES: BookingStatus[] = ["PENDING_APPROVAL", "CHANGES_REQUESTED", "PENDING_PAYMENT", "CONFIRMED", "AMENDMENT_REQUESTED", "COMPLETED", "CANCELLED", "EXPIRED"];
 const pretty = (s: string) => s.replace(/_/g, " ").toLowerCase().replace(/^\w/, (c) => c.toUpperCase());
 export const bookingRef = (b: AnyB2BBooking) => (b.kind === "BOOKING" ? b.reference : `CUSTOM-${b.id.slice(-6).toUpperCase()}`);
 

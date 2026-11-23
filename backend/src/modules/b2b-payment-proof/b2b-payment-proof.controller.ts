@@ -3,7 +3,7 @@ import { B2BPaymentProofService } from './b2b-payment-proof.service';
 import { ApproveProofDto, ProofListQueryDto, ProofParamsDto, RejectProofDto, SubmitProofDto } from './dto';
 import { SuccessResponseDto } from '../../common/dto/success-response.dto';
 import { ApiError } from '../../common/exceptions/api-error';
-import { partnerScope } from '../../common/guards/b2b.guard';
+import { bookingOwner, partnerScope } from '../../common/guards/b2b.guard';
 
 const adminId = (req: Request): string => {
   if (!req.user) throw new ApiError(401, 'Authentication required');
@@ -24,9 +24,9 @@ export class B2BPaymentProofController {
   };
 
   submit = async (req: Request, res: Response) => {
-    const { partnerId, userId } = partnerScope(req.user);
+    const s = partnerScope(req.user);
     const file = Array.isArray(req.files) ? req.files[0] : req.file;
-    const data = await this.service.submit(partnerId, { userId }, SubmitProofDto.parse(req.body), file);
+    const data = await this.service.submit(s.partnerId, { userId: s.userId }, SubmitProofDto.parse(req.body), file, bookingOwner(s));
     SuccessResponseDto.created(res, { message: 'Payment submitted for verification', data, req });
   };
 

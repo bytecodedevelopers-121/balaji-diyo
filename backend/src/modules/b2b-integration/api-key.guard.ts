@@ -61,7 +61,7 @@ export const createApiKeyGuard = (repository: B2BIntegrationRepository, limiter:
 
       const user: AuthUserPayload = {
         userId: `apikey:${key.id}`, email: `apikey:${key.keyPrefix}`, role: 'B2B API', isSuperAdmin: false, permissions: [],
-        b2bPartnerId: key.partnerId, b2bRole: 'BOOKING_AGENT', b2bPartnerStatus: key.partner.status,
+        b2bPartnerId: key.partnerId, b2bRole: 'BOOKING_AGENT', b2bPartnerStatus: key.partner.status, b2bOwnBookingsOnly: false,
       };
       req.user = user;
       next();

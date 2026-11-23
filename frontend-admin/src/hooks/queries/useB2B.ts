@@ -38,6 +38,11 @@ export const usePartnerDecision = (partnerId: string) => {
 export const useAdminTiers = () =>
   useQuery({ queryKey: queryKeys.b2b.tiers, queryFn: b2bAdminService.tiers });
 
+export const useCreatePartner = () => {
+  const qc = useQueryClient();
+  return useSafeMutation({ mutationFn: b2bAdminService.createPartner, onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.b2b.all }) });
+};
+
 export const useCreateTier = () => {
   const qc = useQueryClient();
   return useSafeMutation({
@@ -103,13 +108,14 @@ export const useSetCapacity = () => {
 
 // ── Phase 3 ─────────────────────────────────────────────────────────────────
 
-export const useAdminBookings = (params?: { page?: number; perPage?: number; kind?: "BOOKING" | "CUSTOM"; status?: BookingStatus; paymentStatus?: PaymentStatus; overdue?: boolean; partnerId?: string; q?: string }) =>
+export const useAdminBookings = (params?: { page?: number; perPage?: number; kind?: "BOOKING" | "CUSTOM"; status?: BookingStatus; paymentStatus?: PaymentStatus; overdue?: boolean; partnerId?: string; packageId?: string; departureId?: string; from?: string; to?: string; q?: string }) =>
   useQuery({ queryKey: queryKeys.b2b.adminBookings(params), queryFn: () => b2bAdminBookingService.list(params) });
 
 export const useAdminBooking = (id: string | null) =>
   useQuery({ queryKey: queryKeys.b2b.adminBooking(id ?? ""), queryFn: () => b2bAdminBookingService.get(id as string), enabled: !!id });
 
 export const useApproveBooking = () => useBookingMutation(({ id, ...d }: { id: string; note?: string; netPayable?: number; fundingMethod?: FundingMethod }) => b2bAdminBookingService.approve(id, d));
+export const useRequestChanges = () => useBookingMutation(({ id, message }: { id: string; message: string }) => b2bAdminBookingService.requestChanges(id, message));
 export const useRejectBooking = () => useBookingMutation(({ id, reason }: { id: string; reason: string }) => b2bAdminBookingService.reject(id, reason));
 export const useAdminCancelBooking = () => useBookingMutation(({ id, ...d }: { id: string; reason: string; penaltyAmount?: number }) => b2bAdminBookingService.cancel(id, d));
 export const useResolveAmendment = () => useBookingMutation(({ id, ...d }: { id: string; action: "APPROVE" | "REJECT"; note?: string }) => b2bAdminBookingService.resolveAmendment(id, d));

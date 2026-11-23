@@ -9,23 +9,28 @@ import { Textarea } from "@/components/ui/Textarea";
 import { Modal } from "@/components/ui/Modal";
 import { DataTable, type DataTableColumn } from "@/components/table/DataTable";
 import { Pagination } from "@/components/table/Pagination";
+import { useAdminPartners } from "@/hooks/queries/useB2B";
 import { SearchInput } from "@/components/table/SearchInput";
 import { BookingStatusBadge, PaymentStatusBadge } from "@/components/b2b/b2b-ui";
 import { downloadFile, openKycFile } from "@/services/b2b.service";
+import { printInvoice, printReceipt } from "@/lib/b2bDocuments";
+import { usePackages } from "@/hooks/queries/usePackages";
+import { COMPANY_INFO } from "@/constants";
 import { LEDGER_TYPE_LABEL, formatMoney } from "@/components/b2b/b2b-helpers";
-import { useAdminBooking, useAdminBookings, useAdminCancelBooking, useApproveBooking, useRejectBooking, useResolveAmendment } from "@/hooks/queries/useB2B";
+import { useAdminBooking, useAdminBookings, useAdminCancelBooking, useApproveBooking, useRejectBooking, useRequestChanges, useResolveAmendment } from "@/hooks/queries/useB2B";
 import { usePermission } from "@/hooks/usePermission";
 import { getDetailedErrorMessage } from "@/lib/apiError";
 import { formatDate } from "@/lib/formatDate";
-import { TRAVELLER_DOC_LABELS, type AnyB2BBooking, type BookingStatus, type FundingMethod } from "@/types/b2b";
+import { TRAVELLER_DOC_LABELS, type AnyB2BBooking, type BookingStatus, type FundingMethod, type PaymentStatus } from "@/types/b2b";
 
-type Tab = "PENDING_APPROVAL" | "PENDING_PAYMENT" | "OVERDUE" | "AMENDMENT_REQUESTED" | "ALL";
+type Tab = "PENDING_APPROVAL" | "CHANGES_REQUESTED" | "PENDING_PAYMENT" | "OVERDUE" | "AMENDMENT_REQUESTED" | "ALL";
 type Dialog =
-  | { kind: "approve" | "reject" | "amendment" | "cancel" | "view"; booking: AnyB2BBooking }
+  | { kind: "approve" | "reject" | "changes" | "amendment" | "cancel" | "view"; booking: AnyB2BBooking }
   | null;
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "PENDING_APPROVAL", label: "Pending approval" },
+  { id: "CHANGES_REQUESTED", label: "Waiting for agency" },
   { id: "PENDING_PAYMENT", label: "Awaiting advance" },
   { id: "OVERDUE", label: "Overdue balances" },
   { id: "AMENDMENT_REQUESTED", label: "Amendments" },
@@ -41,9 +46,17 @@ export default function B2BBookingsPage() {
   const [status, setStatus] = useState<BookingStatus | "">("");
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
+  const [partnerId, setPartnerId] = useState("");
+  const [packageId, setPackageId] = useState("");
+  const [paymentStatus, setPaymentStatus] = useState<PaymentStatus | "">("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const partners = useAdminPartners({ perPage: 100, status: "ACTIVE" });
+  const packages = usePackages({ perPage: 100 });
   const effectiveStatus = tab === "ALL" ? status || undefined : tab === "OVERDUE" ? undefined : tab;
   const effectiveKind = tab === "ALL" || tab === "PENDING_APPROVAL" ? kind : "BOOKING";
-  const { data, isLoading } = useAdminBookings({ page, perPage: 15, kind: effectiveKind, status: effectiveStatus, overdue: tab === "OVERDUE" ? true : undefined, q: q || undefined });
+  const { data, isLoading } = useAdminBookings({ page, perPage: 15, kind: effectiveKind, status: effectiveStatus, overdue: tab === "OVERDUE" ? true : undefined, q: q || undefined,
+    ...(tab === "ALL" ? { partnerId: partnerId || undefined, packageId: packageId || undefined, paymentStatus: paymentStatus || undefined, from: from || undefined, to: to || undefined } : {}) });
   const meta = data?.data.meta;
   const [dialog, setDialog] = useState<Dialog>(null);
 
@@ -57,7 +70,8 @@ export default function B2BBookingsPage() {
     { key: "act", header: "", render: (b) => (
       <div className="flex flex-wrap gap-1.5">
         <Button variant="ghost" size="sm" onClick={() => setDialog({ kind: "view", booking: b })}>View</Button>
-        {canAct && b.b2bStatus === "PENDING_APPROVAL" && <><Button size="sm" onClick={() => setDialog({ kind: "approve", booking: b })}>Approve</Button><Button variant="danger" size="sm" onClick={() => setDialog({ kind: "reject", booking: b })}>Reject</Button></>}
+        {canAct && b.b2bStatus === "PENDING_APPROVAL" && b.kind === "BOOKING" && <Button variant="outline" size="sm" onClick={() => setDialog({ kind: "changes", booking: b })}>Request changes</Button>}
+        {canAct && (b.b2bStatus === "PENDING_APPROVAL" || b.b2bStatus === "CHANGES_REQUESTED") && <>{b.b2bStatus === "PENDING_APPROVAL" && <Button size="sm" onClick={() => setDialog({ kind: "approve", booking: b })}>Approve</Button>}<Button variant="danger" size="sm" onClick={() => setDialog({ kind: "reject", booking: b })}>Reject</Button></>}
         {canAct && b.kind === "BOOKING" && b.b2bStatus === "AMENDMENT_REQUESTED" && <Button size="sm" onClick={() => setDialog({ kind: "amendment", booking: b })}>Review amendment</Button>}
         {canAct && b.kind === "BOOKING" && (b.b2bStatus === "CONFIRMED" || b.b2bStatus === "AMENDMENT_REQUESTED") && <Button variant="outline" size="sm" onClick={() => setDialog({ kind: "cancel", booking: b })}>Cancel</Button>}
       </div>
@@ -77,11 +91,21 @@ export default function B2BBookingsPage() {
         <Select aria-label="Type" value={effectiveKind} disabled={tab !== "ALL" && tab !== "PENDING_APPROVAL"} options={[{ value: "BOOKING", label: "Departure bookings" }, { value: "CUSTOM", label: "Custom requests" }]} onChange={(e) => { setKind(e.target.value as "BOOKING" | "CUSTOM"); setPage(1); }} />
         {tab === "ALL" && <Select aria-label="Status" value={status} placeholder="All statuses" options={(["PENDING_APPROVAL", "PENDING_PAYMENT", "CONFIRMED", "AMENDMENT_REQUESTED", "COMPLETED", "CANCELLED", "EXPIRED"] as const).map((s) => ({ value: s, label: s.replace(/_/g, " ").toLowerCase() }))} onChange={(e) => { setStatus(e.target.value as BookingStatus | ""); setPage(1); }} />}
       </div>
+      {tab === "ALL" && (
+        <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <Select aria-label="Agency" value={partnerId} placeholder="All agencies" options={(partners.data?.data.items ?? []).map((x) => ({ value: x.id, label: x.legalName }))} onChange={(e) => { setPartnerId(e.target.value); setPage(1); }} />
+          <Select aria-label="Package" value={packageId} placeholder="All packages" options={(packages.data?.data.items ?? []).map((x) => ({ value: x.id, label: x.title }))} onChange={(e) => { setPackageId(e.target.value); setPage(1); }} />
+          <Select aria-label="Payment status" value={paymentStatus} placeholder="Any payment status" options={(["UNPAID", "PARTIALLY_PAID", "PAID", "PARTIALLY_REFUNDED", "REFUNDED"] as const).map((s) => ({ value: s, label: s.replace(/_/g, " ").toLowerCase() }))} onChange={(e) => { setPaymentStatus(e.target.value as PaymentStatus | ""); setPage(1); }} />
+          <Input aria-label="Created from" type="date" value={from} max={to || undefined} onChange={(e) => { setFrom(e.target.value); setPage(1); }} />
+          <Input aria-label="Created to" type="date" value={to} min={from || undefined} onChange={(e) => { setTo(e.target.value); setPage(1); }} />
+        </div>
+      )}
       <DataTable columns={columns} data={data?.data.items ?? []} isLoading={isLoading} emptyMessage={tab === "ALL" ? "No bookings" : tab === "OVERDUE" ? "No overdue balances" : tab === "PENDING_PAYMENT" ? "No bookings awaiting an advance" : "Nothing waiting for review"} />
       {meta && meta.totalPages > 1 && <Pagination page={meta.currentPage} totalPages={meta.totalPages} total={meta.total} limit={meta.perPage} onPageChange={setPage} />}
 
       {dialog?.kind === "view" && <ViewDialog id={dialog.booking.id} onClose={() => setDialog(null)} />}
       {dialog?.kind === "approve" && <ApproveDialog booking={dialog.booking} onClose={() => setDialog(null)} />}
+      {dialog?.kind === "changes" && <ChangesDialog booking={dialog.booking} onClose={() => setDialog(null)} />}
       {dialog?.kind === "reject" && <RejectDialog booking={dialog.booking} onClose={() => setDialog(null)} />}
       {dialog?.kind === "amendment" && dialog.booking.kind === "BOOKING" && <AmendmentDialog booking={dialog.booking} onClose={() => setDialog(null)} />}
       {dialog?.kind === "cancel" && <CancelDialog booking={dialog.booking} onClose={() => setDialog(null)} />}
@@ -113,8 +137,9 @@ function ViewDialog({ id, onClose }: { id: string; onClose: () => void }) {
                 <div className="flex justify-between"><dt className="text-gray-600">Due</dt><dd>{formatMoney(b.outstanding, "USD")}</dd></div>
                 <div className="flex justify-between"><dt className="text-gray-600">{b.b2bStatus === "PENDING_PAYMENT" ? "Advance by" : "Balance by"}</dt><dd>{(b.b2bStatus === "PENDING_PAYMENT" ? b.advanceDueAt : b.balanceDueAt) ? formatDate((b.b2bStatus === "PENDING_PAYMENT" ? b.advanceDueAt : b.balanceDueAt) as string) : "—"}</dd></div>
               </dl>
+              <div className="mt-2 flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={() => { try { printInvoice(b, COMPANY_INFO.name); } catch (e) { alert((e as Error).message); } }}>Print invoice</Button></div>
               {(b.payments?.length ?? 0) > 0 && (
-                <ul className="mt-2 divide-y divide-gray-100">{b.payments?.map((p) => <li key={p.id} className="flex justify-between py-1"><span><span className="font-mono text-xs">{p.receiptNo}</span> · {p.source === "MANUAL" ? "transfer" : p.source.toLowerCase()}{p.direction === "OUT" ? " · refund" : ""} · {formatDate(p.createdAt)}</span><span>{p.direction === "OUT" ? "−" : "+"}{formatMoney(p.amount, p.currency)}</span></li>)}</ul>
+                <ul className="mt-2 divide-y divide-gray-100">{b.payments?.map((p) => <li key={p.id} className="flex justify-between py-1"><span><button type="button" className="font-mono text-xs text-blue-700 hover:underline" title="Print receipt" onClick={() => { try { printReceipt(b, p.receiptNo, COMPANY_INFO.name); } catch (e) { alert((e as Error).message); } }}>{p.receiptNo}</button> · {p.source === "MANUAL" ? "transfer" : p.source.toLowerCase()}{p.direction === "OUT" ? " · refund" : ""} · {formatDate(p.createdAt)}</span><span>{p.direction === "OUT" ? "−" : "+"}{formatMoney(p.amount, p.currency)}</span></li>)}</ul>
               )}
             </div>
           )}
@@ -175,6 +200,26 @@ function ApproveDialog({ booking, onClose }: { booking: AnyB2BBooking; onClose: 
         {isCustom && <Input label="Agreed net price (USD)" type="number" min={0} step="0.01" value={net} onChange={(e) => setNet(e.target.value)} required />}
         <Select label="Charge to" value={funding} placeholder="As requested by the partner" options={[{ value: "WALLET", label: "Wallet" }, { value: "CREDIT", label: "Credit line" }, { value: "WALLET_THEN_CREDIT", label: "Wallet, then credit" }, ...(isCustom ? [] : [{ value: "TRANSFER", label: "Transfer (advance, then balance)" }])]} onChange={(e) => setFunding(e.target.value as FundingMethod | "")} />
         <Textarea label="Note to the partner (optional)" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
+      </div>
+    </Modal>
+  );
+}
+
+function ChangesDialog({ booking, onClose }: { booking: AnyB2BBooking; onClose: () => void }) {
+  const ask = useRequestChanges();
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const submit = () => {
+    setError(null);
+    if (message.trim().length < 3) return setError("Tell the agency what to change.");
+    ask.mutate({ id: booking.id, message: message.trim() }, { onSuccess: onClose, onError: (e) => setError(getDetailedErrorMessage(e)) });
+  };
+  return (
+    <Modal isOpen onClose={onClose} title={`Request changes · ${ref(booking)}`} size="sm" footer={<div className="flex justify-end gap-2"><Button variant="secondary" onClick={onClose}>Cancel</Button><Button onClick={submit} isLoading={ask.isPending}>Send to agency</Button></div>}>
+      <div className="space-y-3">
+        {error && <Alert variant="error" message={error} />}
+        <Alert variant="info" message="The agency is emailed, sees your note on the booking, updates it and resubmits. Seats stay reserved while they do." />
+        <Textarea label="What should change?" rows={4} value={message} onChange={(e) => setMessage(e.target.value)} />
       </div>
     </Modal>
   );

@@ -25,6 +25,8 @@ export interface AuthUserPayload {
   b2bPartnerId: string | null;
   b2bRole: B2BUserRole | null;
   b2bPartnerStatus: B2BPartnerStatus | null;
+  /** True when this agency user may only see bookings they created (booking-agent default; per-user override). */
+  b2bOwnBookingsOnly: boolean;
 }
 
 // Partner (agency) accounts may only reach their own B2B API plus the
@@ -101,6 +103,7 @@ export const authenticate = async (
       b2bPartnerId: userWithPermissions.b2bPartnerId,
       b2bRole: userWithPermissions.b2bRole,
       b2bPartnerStatus: userWithPermissions.b2bPartner?.status ?? null,
+      b2bOwnBookingsOnly: !(userWithPermissions.b2bSeeAllBookings ?? userWithPermissions.b2bRole !== 'BOOKING_AGENT'),
     };
 
     next();

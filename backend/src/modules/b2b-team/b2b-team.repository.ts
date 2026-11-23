@@ -67,13 +67,13 @@ export class B2BTeamRepository {
    * the agency without an active AGENCY_ADMIN. Target lookup is scoped to
    * `partnerId`, so another tenant's user id is simply "not found".
    */
-  updateMember(partnerId: string, targetUserId: string, actorId: string, patch: { b2bRole?: B2BUserRole; isActive?: boolean }): Promise<UpdateMemberResult> {
+  updateMember(partnerId: string, targetUserId: string, actorId: string, patch: { b2bRole?: B2BUserRole; isActive?: boolean; seeAllBookings?: boolean | null }): Promise<UpdateMemberResult> {
     return this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM b2b_partners WHERE id = ${partnerId} FOR UPDATE`;
 
       const target = await tx.user.findFirst({
         where: { id: targetUserId, b2bPartnerId: partnerId, deletedAt: null },
-        select: { id: true, b2bRole: true, isActive: true },
+        select: { id: true, b2bRole: true, isActive: true, b2bSeeAllBookings: true },
       });
       if (!target) return { kind: 'not_found' } as const;
 
@@ -90,14 +90,14 @@ export class B2BTeamRepository {
 
       const user = await tx.user.update({
         where: { id: target.id },
-        data: { b2bRole: nextRole, isActive: nextActive },
+        data: { b2bRole: nextRole, isActive: nextActive, ...(patch.seeAllBookings !== undefined ? { b2bSeeAllBookings: patch.seeAllBookings } : {}) },
         select: teamUserSelect,
       });
       await tx.activityLog.create({
         data: buildAuditEntry({
           actorType: 'user', actorId, action: 'team.member_updated', title: 'Team member updated',
           category: 'b2b_partner', categoryId: partnerId,
-          data: { userId: target.id, from: { b2bRole: target.b2bRole, isActive: target.isActive }, to: { b2bRole: nextRole, isActive: nextActive } },
+          data: { userId: target.id, from: { b2bRole: target.b2bRole, isActive: target.isActive, seeAllBookings: target.b2bSeeAllBookings }, to: { b2bRole: nextRole, isActive: nextActive, seeAllBookings: patch.seeAllBookings === undefined ? target.b2bSeeAllBookings : patch.seeAllBookings } },
         }),
       });
       return { kind: 'ok', user } as const;

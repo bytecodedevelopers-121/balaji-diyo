@@ -37,7 +37,7 @@ export class B2BPaymentProofService {
 
   // ── Partner ──────────────────────────────────────────────────────────────
 
-  async submit(partnerId: string, actor: { userId: string }, dto: SubmitProofDtoType, file: Express.Multer.File | undefined) {
+  async submit(partnerId: string, actor: { userId: string }, dto: SubmitProofDtoType, file: Express.Multer.File | undefined, owner?: string) {
     if (!file) throw new ApiError(400, 'Attach the payment receipt (PDF, JPG, PNG or WebP)');
     const partner = await this.finance.findPartnerContact(partnerId);
     if (!partner) throw new ApiError(404, 'Partner not found');
@@ -45,7 +45,7 @@ export class B2BPaymentProofService {
     assertUsdSettlement({ currency: partner.currency } as Parameters<typeof assertUsdSettlement>[0]);
 
     if (dto.bookingId) {
-      const b = await this.repository.findBookingForProof(partnerId, dto.bookingId);
+      const b = await this.repository.findBookingForProof(partnerId, dto.bookingId, owner);
       if (!b) throw new ApiError(404, 'Booking not found');
       if (!['PENDING_PAYMENT', 'CONFIRMED', 'AMENDMENT_REQUESTED'].includes(b.b2bStatus ?? '')) throw new ApiError(409, 'This booking does not accept payments');
       const outstanding = new Dec((b.netPayable ?? 0).toString()).minus(new Dec(b.amountPaid.toString()));

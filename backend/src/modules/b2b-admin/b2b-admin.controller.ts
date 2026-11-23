@@ -2,7 +2,7 @@ import { Request, Response } from 'express';
 import { B2BAdminService } from './b2b-admin.service';
 import {
   ListPartnersQueryDto, PartnerParamsDto, PartnerDocParamsDto, TierParamsDto, ReviewKycDto, PartnerDecisionDto,
-  CreateTierDto, UpdateTierDto, ListTiersQueryDto,
+  CreateTierDto, UpdateTierDto, ListTiersQueryDto, CreatePartnerDto,
 } from './dto';
 import { SuccessResponseDto } from '../../common/dto/success-response.dto';
 import { ApiError } from '../../common/exceptions/api-error';
@@ -29,6 +29,11 @@ export class B2BAdminController {
     const { id } = PartnerParamsDto.parse(req.params);
     const data = await this.service.reviewDocument(id, adminId(req), ReviewKycDto.parse(req.body));
     SuccessResponseDto.send(res, { message: 'KYC document reviewed', data, req });
+  };
+
+  createPartner = async (req: Request, res: Response) => {
+    const data = await this.service.createPartner(adminId(req), CreatePartnerDto.parse(req.body));
+    SuccessResponseDto.created(res, { message: 'Partner created', data, req });
   };
 
   decide = async (req: Request, res: Response) => {

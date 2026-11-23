@@ -10,22 +10,22 @@ import type { ClientsQueryDtoType, UpdateTravellerDtoType } from './dto';
 import type { B2BTravellerDocType } from '@prisma/client';
 
 /** Anything still open can be completed; a finished or cancelled booking is read-only. */
-const EDITABLE = new Set(['PENDING_APPROVAL', 'PENDING_PAYMENT', 'CONFIRMED', 'AMENDMENT_REQUESTED']);
+const EDITABLE = new Set(['PENDING_APPROVAL', 'CHANGES_REQUESTED', 'PENDING_PAYMENT', 'CONFIRMED', 'AMENDMENT_REQUESTED']);
 const MAX_DOCS_PER_TRAVELLER = 12;
 
 export class B2BTravellerService {
   constructor(private repository: B2BTravellerRepository, private finance: B2BFinanceRepository, private storage: KycStorage) {}
 
-  private async editableBooking(partnerId: string, bookingId: string) {
-    const b = await this.repository.findBooking(bookingId, partnerId);
+  private async editableBooking(partnerId: string, bookingId: string, owner?: string) {
+    const b = await this.repository.findBooking(bookingId, partnerId, owner);
     if (!b) throw new ApiError(404, 'Booking not found');
     if (!EDITABLE.has(b.b2bStatus ?? '')) throw new ApiError(409, 'This booking is closed; pilgrim details can no longer be changed');
     if (b.startDate.getTime() < Date.now() - 86_400_000) throw new ApiError(409, 'The departure date has passed');
     return b;
   }
 
-  async updateTraveller(partnerId: string, userId: string, bookingId: string, travellerId: string, dto: UpdateTravellerDtoType) {
-    const b = await this.editableBooking(partnerId, bookingId);
+  async updateTraveller(partnerId: string, userId: string, bookingId: string, travellerId: string, dto: UpdateTravellerDtoType, owner?: string) {
+    const b = await this.editableBooking(partnerId, bookingId, owner);
     const current = await this.repository.findTraveller(bookingId, travellerId);
     if (!current) throw new ApiError(404, 'Traveller not found');
 
@@ -62,9 +62,9 @@ export class B2BTravellerService {
     return { id: travellerId };
   }
 
-  async uploadDocument(partnerId: string, userId: string, bookingId: string, travellerId: string, docType: B2BTravellerDocType, file: Express.Multer.File | undefined) {
+  async uploadDocument(partnerId: string, userId: string, bookingId: string, travellerId: string, docType: B2BTravellerDocType, file: Express.Multer.File | undefined, owner?: string) {
     if (!file) throw new ApiError(400, 'Attach a file (PDF, JPG, PNG or WebP)');
-    await this.editableBooking(partnerId, bookingId);
+    await this.editableBooking(partnerId, bookingId, owner);
     const t = await this.repository.findTraveller(bookingId, travellerId);
     if (!t) throw new ApiError(404, 'Traveller not found');
     if ((await this.repository.countDocuments(travellerId)) >= MAX_DOCS_PER_TRAVELLER) throw new ApiError(409, `A traveller can have at most ${MAX_DOCS_PER_TRAVELLER} documents`);
@@ -89,8 +89,8 @@ export class B2BTravellerService {
     }
   }
 
-  async deleteDocument(partnerId: string, userId: string, bookingId: string, travellerId: string, docId: string): Promise<void> {
-    await this.editableBooking(partnerId, bookingId);
+  async deleteDocument(partnerId: string, userId: string, bookingId: string, travellerId: string, docId: string, owner?: string): Promise<void> {
+    await this.editableBooking(partnerId, bookingId, owner);
     const doc = await this.repository.findDocument(docId, travellerId, bookingId);
     if (!doc || doc.partnerId !== partnerId) throw new ApiError(404, 'Document not found');
     await this.repository.deleteDocuments([doc.id]);
@@ -102,8 +102,8 @@ export class B2BTravellerService {
   }
 
   /** `partnerId` null = staff, who may open any agency's document. */
-  async getDocumentFile(partnerId: string | null, bookingId: string, travellerId: string, docId: string) {
-    const b = await this.repository.findBooking(bookingId, partnerId);
+  async getDocumentFile(partnerId: string | null, bookingId: string, travellerId: string, docId: string, owner?: string) {
+    const b = await this.repository.findBooking(bookingId, partnerId, owner);
     if (!b) throw new ApiError(404, 'Booking not found');
     const doc = await this.repository.findDocument(docId, travellerId, bookingId);
     if (!doc) throw new ApiError(404, 'Document not found');
@@ -112,9 +112,9 @@ export class B2BTravellerService {
 
   // ── clients: the pilgrims an agency has booked before, reusable on new bookings ──────────────
 
-  async listClients(partnerId: string, query: ClientsQueryDtoType) {
+  async listClients(partnerId: string, query: ClientsQueryDtoType, owner?: string) {
     const pagination = new PaginationQueryDto({ page: query.page, perPage: query.perPage });
-    const rows = await this.repository.findClientRows(partnerId, query.q?.trim() || undefined);
+    const rows = await this.repository.findClientRows(partnerId, query.q?.trim() || undefined, owner);
     const byKey = new Map<string, { latest: (typeof rows)[number]; trips: number; last: Date }>();
     for (const r of rows) {
       const key = `${r.fullName.trim().toLowerCase()}|${(r.passportNo ?? r.email).trim().toLowerCase()}`;
@@ -135,8 +135,8 @@ export class B2BTravellerService {
   }
 
   /** Full details of one saved pilgrim, to pre-fill a new booking. Another agency's id is indistinguishable from a missing one. */
-  async getClient(partnerId: string, travellerId: string) {
-    const t = await this.repository.findClient(partnerId, travellerId);
+  async getClient(partnerId: string, travellerId: string, owner?: string) {
+    const t = await this.repository.findClient(partnerId, travellerId, owner);
     if (!t) throw new ApiError(404, 'Client not found');
     return {
       fullName: t.fullName, gender: t.gender, email: t.email, dateOfBirth: t.dateOfBirth, nationality: t.nationality, countryCode: t.countryCode, mobileNumber: t.mobileNumber,

@@ -18,8 +18,13 @@ export const InviteTeamMemberDto = z.object({
 export type InviteTeamMemberDtoType = z.infer<typeof InviteTeamMemberDto>;
 
 export const UpdateTeamMemberDto = z
-  .object({ b2bRole: B2BRoleEnum.optional(), isActive: z.boolean().optional() })
-  .refine((v) => v.b2bRole !== undefined || v.isActive !== undefined, { message: 'Provide b2bRole and/or isActive' });
+  .object({
+    b2bRole: B2BRoleEnum.optional(),
+    isActive: z.boolean().optional(),
+    // true/false overrides the role default for which bookings this user sees; null restores the default.
+    seeAllBookings: z.boolean().nullable().optional(),
+  })
+  .refine((v) => v.b2bRole !== undefined || v.isActive !== undefined || v.seeAllBookings !== undefined, { message: 'Provide b2bRole, isActive and/or seeAllBookings' });
 export type UpdateTeamMemberDtoType = z.infer<typeof UpdateTeamMemberDto>;
 
 export const TeamMemberParamsDto = z.object({ userId: z.string().min(1).max(64) });

@@ -162,6 +162,8 @@ export function BookingDetail() {
   const cancelA = useAction((reason?: string) => portal.send<B2BBooking>("POST", `bookings/${id}/cancel`, { reason }), { success: "Booking cancelled" });
   const [showCancel, setShowCancel] = useState(false);
   const [showAmend, setShowAmend] = useState(false);
+  const resubmitA = useAction((message?: string) => portal.send<B2BBooking>("POST", `bookings/${id}/resubmit`, { message }), { success: "Booking resubmitted" });
+  const [resubmitNote, setResubmitNote] = useState("");
   const [reason, setReason] = useState("");
   // The refund breakdown only exists in the cancel response; keep it after the refetch replaces the booking.
   const [cancellation, setCancellation] = useState<B2BBooking["cancellation"]>();
@@ -178,7 +180,7 @@ export function BookingDetail() {
     <Modal open={showCancel} onClose={() => setShowCancel(false)} title={b.kind === "CUSTOM" ? "Withdraw this request?" : "Cancel this booking?"} footer={<div className="flex justify-end gap-2"><Btn variant="secondary" onClick={() => setShowCancel(false)}>Keep</Btn><Btn variant="danger" loading={cancelA.pending} onClick={doCancel}>{b.kind === "CUSTOM" ? "Withdraw" : "Cancel booking"}</Btn></div>}>
       <div className="space-y-3">
         {cancelA.error && <Alert variant="error">{cancelA.error}</Alert>}
-        {b.kind === "BOOKING" && b.b2bStatus !== "PENDING_APPROVAL" && <Alert variant="warning">A cancellation penalty may apply, based on how close the departure is: 30+ days free, 15–29 days 25%, 7–14 days 50%, under 7 days 100%. The refund goes back to where you paid from.</Alert>}
+        {b.kind === "BOOKING" && b.b2bStatus !== "PENDING_APPROVAL" && b.b2bStatus !== "CHANGES_REQUESTED" && <Alert variant="warning">A cancellation penalty may apply, based on how close the departure is: 30+ days free, 15–29 days 25%, 7–14 days 50%, under 7 days 100%. The refund goes back to where you paid from.</Alert>}
         <Textarea label="Reason (optional)" value={reason} onChange={(e) => setReason(e.target.value)} />
       </div>
     </Modal>
@@ -209,6 +211,19 @@ export function BookingDetail() {
   return (
     <div className="space-y-6">
       <PageHeader title={b.reference} back={{ href: "/b2b/bookings", label: "Bookings" }} crumbs={[{ label: "Bookings", href: "/b2b/bookings" }, { label: b.reference }]} action={<BookingStatusBadge status={b.b2bStatus} />} />
+      {b.b2bStatus === "CHANGES_REQUESTED" && (
+        <Alert variant="warning" title="Changes requested by our team">
+          <p className="whitespace-pre-wrap">{b.b2bStatusReason}</p>
+          <p className="mt-1 text-xs">Update the pilgrim details below, then resubmit. You can also cancel the booking.</p>
+          {canAct && (
+            <div className="mt-3 flex flex-wrap items-end gap-2">
+              <div className="min-w-60 flex-1"><Textarea label="Note to our team (optional)" rows={2} value={resubmitNote} onChange={(e) => setResubmitNote(e.target.value)} /></div>
+              <Btn loading={resubmitA.pending} onClick={async () => { if (await resubmitA.run(resubmitNote.trim() || undefined)) { setResubmitNote(""); reload(); } }}>Resubmit for approval</Btn>
+            </div>
+          )}
+          {resubmitA.error && <p className="mt-2 text-xs text-red-700">{resubmitA.error}</p>}
+        </Alert>
+      )}
       {b.b2bStatus === "PENDING_APPROVAL" && <Alert variant="info" title="Awaiting approval">Nothing has been charged yet. You&apos;ll be charged when our team approves this request.</Alert>}
       {pendingAmendment && <Alert variant="warning" title="Amendment pending">Requested {formatDate(pendingAmendment.createdAt)}: {pendingAmendment.reason ?? ""}</Alert>}
       {b.b2bStatus === "CANCELLED" && <Alert variant="error" title="Cancelled">{b.b2bStatusReason && b.b2bStatusReason !== "Cancelled" ? b.b2bStatusReason : "This booking was cancelled."}</Alert>}
@@ -248,7 +263,7 @@ export function BookingDetail() {
         </Card>
       )}
 
-      <TravellerPanel b={b} canEdit={canAct && ["PENDING_APPROVAL", "PENDING_PAYMENT", "CONFIRMED", "AMENDMENT_REQUESTED"].includes(b.b2bStatus)} onChanged={reload} />
+      <TravellerPanel b={b} canEdit={canAct && ["PENDING_APPROVAL", "CHANGES_REQUESTED", "PENDING_PAYMENT", "CONFIRMED", "AMENDMENT_REQUESTED"].includes(b.b2bStatus)} onChanged={reload} />
 
       {b.amendments.length > 0 && (
         <Card>
@@ -265,7 +280,7 @@ export function BookingDetail() {
       {canAct && (
         <div className="flex flex-wrap gap-2">
           {b.b2bStatus === "CONFIRMED" && <Btn variant="outline" onClick={() => setShowAmend(true)}>Request amendment</Btn>}
-          {["PENDING_APPROVAL", "PENDING_PAYMENT", "CONFIRMED", "AMENDMENT_REQUESTED"].includes(b.b2bStatus) && <Btn variant="danger" onClick={() => setShowCancel(true)}>Cancel booking</Btn>}
+          {["PENDING_APPROVAL", "CHANGES_REQUESTED", "PENDING_PAYMENT", "CONFIRMED", "AMENDMENT_REQUESTED"].includes(b.b2bStatus) && <Btn variant="danger" onClick={() => setShowCancel(true)}>Cancel booking</Btn>}
         </div>
       )}
       {cancelModal}

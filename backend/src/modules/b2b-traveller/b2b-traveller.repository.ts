@@ -4,9 +4,9 @@ export class B2BTravellerRepository {
   constructor(private prisma: PrismaClient) {}
 
   /** The booking plus its travellers; `partnerId` null = staff (any agency). */
-  findBooking(bookingId: string, partnerId: string | null) {
+  findBooking(bookingId: string, partnerId: string | null, owner?: string) {
     return this.prisma.booking.findFirst({
-      where: { id: bookingId, channel: 'B2B', ...(partnerId ? { b2bPartnerId: partnerId } : {}) },
+      where: { id: bookingId, channel: 'B2B', ...(partnerId ? { b2bPartnerId: partnerId } : {}), ...(owner ? { b2bCreatedById: owner } : {}) },
       select: { id: true, b2bPartnerId: true, b2bStatus: true, startDate: true, endDate: true, package: { select: { title: true } }, travellers: { select: { id: true, isLead: true } } },
     });
   }
@@ -54,10 +54,10 @@ export class B2BTravellerRepository {
   }
 
   /** Every pilgrim this agency has booked, newest record first (deduplicated by the caller). */
-  findClientRows(partnerId: string, q: string | undefined) {
+  findClientRows(partnerId: string, q: string | undefined, owner?: string) {
     return this.prisma.traveller.findMany({
       where: {
-        booking: { channel: 'B2B', b2bPartnerId: partnerId },
+        booking: { channel: 'B2B', b2bPartnerId: partnerId, ...(owner ? { b2bCreatedById: owner } : {}) },
         ...(q ? { OR: [{ fullName: { contains: q, mode: 'insensitive' } }, { email: { contains: q, mode: 'insensitive' } }, { passportNo: { contains: q, mode: 'insensitive' } }] } : {}),
       },
       orderBy: { createdAt: 'desc' }, take: 3000,
@@ -65,7 +65,7 @@ export class B2BTravellerRepository {
     });
   }
 
-  findClient(partnerId: string, travellerId: string) {
-    return this.prisma.traveller.findFirst({ where: { id: travellerId, booking: { channel: 'B2B', b2bPartnerId: partnerId } } });
+  findClient(partnerId: string, travellerId: string, owner?: string) {
+    return this.prisma.traveller.findFirst({ where: { id: travellerId, booking: { channel: 'B2B', b2bPartnerId: partnerId, ...(owner ? { b2bCreatedById: owner } : {}) } } });
   }
 }

@@ -41,6 +41,24 @@ export const PartnerDecisionDto = z
     message: 'rejectionReason is required when rejecting a partner',
     path: ['rejectionReason'],
   });
+export const CreatePartnerDto = z.object({
+  legalName: z.string().trim().min(2).max(200),
+  tradeName: z.string().trim().max(200).optional(),
+  email: z.string().trim().email().max(254),
+  phone: z.string().trim().max(40).optional(),
+  country: z.string().trim().min(2).max(100),
+  city: z.string().trim().max(100).optional(),
+  address: z.string().trim().max(300).optional(),
+  website: z.string().trim().max(200).optional(),
+  taxOrRegNumber: z.string().trim().max(100).optional(),
+  tierId: z.string().min(1).max(64),
+  creditLimit: money.optional(),
+  adminFirstName: z.string().trim().min(1).max(80),
+  adminLastName: z.string().trim().min(1).max(80),
+  adminEmail: z.string().trim().email().max(254),
+});
+export type CreatePartnerDtoType = z.infer<typeof CreatePartnerDto>;
+
 export type PartnerDecisionDtoType = z.infer<typeof PartnerDecisionDto>;
 
 const tierFields = {

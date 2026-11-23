@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { dateInput, moneyInput } from '../../b2b-common/b2b-inputs';
+import { dateInput, dayString, moneyInput } from '../../b2b-common/b2b-inputs';
 
 const id = z.string().min(1).max(64);
 const text = (max: number) => z.string().trim().max(max);
@@ -96,10 +96,14 @@ export const ListBookingsQueryDto = z.object({
   page: z.coerce.number().int().min(1).default(1),
   perPage: z.coerce.number().int().min(1).max(100).default(10),
   kind: z.enum(['BOOKING', 'CUSTOM']).default('BOOKING'),
-  status: z.enum(['DRAFT', 'HELD', 'PENDING_APPROVAL', 'PENDING_PAYMENT', 'CONFIRMED', 'AMENDMENT_REQUESTED', 'CANCELLED', 'EXPIRED', 'COMPLETED']).optional(),
+  status: z.enum(['DRAFT', 'HELD', 'PENDING_APPROVAL', 'CHANGES_REQUESTED', 'PENDING_PAYMENT', 'CONFIRMED', 'AMENDMENT_REQUESTED', 'CANCELLED', 'EXPIRED', 'COMPLETED']).optional(),
   paymentStatus: z.enum(['UNPAID', 'PARTIALLY_PAID', 'PAID', 'PARTIALLY_REFUNDED', 'REFUNDED']).optional(),
   overdue: z.enum(['true', 'false']).optional().transform((v) => v === 'true'),
   partnerId: id.optional(), // admin only; ignored for partner calls
+  packageId: id.optional(),
+  departureId: id.optional(),
+  from: dayString.optional(), // booking created on/after
+  to: dayString.optional(), // booking created on/before
   q: text(100).optional(),
 });
 export type ListBookingsQueryDtoType = z.infer<typeof ListBookingsQueryDto>;
@@ -121,6 +125,12 @@ export const ApproveBookingDto = z.object({
 export type ApproveBookingDtoType = z.infer<typeof ApproveBookingDto>;
 
 export const RejectBookingDto = z.object({ reason: z.string().trim().min(3).max(1000) });
+export const RequestChangesDto = z.object({ message: z.string().trim().min(3, 'Tell the agency what to change').max(1000) });
+export type RequestChangesDtoType = z.infer<typeof RequestChangesDto>;
+
+export const ResubmitBookingDto = z.object({ message: text(1000).optional() });
+export type ResubmitBookingDtoType = z.infer<typeof ResubmitBookingDto>;
+
 export type RejectBookingDtoType = z.infer<typeof RejectBookingDto>;
 
 export const ResolveAmendmentDto = z.object({ action: z.enum(['APPROVE', 'REJECT']), note: text(1000).optional() });
