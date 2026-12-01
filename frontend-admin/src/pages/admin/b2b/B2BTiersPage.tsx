@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { Checkbox } from "@/components/ui/Checkbox";
-import { Modal } from "@/components/ui/Modal";
+import { PageModal as Modal } from "@/components/ui/PageModal";
 import { DataTable, type DataTableColumn } from "@/components/table/DataTable";
 import { useAdminTiers, useCreateTier, useUpdateTier } from "@/hooks/queries/useB2B";
 import { usePermission } from "@/hooks/usePermission";

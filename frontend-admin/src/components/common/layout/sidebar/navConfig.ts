@@ -48,7 +48,7 @@ export interface NavItem {
   children?: Omit<NavItem, "icon" | "children">[];
 }
 
-export const NAV_ITEMS: NavItem[] = [
+const ALL_NAV_ITEMS: NavItem[] = [
   {
     label: "Dashboard",
     path: PATHS.DASHBOARD,
@@ -332,3 +332,14 @@ export const NAV_ITEMS: NavItem[] = [
     section: "system",
   },
 ];
+
+/**
+ * TEMPORARY: only these sidebar entries are shown for now (B2B + packages, plus the
+ * account items every user needs). The rest stay defined above and their routes still
+ * work by URL — set to `null` to show the full menu again.
+ */
+const VISIBLE_LABELS: string[] | null = ["Travel", "B2B Partners", "Profile Management", "Change Password"];
+
+export const NAV_ITEMS: NavItem[] = VISIBLE_LABELS
+  ? ALL_NAV_ITEMS.filter((i) => VISIBLE_LABELS.includes(i.label))
+  : ALL_NAV_ITEMS;

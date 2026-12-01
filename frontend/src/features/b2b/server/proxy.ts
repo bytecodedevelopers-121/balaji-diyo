@@ -5,7 +5,7 @@ import { ACCESS_COOKIE, REFRESH_COOKIE, accessCookieOptions, backendUrl, refresh
 import { requireCsrfHeader } from "./csrf";
 
 // Only these backend areas are reachable from the browser through the portal.
-const PUBLIC_PATHS = new Set(["onboarding/register", "auth/forgot-password", "auth/reset-password"]);
+const PUBLIC_PATHS = new Set(["onboarding/register", "auth/reset-password"]);
 const PASS_HEADERS = ["content-type", "content-disposition", "cache-control", "x-export-truncated", "retry-after"];
 
 /** Which backend area a proxy route reaches and, optionally, exactly which `path → methods` it may call. */

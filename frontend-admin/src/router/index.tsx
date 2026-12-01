@@ -116,7 +116,7 @@ export const router = createBrowserRouter([
       {
         element: <PrivateRoute />,
         children: [
-          { path: PATHS.HOME, element: <Navigate to={PATHS.DASHBOARD} replace /> },
+          { path: PATHS.HOME, element: <Navigate to={PATHS.PACKAGES} replace /> },
           {
             element: <InternalRoute />,
             children: [

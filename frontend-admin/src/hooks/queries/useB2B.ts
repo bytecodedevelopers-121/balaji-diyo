@@ -38,6 +38,8 @@ export const usePartnerDecision = (partnerId: string) => {
 export const useAdminTiers = () =>
   useQuery({ queryKey: queryKeys.b2b.tiers, queryFn: b2bAdminService.tiers });
 
+export const useIssuePasswordReset = () => useSafeMutation({ mutationFn: ({ partnerId, userId }: { partnerId: string; userId: string }) => b2bAdminService.issuePasswordReset(partnerId, userId) });
+
 export const useCreatePartner = () => {
   const qc = useQueryClient();
   return useSafeMutation({ mutationFn: b2bAdminService.createPartner, onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.b2b.all }) });

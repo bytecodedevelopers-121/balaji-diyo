@@ -52,12 +52,16 @@ export function DashboardLayout() {
 
         {/* Top padding lives on the inner wrapper, not <main>: a sticky child (e.g. the rich-text
             toolbar) sticks below its scroller's padding, which left a 24px gap under the navbar. */}
-        <main className="flex-1 overflow-y-auto px-6 pb-6">
-          <div className="pt-6">
-            <OfflineBanner />
-            <Outlet />
-          </div>
-        </main>
+        <div className="relative flex min-h-0 flex-1 flex-col">
+          <main className="flex-1 overflow-y-auto px-6 pb-6">
+            <div className="pt-6">
+              <OfflineBanner />
+              <Outlet />
+            </div>
+          </main>
+          {/* Forms that would be popups render here as a page over the content area (see PageModal). */}
+          <div id="admin-page-slot" className="absolute inset-0 z-10 overflow-y-auto bg-gray-50 empty:hidden" />
+        </div>
       </div>
     </div>
   );

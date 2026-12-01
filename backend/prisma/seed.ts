@@ -225,6 +225,30 @@ async function seedSuperAdminRole(permissions: Permission[]): Promise<Role> {
   return role;
 }
 
+// Ready-made staff roles for the B2B desk. Editable afterwards in the role editor; re-seeding only adds permissions.
+const B2B_STAFF_ROLES: Record<string, { description: string; permissions: string[] }> = {
+  "B2B Finance": {
+    description: "Verifies payments, manages ledger and settlements",
+    permissions: ["read:b2b_partner", "read:b2b_contract", "read:b2b_booking", "read:b2b_finance", "update:b2b_finance"],
+  },
+  "B2B Operations": {
+    description: "Reviews bookings and pilgrim details, manages departures and support tickets",
+    permissions: ["read:b2b_partner", "read:b2b_booking", "update:b2b_booking", "read:b2b_allotment", "update:b2b_allotment", "read:b2b_sla", "update:b2b_sla"],
+  },
+};
+
+async function seedB2BStaffRoles(permissions: Permission[]) {
+  for (const [name, def] of Object.entries(B2B_STAFF_ROLES)) {
+    const links = permissions.filter((p) => def.permissions.includes(p.name)).map((p) => ({ id: p.id }));
+    await prisma.role.upsert({
+      where: { name },
+      update: { permissions: { connect: links } },
+      create: { name, description: def.description, isSystem: false, permissions: { connect: links } },
+    });
+    console.log(`✅ Role created: ${name}`);
+  }
+}
+
 async function seedSuperAdminUser(roleId: string) {
   const hashedPassword = await bcrypt.hash("SuperAdmin@1234", BCRYPT_COST);
 
@@ -312,6 +336,7 @@ async function main() {
   const permissions = await seedPermissions();
   const superAdminRole = await seedSuperAdminRole(permissions);
   await seedSuperAdminUser(superAdminRole.id);
+  await seedB2BStaffRoles(permissions);
   await seedHomepageServices();
   await seedMenuTypes();
 

@@ -8,12 +8,12 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { Textarea } from "@/components/ui/Textarea";
-import { Modal } from "@/components/ui/Modal";
+import { PageModal as Modal } from "@/components/ui/PageModal";
 import { Spinner } from "@/components/ui/Spinner";
 import { PartnerFinancePanel } from "@/components/b2b/PartnerFinancePanel";
 import { PartnerStatusBadge, RoleBadge } from "@/components/b2b/b2b-ui";
 import { docTypeLabel, formatMoney } from "@/components/b2b/b2b-helpers";
-import { useAdminPartner, useAdminTiers, usePartnerDecision, useReviewKycDocument } from "@/hooks/queries/useB2B";
+import { useAdminPartner, useAdminTiers, useIssuePasswordReset, usePartnerDecision, useReviewKycDocument } from "@/hooks/queries/useB2B";
 import { usePermission } from "@/hooks/usePermission";
 import { openKycFile } from "@/services/b2b.service";
 import { getDetailedErrorMessage, getErrorMessage } from "@/lib/apiError";
@@ -41,6 +41,13 @@ export default function B2BPartnerDetailPage() {
   const decide = usePartnerDecision(id);
 
   const [dialog, setDialog] = useState<Dialog>(null);
+  const issueReset = useIssuePasswordReset();
+  const [resetLink, setResetLink] = useState<{ setupLink: string; email: string } | null>(null);
+  const [resetError, setResetError] = useState<string | null>(null);
+  const resetFor = (userId: string) => {
+    setResetError(null);
+    issueReset.mutate({ partnerId: id, userId }, { onSuccess: (r) => setResetLink({ setupLink: r.data.setupLink, email: r.data.email }), onError: (e) => setResetError(getDetailedErrorMessage(e)) });
+  };
   const [reason, setReason] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   // Edits to the commercial terms; undefined = untouched, so the form follows server data after each save.
@@ -167,15 +174,28 @@ export default function B2BPartnerDetailPage() {
 
       <PageCard>
         <h2 className="mb-3 font-semibold text-gray-900">Agency users ({p.users.length})</h2>
+        {resetError && <div className="mb-3"><Alert variant="error" message={resetError} /></div>}
         <ul className="divide-y divide-gray-100 text-sm">
           {p.users.map((u) => (
             <li key={u.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
               <span><span className="font-medium text-gray-900">{[u.firstName, u.lastName].filter(Boolean).join(" ")}</span> <span className="text-gray-500">{u.email}</span></span>
-              <span className="flex items-center gap-2"><RoleBadge role={u.b2bRole} /><Badge label={u.isActive ? "Active" : "Disabled"} variant={u.isActive ? "green" : "gray"} size="sm" /></span>
+              <span className="flex items-center gap-2">
+                <RoleBadge role={u.b2bRole} /><Badge label={u.isActive ? "Active" : "Disabled"} variant={u.isActive ? "green" : "gray"} size="sm" />
+                {canUpdate && u.isActive && <Button variant="outline" size="sm" isLoading={issueReset.isPending && issueReset.variables?.userId === u.id} onClick={() => resetFor(u.id)}>Reset password</Button>}
+              </span>
             </li>
           ))}
         </ul>
       </PageCard>
+
+      {resetLink && (
+        <Modal isOpen onClose={() => setResetLink(null)} title="Password reset link" size="md" footer={<div className="flex justify-end"><Button onClick={() => setResetLink(null)}>Done</Button></div>}>
+          <div className="space-y-3 text-sm">
+            <Alert variant="success" message={`One-time link for ${resetLink.email} — valid 24 hours, shown only now. It was also emailed if mail is configured. Send it to the user over a channel you trust.`} />
+            <div className="flex gap-2"><input readOnly aria-label="Reset link" value={resetLink.setupLink} className="w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2 font-mono text-xs" onFocus={(e) => e.currentTarget.select()} /><Button variant="outline" size="sm" onClick={() => void navigator.clipboard.writeText(resetLink.setupLink)}>Copy</Button></div>
+          </div>
+        </Modal>
+      )}
 
       <Modal
         isOpen={!!dialog}

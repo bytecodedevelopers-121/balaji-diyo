@@ -55,7 +55,7 @@ import b2bContractRoutes from "../modules/b2b-contract/b2b-contract.routes";
 import b2bAllotmentRoutes, { departureCapacityRoutes } from "../modules/b2b-allotment/b2b-allotment.routes";
 
 import { partnerWalletRoutes, adminLedgerRoutes } from "../modules/b2b-ledger/b2b-ledger.routes";
-import { publicAccountRoutes } from "../modules/b2b-account/b2b-account.routes";
+import { publicAccountRoutes, adminAccountRoutes } from "../modules/b2b-account/b2b-account.routes";
 import { adminReportRoutes } from "../modules/b2b-report/b2b-report.routes";
 import { partnerTravellerRoutes, adminTravellerRoutes } from "../modules/b2b-traveller/b2b-traveller.routes";
 import { partnerPaymentProofRoutes, adminPaymentProofRoutes } from "../modules/b2b-payment-proof/b2b-payment-proof.routes";
@@ -134,6 +134,7 @@ router.use("/admin/b2b", adminPaymentProofRoutes);
 router.use("/admin/b2b", adminBookingRoutes);
 router.use("/admin/b2b", adminTravellerRoutes);
 router.use("/admin/b2b", adminReportRoutes);
+router.use("/admin/b2b", adminAccountRoutes);
 router.use("/admin/b2b", b2bContractRoutes);
 router.use("/admin/b2b", b2bAllotmentRoutes);
 router.use("/admin/departures", departureCapacityRoutes);

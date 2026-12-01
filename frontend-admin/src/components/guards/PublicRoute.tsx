@@ -14,7 +14,7 @@ export function PublicRoute() {
   if (isLoading) return <FullPageSpinner />;
 
   if (isAuthenticated) {
-    return <Navigate to={PATHS.DASHBOARD} replace />;
+    return <Navigate to={PATHS.PACKAGES} replace />;
   }
 
   return <Outlet />;

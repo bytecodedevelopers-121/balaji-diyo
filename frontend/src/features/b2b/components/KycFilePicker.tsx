@@ -29,7 +29,8 @@ export function KycFilePicker({ rows, onChange, disabled }: { rows: KycRow[]; on
           <Select label="Document type" value={row.docType} disabled={disabled} options={KYC_DOC_TYPES.map((t) => ({ value: t.value, label: t.label }))} onChange={(e) => update(row.key, { docType: e.target.value as KycDocType })} />
           <div>
             <label className="mb-1.5 block text-sm font-medium text-neutral-700">File (PDF, JPG, PNG, WebP · max 10 MB)</label>
-            <input type="file" accept={ACCEPT} disabled={disabled} onChange={(e) => update(row.key, { file: e.target.files?.[0] ?? null })} className="block w-full text-sm text-neutral-700 file:mr-3 file:rounded-lg file:border-0 file:bg-neutral-100 file:px-3 file:py-2 file:text-sm file:font-medium hover:file:bg-neutral-200" />
+            <input type="file" accept={ACCEPT} disabled={disabled} onChange={(e) => update(row.key, { file: e.target.files?.[0] ?? null })} className="block w-full rounded-lg border border-dashed border-neutral-300 bg-neutral-50 p-1.5 text-sm text-neutral-700 file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-white file:px-3 file:py-1.5 file:text-sm file:font-medium file:shadow-xs hover:border-neutral-400" />
+            {row.file && <p className={`mt-1 text-xs ${row.file.size > MAX_BYTES ? "text-red-600" : "text-neutral-500"}`}>{row.file.name} · {(row.file.size / 1024 / 1024).toFixed(2)} MB{row.file.size > MAX_BYTES ? " — exceeds 10 MB" : ""}</p>}
           </div>
           <Btn variant="ghost" size="sm" disabled={disabled} aria-label="Remove document" onClick={() => onChange(rows.filter((r) => r.key !== row.key))}>Remove</Btn>
         </div>

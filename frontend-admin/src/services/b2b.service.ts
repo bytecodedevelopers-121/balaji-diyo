@@ -45,6 +45,9 @@ export interface CreatePartnerInput {
 }
 
 export const b2bAdminService = {
+  issuePasswordReset: (partnerId: string, userId: string) =>
+    api.post<ApiResponse<{ setupLink: string; email: string; expiresAt: string }>>(`/admin/b2b/partners/${partnerId}/users/${userId}/reset-password`).then((r) => r.data),
+
   createPartner: (data: CreatePartnerInput) =>
     api.post<ApiResponse<{ partner: { id: string; partnerCode: string; legalName: string }; user: { email: string }; setupLink: string }>>("/admin/b2b/partners", data).then((r) => r.data),
 

@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { Textarea } from "@/components/ui/Textarea";
-import { Modal } from "@/components/ui/Modal";
+import { PageModal as Modal } from "@/components/ui/PageModal";
 import { DataTable, type DataTableColumn } from "@/components/table/DataTable";
 import { Pagination } from "@/components/table/Pagination";
 import { SlaStatusBadge, SlaTimeLeft } from "@/components/b2b/SlaBadge";

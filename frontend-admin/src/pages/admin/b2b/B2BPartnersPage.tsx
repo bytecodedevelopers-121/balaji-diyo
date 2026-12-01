@@ -5,7 +5,7 @@ import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
-import { Modal } from "@/components/ui/Modal";
+import { PageModal as Modal } from "@/components/ui/PageModal";
 import { Select } from "@/components/ui/Select";
 import { RefreshButton } from "@/components/ui/RefreshButton";
 import { DataTable, type DataTableColumn } from "@/components/table/DataTable";

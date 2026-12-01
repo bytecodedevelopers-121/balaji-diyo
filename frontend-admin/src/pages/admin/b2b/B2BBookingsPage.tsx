@@ -6,10 +6,10 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { Textarea } from "@/components/ui/Textarea";
-import { Modal } from "@/components/ui/Modal";
+import { PageModal as Modal } from "@/components/ui/PageModal";
 import { DataTable, type DataTableColumn } from "@/components/table/DataTable";
 import { Pagination } from "@/components/table/Pagination";
-import { useAdminPartners } from "@/hooks/queries/useB2B";
+import { useAdminPartners, useDeparturesForPackage } from "@/hooks/queries/useB2B";
 import { SearchInput } from "@/components/table/SearchInput";
 import { BookingStatusBadge, PaymentStatusBadge } from "@/components/b2b/b2b-ui";
 import { downloadFile, openKycFile } from "@/services/b2b.service";
@@ -48,15 +48,17 @@ export default function B2BBookingsPage() {
   const [page, setPage] = useState(1);
   const [partnerId, setPartnerId] = useState("");
   const [packageId, setPackageId] = useState("");
+  const [departureId, setDepartureId] = useState("");
   const [paymentStatus, setPaymentStatus] = useState<PaymentStatus | "">("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const partners = useAdminPartners({ perPage: 100, status: "ACTIVE" });
   const packages = usePackages({ perPage: 100 });
+  const departures = useDeparturesForPackage(packageId);
   const effectiveStatus = tab === "ALL" ? status || undefined : tab === "OVERDUE" ? undefined : tab;
   const effectiveKind = tab === "ALL" || tab === "PENDING_APPROVAL" ? kind : "BOOKING";
   const { data, isLoading } = useAdminBookings({ page, perPage: 15, kind: effectiveKind, status: effectiveStatus, overdue: tab === "OVERDUE" ? true : undefined, q: q || undefined,
-    ...(tab === "ALL" ? { partnerId: partnerId || undefined, packageId: packageId || undefined, paymentStatus: paymentStatus || undefined, from: from || undefined, to: to || undefined } : {}) });
+    ...(tab === "ALL" ? { partnerId: partnerId || undefined, packageId: packageId || undefined, departureId: departureId || undefined, paymentStatus: paymentStatus || undefined, from: from || undefined, to: to || undefined } : {}) });
   const meta = data?.data.meta;
   const [dialog, setDialog] = useState<Dialog>(null);
 
@@ -92,9 +94,10 @@ export default function B2BBookingsPage() {
         {tab === "ALL" && <Select aria-label="Status" value={status} placeholder="All statuses" options={(["PENDING_APPROVAL", "PENDING_PAYMENT", "CONFIRMED", "AMENDMENT_REQUESTED", "COMPLETED", "CANCELLED", "EXPIRED"] as const).map((s) => ({ value: s, label: s.replace(/_/g, " ").toLowerCase() }))} onChange={(e) => { setStatus(e.target.value as BookingStatus | ""); setPage(1); }} />}
       </div>
       {tab === "ALL" && (
-        <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
           <Select aria-label="Agency" value={partnerId} placeholder="All agencies" options={(partners.data?.data.items ?? []).map((x) => ({ value: x.id, label: x.legalName }))} onChange={(e) => { setPartnerId(e.target.value); setPage(1); }} />
-          <Select aria-label="Package" value={packageId} placeholder="All packages" options={(packages.data?.data.items ?? []).map((x) => ({ value: x.id, label: x.title }))} onChange={(e) => { setPackageId(e.target.value); setPage(1); }} />
+          <Select aria-label="Package" value={packageId} placeholder="All packages" options={(packages.data?.data.items ?? []).map((x) => ({ value: x.id, label: x.title }))} onChange={(e) => { setPackageId(e.target.value); setDepartureId(""); setPage(1); }} />
+          <Select aria-label="Departure" value={departureId} disabled={!packageId} placeholder={packageId ? "All departures" : "Pick a package first"} options={(departures.data?.data.items ?? []).map((d) => ({ value: d.id, label: formatDate(d.departureDate) }))} onChange={(e) => { setDepartureId(e.target.value); setPage(1); }} />
           <Select aria-label="Payment status" value={paymentStatus} placeholder="Any payment status" options={(["UNPAID", "PARTIALLY_PAID", "PAID", "PARTIALLY_REFUNDED", "REFUNDED"] as const).map((s) => ({ value: s, label: s.replace(/_/g, " ").toLowerCase() }))} onChange={(e) => { setPaymentStatus(e.target.value as PaymentStatus | ""); setPage(1); }} />
           <Input aria-label="Created from" type="date" value={from} max={to || undefined} onChange={(e) => { setFrom(e.target.value); setPage(1); }} />
           <Input aria-label="Created to" type="date" value={to} min={from || undefined} onChange={(e) => { setTo(e.target.value); setPage(1); }} />

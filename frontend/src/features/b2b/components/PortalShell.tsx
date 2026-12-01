@@ -64,7 +64,7 @@ function Sidebar({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: (
   })).filter((g) => g.items.length > 0);
 
   return (
-    <nav aria-label="Partner portal" className="flex flex-1 flex-col gap-5 overflow-y-auto px-3 py-4">
+    <nav aria-label="Partner portal" data-lenis-prevent className="flex flex-1 flex-col gap-5 overflow-y-auto px-3 py-4">
       {groups.map((g, i) => (
         <div key={g.title ?? i}>
           {g.title && !collapsed && <p className="mb-1 px-3 text-xs font-semibold uppercase tracking-wide text-slate-400">{g.title}</p>}
@@ -213,7 +213,7 @@ function Shell({ children }: { children: ReactNode }) {
         </div>
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
         <header className="z-20 flex print:hidden h-16 shrink-0 items-center gap-3 border-b border-slate-200 bg-white/85 px-4 backdrop-blur-md lg:px-6">
           <button
             type="button"
@@ -226,9 +226,11 @@ function Shell({ children }: { children: ReactNode }) {
           </button>
           <div className="ml-auto"><UserMenu /></div>
         </header>
-        <main id="portal-main" tabIndex={-1} className="flex-1 overflow-y-auto outline-none print:overflow-visible">
-          <div className="mx-auto w-full max-w-[1600px] px-4 py-6 lg:px-8 print:max-w-none print:p-0">{children}</div>
+        <main id="portal-main" data-lenis-prevent tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto outline-none print:overflow-visible">
+          <div className="w-full max-w-[1600px] px-4 py-6 lg:px-8 print:max-w-none print:p-0">{children}</div>
         </main>
+        {/* Forms that used to be popups render here as a page over the content area. */}
+        <div id="portal-page-slot" data-lenis-prevent className="absolute inset-x-0 bottom-0 top-16 z-10 overflow-y-auto bg-slate-50 empty:hidden" />
       </div>
     </div>
   );

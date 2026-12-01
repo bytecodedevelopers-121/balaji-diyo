@@ -34,7 +34,12 @@ const nextConfig: NextConfig = {
   // see src/config/legacy-routes.ts for both that and its one populated
   // entry (the /trekking-routes-map-of-nepal → /map rename).
   async redirects() {
-    return toNextRedirects(legacyRedirects);
+    return [
+      // TEMPORARY: the public home page is hidden for now; the site shows only
+      // the B2B portal. Remove this entry to bring the home page back.
+      { source: "/", destination: "/b2b", permanent: false },
+      ...toNextRedirects(legacyRedirects),
+    ];
   },
 
   images: {

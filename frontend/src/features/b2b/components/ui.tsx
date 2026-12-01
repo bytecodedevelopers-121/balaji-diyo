@@ -3,7 +3,7 @@
 import { forwardRef, useEffect, useId, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { ArrowLeft, ChevronLeft, ChevronRight, Search, X, type LucideIcon } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, Eye, EyeOff, Search, X, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 // ── layout ────────────────────────────────────────────────────────────────
@@ -128,7 +128,7 @@ function Shell({ label, error, hint, required, id, children }: FieldShell & { id
     <div>
       {label && <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-neutral-700">{label}{required && <span className="ml-0.5 text-red-500">*</span>}</label>}
       {children}
-      {error ? <p className="mt-1 text-xs text-red-600">{error}</p> : hint ? <p className="mt-1 text-xs text-neutral-500">{hint}</p> : null}
+      {error ? <p role="alert" className="mt-1 text-xs text-red-600">{error}</p> : hint ? <p className="mt-1 text-xs text-neutral-500">{hint}</p> : null}
     </div>
   );
 }
@@ -136,7 +136,28 @@ function Shell({ label, error, hint, required, id, children }: FieldShell & { id
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement> & FieldShell>(function Input({ label, error, hint, required, className, id, ...rest }, ref) {
   const auto = useId();
   const fid = id ?? auto;
-  return <Shell label={label} error={error} hint={hint} required={required} id={fid}><input ref={ref} id={fid} required={required} className={cn(fieldClass(error), className)} {...rest} /></Shell>;
+  const [shown, setShown] = useState(false);
+  const isPassword = rest.type === "password";
+  return (
+    <Shell label={label} error={error} hint={hint} required={required} id={fid}>
+      {isPassword ? (
+        <div className="relative">
+          <input ref={ref} id={fid} aria-invalid={!!error || undefined} required={required} className={cn(fieldClass(error), "pr-10", className)} {...rest} type={shown ? "text" : "password"} />
+          <button
+            type="button"
+            onClick={() => setShown((s) => !s)}
+            aria-label={shown ? "Hide password" : "Show password"}
+            aria-pressed={shown}
+            className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-neutral-400 hover:text-neutral-700 focus-visible:outline-2 focus-visible:outline-(--b2b-accent)"
+          >
+            {shown ? <EyeOff className="size-4" aria-hidden="true" /> : <Eye className="size-4" aria-hidden="true" />}
+          </button>
+        </div>
+      ) : (
+        <input ref={ref} id={fid} aria-invalid={!!error || undefined} required={required} className={cn(fieldClass(error), className)} {...rest} />
+      )}
+    </Shell>
+  );
 });
 
 export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement> & FieldShell & { options: { value: string; label: string }[]; placeholder?: string }>(function Select({ label, error, hint, required, options, placeholder, className, id, ...rest }, ref) {
@@ -167,6 +188,21 @@ export function Modal({ open, onClose, title, children, footer, wide }: { open: 
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
   if (!open || typeof document === "undefined") return null;
+  // Inside the partner portal, show as a page in the content area (sidebar stays) instead of a popup.
+  const slot = document.getElementById("portal-page-slot");
+  if (slot) {
+    return createPortal(
+      <div role="region" aria-label={title} className="w-full max-w-[1600px] px-4 py-6 lg:px-8">
+        <button type="button" onClick={onClose} className="mb-3 text-sm font-medium text-slate-500 hover:text-slate-900">← Back</button>
+        <h1 className="mb-4 text-2xl font-semibold text-slate-900">{title}</h1>
+        <div className={cn("rounded-2xl border border-slate-200 bg-white shadow-sm", wide ? "max-w-3xl" : "max-w-xl")}>
+          <div className="px-5 py-5">{children}</div>
+          {footer && <div className="border-t border-slate-200 px-5 py-3">{footer}</div>}
+        </div>
+      </div>,
+      slot,
+    );
+  }
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label={title}>
       <div className="fixed inset-0 bg-black/50" onClick={onClose} aria-hidden="true" />

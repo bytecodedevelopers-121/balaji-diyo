@@ -37,7 +37,7 @@ export const errorHandler = (
   } else if (err.code === 'P2025') {
     statusCode = 404;
     message = 'Record not found';
-  } else if (err.code?.startsWith('P')) {
+  } else if (typeof err.code === 'string' && err.code.startsWith('P')) {
     statusCode = 400;
     message = err.message || 'Database error';
   } else if (err.statusCode || err.status) {

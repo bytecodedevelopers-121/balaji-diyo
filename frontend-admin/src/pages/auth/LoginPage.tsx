@@ -116,7 +116,7 @@ export default function LoginPage() {
       await login(values.email, values.password);
 
       // Partner-agency accounts land on a screen pointing them at the partner portal (see InternalRoute).
-      navigate(PATHS.DASHBOARD, { replace: true });
+      navigate(PATHS.PACKAGES, { replace: true });
     } catch (error) {
       const message = isAxiosError<{ message?: string }>(error)
         ? (error.response?.data?.message ?? "Invalid email or password.")

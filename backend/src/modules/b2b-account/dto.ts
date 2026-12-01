@@ -1,7 +1,5 @@
 import { z } from 'zod';
 
-export const ForgotPasswordDto = z.object({ email: z.string().trim().email().max(254) });
-
 export const ResetPasswordDto = z.object({
   token: z.string().trim().min(20).max(200),
   newPassword: z
