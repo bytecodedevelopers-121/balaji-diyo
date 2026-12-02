@@ -34,7 +34,7 @@ export default function UsersPage() {
   const [viewTarget, setViewTarget] = useState<User | null>(null);
 
   useEffect(() => {
-    document.title = "Users | Your Company Admin";
+    document.title = "Users | Balaji Diyo Admin";
   }, []);
 
   const { data, isLoading, isError, isFetching, refetch } = useUsers({

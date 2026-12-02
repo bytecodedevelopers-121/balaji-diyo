@@ -1,6 +1,6 @@
-# Your Company
+# Balaji Diyo
 
-Website for Your Company Pvt. Ltd., a Kathmandu-based trekking, tour and travel company.
+Website for Balaji Diyo Pvt. Ltd., a Kathmandu-based trekking, tour and travel company.
 
 
 ## Project structure

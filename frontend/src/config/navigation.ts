@@ -74,7 +74,7 @@ export const footerColumns: FooterColumn[] = [
     title: "Company",
     links: [
       { label: "About Us", href: "/company/about-us" },
-      { label: "Your Company Team", href: "/company/team" },
+      { label: "Balaji Diyo Team", href: "/company/team" },
       { label: "Partner with Us", href: "/company/partner-with-us" },
       // No separate affiliate page yet — shares the partner page.
       { label: "Affiliate Program", href: "/company/partner-with-us" },
@@ -136,7 +136,7 @@ export const footerOffices: FooterOffice[] = [
   {
     name: "Nepal (Head Office)",
     flag: "/images/footer/flag-nepal.png",
-    company: "Your Company Pvt. Ltd.",
+    company: "Balaji Diyo Pvt. Ltd.",
     phones: [
       { label: "+977 9845000000", href: "tel:+9779845000000" },
       { label: "+977 14701884", href: "tel:+97714701884" },
@@ -164,7 +164,7 @@ export const footerOffices: FooterOffice[] = [
   {
     name: "Australia",
     flag: "/images/footer/flag-australia.png",
-    company: "Your Company Pvt. Ltd.",
+    company: "Balaji Diyo Pvt. Ltd.",
     emailFirst: true,
     phones: [
       {
@@ -177,7 +177,7 @@ export const footerOffices: FooterOffice[] = [
   {
     name: "Japan",
     flag: "/images/footer/flag-japan.png",
-    company: "Your Company Pvt. Ltd.",
+    company: "Balaji Diyo Pvt. Ltd.",
     emailFirst: true,
     phones: [
       {

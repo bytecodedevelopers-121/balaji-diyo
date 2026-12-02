@@ -224,7 +224,7 @@ export function RegisterWizard() {
           </div>
         </form>
       </Card>
-      <p className="mt-4 text-center text-sm text-neutral-500">Already applied? <Link href="/b2b/login" className="font-medium text-primary-600 hover:underline">Sign in</Link></p>
+      <p className="mt-4 text-center text-sm text-neutral-500">Already applied? <Link href="/b2b/login" className="font-medium text-(--b2b-accent) hover:underline">Sign in</Link></p>
     </div>
   );
 }

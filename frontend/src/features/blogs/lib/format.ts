@@ -16,7 +16,7 @@ export function formatBlogDateLong(iso: string): string {
 }
 
 export function blogAuthorName(post: BlogPost): string {
-  return post.authors[0]?.name ?? "Your Company";
+  return post.authors[0]?.name ?? "Balaji Diyo";
 }
 
 /** Plain-text excerpt: the abstract, else the content, with tags stripped. */

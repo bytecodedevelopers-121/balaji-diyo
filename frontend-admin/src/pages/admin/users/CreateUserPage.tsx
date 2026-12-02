@@ -15,7 +15,7 @@ export default function CreateUserPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    document.title = "Create User | Your Company Admin";
+    document.title = "Create User | Balaji Diyo Admin";
   }, []);
 
   const handleSubmit = (data: CreateUserDto | UpdateUserDto) => {

@@ -60,7 +60,7 @@ export default function ChangePasswordPage() {
   const newPassword = watch("newPassword");
 
   useEffect(() => {
-    document.title = "Change Password | Your Company Admin";
+    document.title = "Change Password | Balaji Diyo Admin";
   }, []);
 
   useEffect(() => {
