@@ -5,50 +5,50 @@
   --font-sans: "Merriweather", "Plus Jakarta Sans", Georgia, serif;
   --font-display: "Merriweather", Georgia, serif;
 
-  /* Your Company brand palette, derived from the logo. */
-  --color-brand-navy: #043449;
-  --color-brand-surface: #064a70;
-  --color-brand-teal: #00b8e8;
-  --color-brand-orange: #f8c028;
-  --color-logo-navy: #0b6a99;
-  --color-logo-navy-dark: #064a70;
-  --color-logo-sky: #00b8e8;
+  /* Balaji Diyo brand palette: lotus red, temple gold, deep night (from balaji-diyo-website.html). */
+  --color-brand-navy: #170406;
+  --color-brand-surface: #2a0a0d;
+  --color-brand-teal: #c8962e;
+  --color-brand-orange: #c8962e;
+  --color-logo-navy: #e21e26;
+  --color-logo-navy-dark: #170406;
+  --color-logo-sky: #f07c28;
   --color-logo-green: #38b050;
-  --color-logo-sun: #f8c028;
+  --color-logo-sun: #f0cd76;
 
-  --color-primary: #0b6a99;
-  --color-primary-container: #064a70;
+  --color-primary: #e21e26;
+  --color-primary-container: #c4161e;
   --color-on-primary: #ffffff;
-  --color-on-primary-container: #e4f7fc;
+  --color-on-primary-container: #fff3d6;
 
   /* Most components reference indigo-* directly rather than the primary-*
      tokens above — redefining the scale here recolors them without touching
-     every component file. Anchored on the logo teal (#078cbf). */
-  --color-indigo-50: #eef9fc;
-  --color-indigo-100: #d7f1f8;
-  --color-indigo-200: #afe2f0;
-  --color-indigo-300: #78ccdf;
-  --color-indigo-400: #36afd0;
-  --color-indigo-500: #0b6a99;
-  --color-indigo-600: #0b6a99;
-  --color-indigo-700: #064a70;
-  --color-indigo-800: #053c59;
-  --color-indigo-900: #043449;
-  --color-indigo-950: #022533;
+     every component file. Anchored on the brand red (#e21e26). */
+  --color-indigo-50: #fef2f2;
+  --color-indigo-100: #fde4e4;
+  --color-indigo-200: #fbc8c9;
+  --color-indigo-300: #f59ea1;
+  --color-indigo-400: #ee5a60;
+  --color-indigo-500: #e21e26;
+  --color-indigo-600: #e21e26;
+  --color-indigo-700: #c4161e;
+  --color-indigo-800: #9a1218;
+  --color-indigo-900: #6e0d12;
+  --color-indigo-950: #170406;
 
   --color-secondary: #6b7280;
   --color-on-secondary: #ffffff;
 
-  --color-background: #faf5ee;
-  --color-site-row: #fbf7f0;
+  --color-background: #fffaf3;
+  --color-site-row: #fff7e8;
 
   --color-surface: #ffffff;
-  --color-surface-container-low: #f3ece1;
-  --color-surface-container-high: #ebe2d4;
-  --color-on-surface: #0b2f45;
-  --color-on-surface-variant: #5b6f7a;
+  --color-surface-container-low: #fff3d6;
+  --color-surface-container-high: #f6e6c4;
+  --color-on-surface: #2a1a1c;
+  --color-on-surface-variant: #7a6a62;
 
-  --color-outline-variant: #e6dccd;
+  --color-outline-variant: #e6cfae;
 
   --color-danger: #dc2626;
   --color-error: #dc2626;

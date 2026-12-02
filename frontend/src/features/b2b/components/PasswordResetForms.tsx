@@ -34,7 +34,7 @@ export function ResetPasswordForm() {
       {done ? (
         <div className="mt-4 space-y-4">
           <Alert variant="success" title="Password updated">You can now sign in with your new password.</Alert>
-          <Link href="/b2b/login" className="block text-center text-sm font-medium text-primary-600 hover:underline">Go to sign in</Link>
+          <Link href="/b2b/login" className="block text-center text-sm font-medium text-(--b2b-accent) hover:underline">Go to sign in</Link>
         </div>
       ) : (
         <form onSubmit={submit} className="mt-4 space-y-4" noValidate>

@@ -138,7 +138,7 @@ export function Checkout() {
         <h2 className="mb-3 font-semibold text-neutral-900">Payment method</h2>
         <div role="radiogroup" aria-label="Payment method" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {FUNDING.map((f) => (
-            <label key={f.value} className={`cursor-pointer rounded-xl border p-3 text-sm ${funding === f.value ? "border-primary-500 bg-primary-100" : "border-neutral-200"} ${!ok[f.value] ? "opacity-60" : ""}`}>
+            <label key={f.value} className={`cursor-pointer rounded-xl border p-3 text-sm ${funding === f.value ? "border-(--b2b-accent) bg-(--b2b-accent)/10" : "border-neutral-200"} ${!ok[f.value] ? "opacity-60" : ""}`}>
               <input type="radio" name="funding" className="mr-2" checked={funding === f.value} onChange={() => setFunding(f.value)} />
               <span className="font-semibold text-neutral-900">{f.label}</span>
               <p className="mt-1 text-xs text-neutral-500">{f.hint}</p>
@@ -146,7 +146,7 @@ export function Checkout() {
             </label>
           ))}
         </div>
-        {wallet && <p className="mt-3 text-xs text-neutral-500">Wallet {formatMoney(wallet.walletBalance, wallet.currency)} · Credit available {formatMoney(wallet.creditAvailable, wallet.currency)} · <Link href="/b2b/wallet" className="text-primary-600 hover:underline">Top up</Link></p>}
+        {wallet && <p className="mt-3 text-xs text-neutral-500">Wallet {formatMoney(wallet.walletBalance, wallet.currency)} · Credit available {formatMoney(wallet.creditAvailable, wallet.currency)} · <Link href="/b2b/wallet" className="text-(--b2b-accent) hover:underline">Top up</Link></p>}
         {funding === "TRANSFER" && quote && (
           <div className="mt-3 rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
             {quote.paymentPlan.fullUpfront ? (

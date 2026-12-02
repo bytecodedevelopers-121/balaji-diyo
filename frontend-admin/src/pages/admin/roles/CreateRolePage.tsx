@@ -15,7 +15,7 @@ export default function CreateRolePage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    document.title = "Create Role | Your Company Admin";
+    document.title = "Create Role | Balaji Diyo Admin";
   }, []);
 
   const handleSubmit = (data: CreateRoleDto | UpdateRoleDto) => {

@@ -50,7 +50,7 @@ export default function RoleDetailPage() {
   const status = getErrorStatus(error);
 
   useEffect(() => {
-    document.title = role ? `${role.name} | Your Company Admin` : "Role | Your Company Admin";
+    document.title = role ? `${role.name} | Balaji Diyo Admin` : "Role | Balaji Diyo Admin";
   }, [role]);
 
   if (isError && status === 404) {

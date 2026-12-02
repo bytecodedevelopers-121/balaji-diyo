@@ -94,7 +94,7 @@ async function seedBlogs() {
   const author = await prisma.blogAuthor.upsert({
     where: { email: 'info@example.com' },
     update: {},
-    create: { name: 'Arjun', email: 'info@example.com', description: 'Trekking guide and writer at Your Company.' },
+    create: { name: 'Arjun', email: 'info@example.com', description: 'Trekking guide and writer at Balaji Diyo.' },
   });
 
   const categoryIds = new Map<string, string>();

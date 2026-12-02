@@ -16,7 +16,7 @@ function CreditBar({ pct, threshold }: { pct: number; threshold: number }) {
   const v = Math.min(Math.max(pct, 0), 100);
   return (
     <div className="relative h-3 w-full rounded-full bg-neutral-100" role="progressbar" aria-valuenow={v} aria-valuemin={0} aria-valuemax={100} aria-label="Credit utilization">
-      <div className={cn("h-3 rounded-full transition-all", v >= 95 ? "bg-red-500" : v >= threshold ? "bg-amber-500" : "bg-primary-500")} style={{ width: `${v}%` }} />
+      <div className={cn("h-3 rounded-full transition-all", v >= 95 ? "bg-red-500" : v >= threshold ? "bg-amber-500" : "bg-(--b2b-accent)")} style={{ width: `${v}%` }} />
       <div className="absolute inset-y-0 w-px bg-neutral-400" style={{ left: `${threshold}%` }} title={`${threshold}% alert threshold`} />
     </div>
   );

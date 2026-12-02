@@ -49,7 +49,7 @@ export default function UserDetailPage() {
   const fullName = user ? `${user.firstName ?? ""} ${user.lastName ?? ""}`.trim() || user.email : "";
 
   useEffect(() => {
-    document.title = user ? `${fullName} | Your Company Admin` : "User | Your Company Admin";
+    document.title = user ? `${fullName} | Balaji Diyo Admin` : "User | Balaji Diyo Admin";
   }, [user, fullName]);
 
   if (isError && status === 404) {

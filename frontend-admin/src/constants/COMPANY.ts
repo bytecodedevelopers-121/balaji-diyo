@@ -1,4 +1,4 @@
 export const COMPANY_INFO = {
-  name: "Your Company",
+  name: "Balaji Diyo",
   email: "info@example.com",
 };
