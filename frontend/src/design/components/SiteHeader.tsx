@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { tripHref } from "@/lib/trip-href";
 import { CATEGORIES, CATEGORY_KEYS, type CardPackage, type Destination } from "../catalog.shared";
 import { truncate } from "../format";
+import { isHomePath } from "../is-home";
 
 const LINKS = [
   ["/about-us", "About"],
@@ -48,7 +49,7 @@ export function SiteHeader({ packages, destinations }: { packages: CardPackage[]
           <img className="bf-h" src="/design/logo-hero.png" alt="" />
         </Link>
         <nav className={menu ? "links open" : "links"} onClick={close}>
-          <Link href="/" className={pathname === "/" ? "on" : undefined}>Home</Link>
+          <Link href="/" className={isHomePath(pathname) ? "on" : undefined}>Home</Link>
           <div className={mega ? "dd open" : "dd"}>
             <Link
               href="/destinations"

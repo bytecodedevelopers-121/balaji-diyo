@@ -22,6 +22,9 @@ const TARGET = process.env.TARGET_DATABASE_URL;
 const CHECK_ONLY = process.argv.includes('--check');
 const REPLACE = process.argv.includes('--replace');
 const BATCH = 200;
+// Node gives each address of a host only 250ms to answer before giving up on it, which can be too
+// short for a database on another continent.
+require('net').setDefaultAutoSelectFamilyAttemptTimeout?.(10_000);
 /** Tables of removed features: they may still exist on the old database and are not carried over. */
 const RETIRED_TABLES = new Set(['birthday_greetings_sent', 'birthday_optouts']);
 
@@ -35,9 +38,19 @@ function fail(message) {
   throw new Error(message);
 }
 
-async function connect(url) {
+/** Some network errors carry no message of their own, only a code and a list of attempts. */
+function reason(error) {
+  const attempts = (error.errors || []).map((e) => e.message);
+  return [error.message, error.code, ...attempts].filter(Boolean).join(' | ') || String(error);
+}
+
+async function connect(url, label) {
   const client = new Client({ connectionString: url, connectionTimeoutMillis: 30_000, keepAlive: true });
-  await client.connect();
+  try {
+    await client.connect();
+  } catch (error) {
+    fail(`Could not connect to the ${label} database (${describe(url)}): ${reason(error)}`);
+  }
   return client;
 }
 
@@ -135,7 +148,7 @@ async function main() {
   console.log(`From: ${describe(SOURCE)}`);
   console.log(`To:   ${TARGET ? describe(TARGET) : '(TARGET_DATABASE_URL not set)'}`);
 
-  const source = await connect(SOURCE);
+  const source = await connect(SOURCE, 'old');
   let target;
   try {
     // One frozen view of the old database, so related rows stay consistent while copying.
@@ -151,14 +164,14 @@ async function main() {
       }
       console.log(`\n${sourceTables.length} tables, ${total} rows would be copied.`);
       if (TARGET) {
-        target = await connect(TARGET);
+        target = await connect(TARGET, 'new');
         const filled = await tablesWithRows(target);
         console.log(`New database reachable. ${filled.length ? `It already has rows in ${filled.length} table(s).` : 'It is empty.'}`);
       }
       return;
     }
 
-    target = await connect(TARGET);
+    target = await connect(TARGET, 'new');
     const filled = await tablesWithRows(target);
     if (filled.length && !REPLACE) {
       fail(
@@ -231,6 +244,6 @@ async function main() {
 }
 
 main().catch((error) => {
-  console.error(`\nFAILED: ${error.message}`);
+  console.error(`\nFAILED: ${reason(error)}`);
   process.exitCode = 1;
 });

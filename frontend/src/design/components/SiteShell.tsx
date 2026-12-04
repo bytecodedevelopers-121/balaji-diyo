@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import { isHomePath } from "../is-home";
 import { Effects } from "./Effects";
 
 /**
@@ -13,7 +14,7 @@ export function SiteShell({ header, footer, floating, children }: { header: Reac
   if (pathname === "/b2b" || pathname.startsWith("/b2b/")) return children;
   return (
     <>
-      <div className={pathname === "/" ? "tpl on-home flex-1" : "tpl flex-1"}>
+      <div className={isHomePath(pathname) ? "tpl on-home flex-1" : "tpl flex-1"}>
         {header}
         <main id="app">{children}</main>
         {footer}
