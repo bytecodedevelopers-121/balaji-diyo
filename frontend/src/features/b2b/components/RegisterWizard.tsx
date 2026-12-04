@@ -147,7 +147,7 @@ export function RegisterWizard() {
 
   return (
     <div className="mx-auto max-w-2xl">
-      <Image src="/images/brand/logo.png" alt="" width={48} height={48} className="mx-auto mb-4" />
+      <Image src="/design/logo.png" alt="" width={48} height={48} className="mx-auto mb-4" />
       <h1 className="text-center text-2xl font-bold text-neutral-900">Become a travel partner</h1>
       <p className="mt-1 text-center text-sm text-neutral-500">Apply for a B2B agency account. Our team reviews every application, usually within 1–2 business days.</p>
 

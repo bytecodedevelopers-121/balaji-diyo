@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "./theme.css";
+@import "./template.css" layer(components);
 
 /*
  * Tailwind v4's preflight, unlike earlier community resets, leaves
@@ -90,22 +91,22 @@
   background-size: contain;
 }
 .cost-list-include li::before {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23078cbf' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e21e26' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
 }
 .cost-list-exclude li::before {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23078cbf' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e21e26' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E");
 }
 
 /* Destinations mega-menu scrollbar (logo sun yellow on a pale track). */
 .destination-scroll {
   scrollbar-width: thin;
-  scrollbar-color: var(--color-logo-sun) #cfe3f1;
+  scrollbar-color: var(--color-logo-sun) #f6e2c4;
 }
 .destination-scroll::-webkit-scrollbar {
   width: 8px;
 }
 .destination-scroll::-webkit-scrollbar-track {
-  background: #cfe3f1;
+  background: #f6e2c4;
   border-radius: 4px;
 }
 .destination-scroll::-webkit-scrollbar-thumb {

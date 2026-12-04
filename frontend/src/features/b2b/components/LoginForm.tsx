@@ -32,7 +32,7 @@ export function LoginForm() {
   return (
     <Card className="w-full max-w-md">
       <div className="mb-6 text-center">
-        <Image src="/images/brand/logo.png" alt="" width={56} height={56} className="mx-auto mb-3" />
+        <Image src="/design/logo.png" alt="" width={56} height={56} className="mx-auto mb-3" />
         <h1 className="text-xl font-bold text-neutral-900">Partner sign in</h1>
         <p className="mt-1 text-sm text-neutral-500">For travel agencies with a partner account.</p>
       </div>

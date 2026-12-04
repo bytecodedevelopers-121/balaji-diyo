@@ -501,9 +501,8 @@ function buildQuickFacts(pkg: PackageResponse): { label: string; value: string }
 
   const existingLabels = new Set(facts.map((f) => f.label));
   for (const fact of pkg.facts) {
-    // "video" (a YouTube id) is real data but not a display-worthy fact —
-    // confirmed live on a real package alongside genuine facts like
-    // "Start & End Point" / "Best Seasons".
+    // Older packages still carry "video" facts from the removed video-review
+    // feature; they are not display-worthy facts.
     if (fact.factTitle.toLowerCase() === "video") continue;
     if (existingLabels.has(fact.factTitle)) continue;
     facts.push({ label: fact.factTitle, value: fact.factValue });
@@ -628,7 +627,6 @@ export function mapPackageDetail(
     rating,
     reviewCount: pkg.testimonials.length,
     quickFacts: buildQuickFacts(pkg),
-    videoIds: pkg.facts.filter((fact) => fact.factTitle.toLowerCase() === "video").map((fact) => fact.factValue.trim()).filter(Boolean),
     priceFrom,
     intro: pkg.abstract ? stripHtml(pkg.abstract) : "",
     highlights: splitHtmlBlocks(pkg.highlights),

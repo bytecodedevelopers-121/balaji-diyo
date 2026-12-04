@@ -12,7 +12,7 @@
  * Console, and existing internal links) and update this file to match
  * whatever the audit finds.
  *
- * CONFIRMED (2026-08-13, direct from the user): "/company/about-us" and
+ * CONFIRMED (2026-08-13, direct from the user): "/about-us" and
  * "/company/why-guided-travel" are the real legacy URLs
  * (https://boundlessadventure.com/about-us and .../why-boundless-adventure)
  * — both now have real pages at src/app/about-us and
@@ -29,7 +29,7 @@ export const primaryNavigation: NavItem[] = [
   // "Trips" removed 2026-08-26 (explicit user direction): this app has
   // no `/trips` route at all (see this file's other notes on that).
   { label: "Destinations", href: "/destinations" },
-  { label: "About", href: "/company/about-us" },
+  { label: "About", href: "/about-us" },
   { label: "Contact", href: "/contact" },
 ];
 
@@ -73,7 +73,7 @@ export const footerColumns: FooterColumn[] = [
   {
     title: "Company",
     links: [
-      { label: "About Us", href: "/company/about-us" },
+      { label: "About Us", href: "/about-us" },
       { label: "Balaji Diyo Team", href: "/company/team" },
       { label: "Partner with Us", href: "/company/partner-with-us" },
       // No separate affiliate page yet — shares the partner page.
@@ -86,7 +86,6 @@ export const footerColumns: FooterColumn[] = [
     title: "Useful Links",
     links: [
       { label: "Resources Links", href: "/company/legal-documents" },
-      { label: "Travelers Video Reviews", href: "/reviews" },
       // No videos / photos pages yet — closest existing pages.
       { label: "Nepal Travel Videos", href: "/attractions" },
       { label: "Nepal Travel Photos", href: "/attractions" },
@@ -224,7 +223,7 @@ export const footerOffices: FooterOffice[] = [
  */
 export const headerNavigation: NavItem[] = [
   { label: "Destination", href: "/destinations" },
-  { label: "About", href: "/company/about-us" },
+  { label: "About", href: "/about-us" },
   { label: "Contact", href: "/contact" },
 ];
 
@@ -269,7 +268,7 @@ export const aboutDropdown: AboutDropdownData = {
       heading: "Our Company",
       links: [
         { label: "Why Guided Travel?", href: "/company/why-guided-travel" },
-        { label: "About Us", href: "/company/about-us" },
+        { label: "About Us", href: "/about-us" },
         { label: "Our Team", href: "/company/team" },
       ],
     },

@@ -1,1 +1,0 @@
-export { BestSellersSection } from "./BestSellersSection";

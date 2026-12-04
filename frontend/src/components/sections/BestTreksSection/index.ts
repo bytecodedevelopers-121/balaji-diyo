@@ -1,1 +1,0 @@
-export { BestTreksSection } from "./BestTreksSection";

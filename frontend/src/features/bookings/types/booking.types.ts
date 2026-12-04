@@ -14,7 +14,6 @@ export interface CreateBookingPayload {
   numberOfTraveller: number;
   fullName: string;
   email: string;
-  dateOfBirth: string;
   nationality: string;
   countryCode: string;
   mobileNumber?: string;
@@ -40,8 +39,7 @@ export interface CreateBookingResult {
  * (backend/src/modules/booking/dto/add-travellers.dto.ts) — CheckoutView
  * chains one of these (the lead traveler, `isLead: true`) right after
  * `POST /bookings` succeeds, but only when there's a passport scan or a
- * gender to attach: `dateOfBirth` already lives directly on
- * `CreateBookingPayload` above, so this call exists solely to carry the
+ * gender to attach, so this call exists solely to carry the
  * two fields the booking's own DTO has no field for — `passportImage`
  * (the `path` returned by `POST /files/upload/passport`) and `gender`.
  */
@@ -52,7 +50,6 @@ export interface AddTravellerPayload {
   nationality: string;
   countryCode: string;
   mobileNumber?: string;
-  dateOfBirth?: string;
   /** Passport number — free text, the backend stores it as-is (`Traveller.passportNo`). */
   passportNo?: string;
   passportImage?: string;

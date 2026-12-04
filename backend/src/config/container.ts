@@ -115,21 +115,9 @@ import { CostCategoryController } from '../modules/cost-category/cost-category.c
 import { CompanyDocumentRepository } from '../modules/company-document/company-document.repository';
 import { CompanyDocumentService } from '../modules/company-document/company-document.service';
 import { CompanyDocumentController } from '../modules/company-document/company-document.controller';
-import { ServiceRepository } from '../modules/service/service.repository';
-import { ServiceService } from '../modules/service/service.service';
-import { ServiceController } from '../modules/service/service.controller';
 import { TripInfoRepository } from '../modules/trip-info/trip-info.repository';
 import { TripInfoService } from '../modules/trip-info/trip-info.service';
 import { TripInfoController } from '../modules/trip-info/trip-info.controller';
-import { StoryAuthorRepository } from '../modules/story-author/story-author.repository';
-import { StoryAuthorService } from '../modules/story-author/story-author.service';
-import { StoryAuthorController } from '../modules/story-author/story-author.controller';
-import { StoryRepository } from '../modules/story/story.repository';
-import { StoryService } from '../modules/story/story.service';
-import { StoryController } from '../modules/story/story.controller';
-import { SiteContentRepository } from '../modules/site-content/site-content.repository';
-import { SiteContentService } from '../modules/site-content/site-content.service';
-import { SiteContentController } from '../modules/site-content/site-content.controller';
 import { PackageRepository } from '../modules/package/package.repository';
 import { PackageService } from '../modules/package/package.service';
 import { PackageController } from '../modules/package/package.controller';
@@ -155,12 +143,6 @@ import { PaymentRepository } from '../modules/payment/payment.repository';
 import { PaymentService } from '../modules/payment/payment.service';
 import { PaymentController } from '../modules/payment/payment.controller';
 import { PacoClient } from '../modules/payment/paco/paco.client';
-import { MenuTypeRepository } from '../modules/menu-type/menu-type.repository';
-import { MenuTypeService } from '../modules/menu-type/menu-type.service';
-import { MenuTypeController } from '../modules/menu-type/menu-type.controller';
-import { MenuItemRepository } from '../modules/menu-item/menu-item.repository';
-import { MenuItemService } from '../modules/menu-item/menu-item.service';
-import { MenuItemController } from '../modules/menu-item/menu-item.controller';
 import { GlobalCategoryRepository } from '../modules/global-category/global-category.repository';
 import { GlobalCategoryService } from '../modules/global-category/global-category.service';
 import { GlobalCategoryController } from '../modules/global-category/global-category.controller';
@@ -291,29 +273,13 @@ const costCategoryService = new CostCategoryService(costCategoryRepository);
 export const costCategoryController = new CostCategoryController(costCategoryService);
 
 // ─── Homepage Services ───────────────────────────────────────────────────────
-const serviceRepository = new ServiceRepository(prisma);
-const serviceService = new ServiceService(serviceRepository);
-export const serviceController = new ServiceController(serviceService);
 
 // ─── Trip Info ────────────────────────────────────────────────────────────────
 const tripInfoRepository = new TripInfoRepository(prisma);
 const tripInfoService = new TripInfoService(tripInfoRepository);
 export const tripInfoController = new TripInfoController(tripInfoService);
 
-// ─── Story Author ─────────────────────────────────────────────────────────────
-const storyAuthorRepository = new StoryAuthorRepository(prisma);
-const storyAuthorService = new StoryAuthorService(storyAuthorRepository);
-export const storyAuthorController = new StoryAuthorController(storyAuthorService);
-
-// ─── Story ────────────────────────────────────────────────────────────────────
-const storyRepository = new StoryRepository(prisma);
-const storyService = new StoryService(storyRepository);
-export const storyController = new StoryController(storyService);
-
-// ─── Site content (destinations, travel guides, web stories) ─────────────────
-const siteContentRepository = new SiteContentRepository(prisma);
-const siteContentService = new SiteContentService(siteContentRepository);
-export const siteContentController = new SiteContentController(siteContentService);
+// ─── Site content (destinations) ─────────────────
 
 // ─── Package ──────────────────────────────────────────────────────────────────
 const packageRepository = new PackageRepository(prisma);
@@ -355,16 +321,6 @@ const paymentRepository = new PaymentRepository(prisma);
 const pacoClient = new PacoClient();
 const paymentService = new PaymentService(paymentRepository, pacoClient, bookingService);
 export const paymentController = new PaymentController(paymentService);
-
-// ─── Menu Type ────────────────────────────────────────────────────────────────
-const menuTypeRepository = new MenuTypeRepository(prisma);
-const menuTypeService = new MenuTypeService(menuTypeRepository);
-export const menuTypeController = new MenuTypeController(menuTypeService);
-
-// ─── Menu Item ────────────────────────────────────────────────────────────────
-const menuItemRepository = new MenuItemRepository(prisma);
-const menuItemService = new MenuItemService(menuItemRepository, menuTypeRepository);
-export const menuItemController = new MenuItemController(menuItemService);
 
 // ─── Global Category ──────────────────────────────────────────────────────────
 const globalCategoryRepository = new GlobalCategoryRepository(prisma);

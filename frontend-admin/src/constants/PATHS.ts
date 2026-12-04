@@ -54,28 +54,18 @@ export const PATHS = {
   COMPANY_DOCUMENT_CREATE: "/company-documents/create",
   COMPANY_DOCUMENT_DETAIL: (id: string) => `/company-documents/${id}`,
 
-  SERVICES: "/services",
-  SERVICE_CREATE: "/services/create",
-  SERVICE_DETAIL: (id: string) => `/services/${id}`,
 
   TESTIMONIALS: "/testimonials",
   TESTIMONIAL_CREATE: "/testimonials/create",
   TESTIMONIAL_DETAIL: (id: string) => `/testimonials/${id}`,
 
   TRIP_INFOS: "/trip-infos",
-  STORY_AUTHORS: "/story-authors",
-  STORIES: "/stories",
-  STORY_CREATE: "/stories/create",
-  STORY_DETAIL: (id: string) => `/stories/${id}`,
   DESTINATIONS: "/destinations",
-  TRAVEL_GUIDES: "/travel-guides",
-  WEB_STORIES: "/web-stories",
+  DESTINATION_DETAIL: (id: string) => `/destinations/${id}`,
   TOUR_TYPES: "/tour-types",
-  REGIONS: "/regions",
 
   PACKAGES: "/packages",
   PACKAGE_CREATE: "/packages/create",
-  LAST_MINUTE_DEALS: "/last-minute-deals",
   PACKAGE_DETAIL: (id: string) => `/packages/${id}`,
   TRIP_MAPS: "/trip-maps",
   TRIP_MAP_CREATE: "/trip-maps/create",
@@ -85,8 +75,6 @@ export const PATHS = {
   CUSTOM_BOOKINGS: "/custom-bookings",
   PAYMENTS: "/payments",
 
-  MENU_TYPES: "/menu-types",
-  MENU_ITEMS: (typeId: string) => `/menu-items/${typeId}`,
 
   PAGE_CONTENT: "/page-content",
   PAGE_CONTENT_GROUP: (groupKey: string) => `/page-content/group/${groupKey}`,

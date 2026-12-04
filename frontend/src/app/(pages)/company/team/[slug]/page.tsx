@@ -103,7 +103,7 @@ export default async function TeamMemberPage(
 
             <div className="mt-8 grid grid-cols-1 gap-8 md:grid-cols-[260px_1fr] md:items-start md:gap-10">
               <div data-reveal="left" className="flex flex-col gap-4">
-                <div className="relative aspect-[4/3] w-full overflow-hidden rounded-[10px] bg-[#e6f3fa] shadow-[0_8px_24px_rgba(6,74,112,0.18)] md:aspect-[4/4.6]">
+                <div className="relative aspect-[4/3] w-full overflow-hidden rounded-[10px] bg-[#fff5ee] shadow-[0_8px_24px_rgba(6,74,112,0.18)] md:aspect-[4/4.6]">
                   <FillImage
                     src={resolveMemberPhoto(member.photoUrl)}
                     alt={member.fullName}

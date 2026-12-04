@@ -103,7 +103,7 @@ function Sidebar({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: (
 function Brand({ collapsed }: { collapsed?: boolean }) {
   return (
     <Link href="/b2b" className="flex items-center gap-2" aria-label="Partner portal home">
-      <Image src="/images/brand/logo.png" alt="" width={32} height={32} />
+      <Image src="/design/logo.png" alt="" width={32} height={32} />
       {!collapsed && <span className="text-sm font-semibold text-slate-900">Partner portal</span>}
     </Link>
   );

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useForm, useFieldArray, useWatch, Controller, type Control, type Path, type UseFormRegister, type UseFormSetValue } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -6,7 +6,6 @@ import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { TripPlacement } from "@/components/package/TripPlacement";
 import { PackageWrittenReviews } from "@/components/package/PackageWrittenReviews";
-import { VideoReviewsEditor } from "@/components/package/VideoReviewsEditor";
 import { Textarea } from "@/components/ui/Textarea";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { Button } from "@/components/ui/Button";
@@ -33,7 +32,8 @@ import { PackageCreateDrawer } from "@/components/package/PackageCreateDrawer";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { useInlineCreate } from "@/hooks/useInlineCreate";
 import { useCategoriesByTypeKey } from "@/hooks/useCategoriesByTypeKey";
-import { useCreateCategory } from "@/hooks/queries/useCategories";
+import { useCategories, useCreateCategory } from "@/hooks/queries/useCategories";
+import { isTourType } from "@/lib/tourTypes";
 import { usePlaces, useCreatePlace } from "@/hooks/queries/usePlaces";
 import { useFaqs, useCreateFaq } from "@/hooks/queries/useFaqs";
 import { useGroupFaqs, useCreateGroupFaq } from "@/hooks/queries/useGroupFaqs";
@@ -150,7 +150,7 @@ const schema = z.object({
   isActive: z.boolean(),
   publishedAt: z.string().optional(),
 
-  destinationId: z.string().min(1, "Pick a country (or region) in \"Where does this trip go?\" above"),
+  destinationId: z.string().min(1, "Pick a destination"),
   gradeId: z.string().optional(),
   styleId: z.string().optional(),
   transportationId: z.string().optional(),
@@ -180,18 +180,22 @@ const schema = z.object({
 
 type FormInput = z.input<typeof schema>;
 
-/** Guided tour type / country / region picker that fills `categoryIds` and `destinationId`. */
-function TripPlacementField({ control, setValue }: { control: Control<FormInput, unknown, FormValues>; setValue: UseFormSetValue<FormInput> }) {
+/** Type chips plus the destination field; the chips fill `categoryIds`. */
+function TripPlacementField({
+  control,
+  setValue,
+  destinationPicker,
+}: {
+  control: Control<FormInput, unknown, FormValues>;
+  setValue: UseFormSetValue<FormInput>;
+  destinationPicker: ReactNode;
+}) {
   const categoryIds = useWatch({ control, name: "categoryIds" }) ?? [];
-  const destinationId = useWatch({ control, name: "destinationId" }) ?? "";
   return (
     <TripPlacement
       categoryIds={categoryIds}
-      destinationId={destinationId}
-      onChange={(next) => {
-        setValue("categoryIds", next.categoryIds, { shouldDirty: true });
-        setValue("destinationId", next.destinationId, { shouldDirty: true, shouldValidate: true });
-      }}
+      onChange={(next) => setValue("categoryIds", next, { shouldDirty: true })}
+      destinationPicker={destinationPicker}
     />
   );
 }
@@ -231,6 +235,8 @@ const PACKAGE_OWNER_TYPE = "package";
 
 interface PackageFormProps {
   defaultValues?: Package;
+  /** Preselected when a new package is started from a destination. */
+  initialPlacement?: { destinationId?: string; typeId?: string };
   onSubmit: (data: PackageFormValues) => void;
   isLoading: boolean;
   submitLabel: string;
@@ -238,7 +244,7 @@ interface PackageFormProps {
   activeTab: string;
 }
 
-export function PackageForm({ defaultValues, onSubmit, isLoading, submitLabel, activeTab }: PackageFormProps) {
+export function PackageForm({ defaultValues, initialPlacement, onSubmit, isLoading, submitLabel, activeTab }: PackageFormProps) {
   const { isOnline } = useOnlineStatus();
   const tab = activeTab;
 
@@ -268,7 +274,6 @@ export function PackageForm({ defaultValues, onSubmit, isLoading, submitLabel, a
     handleSubmit,
     control,
     setValue,
-    watch,
     formState: { errors },
   } = useForm<FormInput, unknown, FormValues>({
     resolver: zodResolver(schema),
@@ -300,14 +305,14 @@ export function PackageForm({ defaultValues, onSubmit, isLoading, submitLabel, a
       isActive: defaultValues?.isActive ?? true,
       publishedAt: defaultValues?.publishedAt?.slice(0, 10) ?? "",
 
-      destinationId: defaultValues?.destinationId ?? "",
+      destinationId: defaultValues?.destinationId ?? initialPlacement?.destinationId ?? "",
       gradeId: defaultValues?.gradeId ?? "",
       styleId: defaultValues?.styleId ?? "",
       transportationId: defaultValues?.transportationId ?? "",
       mealsId: defaultValues?.mealsId ?? "",
       accommodationId: defaultValues?.accommodationId ?? "",
 
-      categoryIds: defaultValues?.categories.map((c) => c.id) ?? [],
+      categoryIds: defaultValues?.categories?.map((c) => c.id) ?? (initialPlacement?.typeId ? [initialPlacement.typeId] : []),
       faqCategoryIds: defaultValues?.faqCategories.map((c) => c.id) ?? [],
       placeIds: defaultValues?.places.map((p) => p.id) ?? [],
       faqIds: defaultValues?.faqs.map((f) => f.id) ?? [],
@@ -366,6 +371,10 @@ export function PackageForm({ defaultValues, onSubmit, isLoading, submitLabel, a
   // Classification pickers — each scoped to the CategoryType of the same key,
   // per the schema's own comment listing these as example keys.
   const destination = useCategoriesByTypeKey("destination");
+  // Tour types share the "destination" tree, so they are left out of the Destination choices.
+  const { data: destinationTree } = useCategories({ typeId: destination.categoryType?.id, perPage: 200 });
+  const tourTypeIds = new Set((destinationTree?.data.items ?? []).filter(isTourType).map((c) => c.id));
+  const destinationOnly = { ...destination, options: destination.options.filter((o) => !tourTypeIds.has(o.value)) };
   const grade = useCategoriesByTypeKey("trip_gradings");
   const style = useCategoriesByTypeKey("trip_style");
   const transportation = useCategoriesByTypeKey("transportation");
@@ -708,7 +717,7 @@ export function PackageForm({ defaultValues, onSubmit, isLoading, submitLabel, a
                 </div>
                 <div className="sm:col-span-2 rounded-2xl border border-[#efe6da] bg-site-row p-4">
                   <p className="mb-3 text-sm font-semibold text-logo-navy-dark">Visibility and homepage</p>
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-white p-3 ring-1 ring-[#efe6da]">
                       <Checkbox {...register("isActive")} />
                       <span>
@@ -719,15 +728,8 @@ export function PackageForm({ defaultValues, onSubmit, isLoading, submitLabel, a
                     <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-white p-3 ring-1 ring-[#efe6da]">
                       <Checkbox {...register("isPopular")} />
                       <span>
-                        <span className="block text-sm font-semibold text-on-surface">Best Seller</span>
-                        <span className="block text-xs text-on-surface-variant">Shows in the homepage "10 Best Treks" carousel</span>
-                      </span>
-                    </label>
-                    <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-white p-3 ring-1 ring-[#efe6da]">
-                      <Checkbox {...register("isFeatured")} />
-                      <span>
-                        <span className="block text-sm font-semibold text-on-surface">Featured Trip</span>
-                        <span className="block text-xs text-on-surface-variant">Shows in the homepage "10 Best Tours and Holidays" section</span>
+                        <span className="block text-sm font-semibold text-on-surface">Sacred Journey, Beyond Borders</span>
+                        <span className="block text-xs text-on-surface-variant">Shows in the sliding section of this name on the home page</span>
                       </span>
                     </label>
                   </div>
@@ -744,16 +746,11 @@ export function PackageForm({ defaultValues, onSubmit, isLoading, submitLabel, a
               <FormSection title="Categorization" columns={2}>
                 <Input label="Package Duration" type="number" step="0.5" required error={errors.duration?.message} {...register("duration", { valueAsNumber: true })} />
                 <Input label="Duration Unit" hint='e.g. "Days", "Nights"' required error={errors.durationType?.message} {...register("durationType")} />
-                <TripPlacementField control={control} setValue={setValue} />
-                {singleScopedPicker(
-                  destination,
-                  "destinationId",
-                  "Main destination",
-                  "destination",
-                  true,
-                  "Filled in automatically from the country / region you pick above. Only change it to override.",
-                )}
-                <div />
+                <TripPlacementField
+                  control={control}
+                  setValue={setValue}
+                  destinationPicker={singleScopedPicker(destinationOnly, "destinationId", "Destination", "destination", true)}
+                />
                 {scopedPicker(generalCategories, "categoryIds", "Categories", "destination")}
                 {placesPicker}
               </FormSection>
@@ -1039,17 +1036,6 @@ export function PackageForm({ defaultValues, onSubmit, isLoading, submitLabel, a
         </div>
 
         <div className={tab === "reviews" ? "space-y-8" : "hidden"}>
-          <FormSection title="Video Reviews" description="Traveller video reviews, shown under Video Reviews on this trip's page. Upload video files or add YouTube links." columns={2}>
-            <VideoReviewsEditor
-              items={factsArray.fields
-                .map((field, index) => ({ field, index }))
-                .filter(({ field }) => field.factTitle === "video")
-                .map(({ index }) => ({ index, value: String(watch(`facts.${index}.factValue`) ?? "") }))}
-              onAdd={(value) => factsArray.append({ factTitle: "video", factValue: value })}
-              onRemove={(index) => factsArray.remove(index)}
-            />
-          </FormSection>
-
           <FormSection title="Written Reviews" description="Reviews from travellers, shown under Reviews on this trip's page." columns={2}>
             {defaultValues?.id ? (
               <PackageWrittenReviews packageId={defaultValues.id} />

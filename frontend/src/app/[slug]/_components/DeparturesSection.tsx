@@ -100,7 +100,7 @@ export function DeparturesSection({ trip }: { trip: PackageDetail }) {
             type="button"
             onClick={() => setChosenMonth(month)}
             className={`rounded-sm px-5 py-2.5 text-[15px] font-semibold whitespace-nowrap ${
-              month === selectedMonth ? "bg-[#064a70] text-white" : "bg-[#e1eef6] text-brand-neutral-800 hover:bg-[#cfe3ef]"
+              month === selectedMonth ? "bg-[#8a0f15] text-white" : "bg-[#fdf0dd] text-brand-neutral-800 hover:bg-[#f6e2c4]"
             }`}
           >
             {month}
@@ -110,7 +110,7 @@ export function DeparturesSection({ trip }: { trip: PackageDetail }) {
 
       <div className="mt-3">
         <div>
-          <div className="hidden grid-cols-[2fr_1fr_1fr_auto] items-center gap-3 rounded-sm bg-[#c9dcec] px-5 py-4 text-[14px] font-semibold tracking-wide text-brand-neutral-800 uppercase sm:grid">
+          <div className="hidden grid-cols-[2fr_1fr_1fr_auto] items-center gap-3 rounded-sm bg-[#f0d9b5] px-5 py-4 text-[14px] font-semibold tracking-wide text-brand-neutral-800 uppercase sm:grid">
             <span>Departure Date</span>
             <span>Status</span>
             <span>Price</span>
@@ -122,7 +122,7 @@ export function DeparturesSection({ trip }: { trip: PackageDetail }) {
               return (
                 <div
                   key={departure.startDate}
-                  className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-sm bg-[#eaf3f9] px-4 py-3.5 sm:grid sm:grid-cols-[2fr_1fr_1fr_auto] sm:gap-3 sm:px-5"
+                  className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-sm bg-[#fff5ee] px-4 py-3.5 sm:grid sm:grid-cols-[2fr_1fr_1fr_auto] sm:gap-3 sm:px-5"
                 >
                   <span className="basis-full text-[15px] text-brand-neutral-800 sm:basis-auto">
                     {weekday(departure.startDate)} - {weekday(departure.endDate)}

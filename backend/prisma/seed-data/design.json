@@ -1,0 +1,1789 @@
+{
+  "packages": [
+    {
+      "id": "kailash-mansarovar-helicopter-2027",
+      "title": "Kailash Mansarovar Yatra 2027 – By Helicopter",
+      "cat": "tour",
+      "type": "International",
+      "region": "Tibet · Kailash",
+      "days": 11,
+      "diff": "Moderate",
+      "price": 3450,
+      "alt": "4,590 m (Mansarovar)",
+      "season": "May – Sept",
+      "flag": "Booking Open",
+      "sum": "The sacred circuit to Mount Kailash and Lake Mansarovar with helicopter sectors, departures on full-moon and regular dates, organised by a dedicated Kailash Mansarovar organizer.",
+      "hl": [
+        "Darshan of Mount Kailash (6,638 m)",
+        "Holy dip & rituals at Lake Mansarovar",
+        "Helicopter sectors – skip the long road days",
+        "Full-moon (Purnima) departures available",
+        "Pilgrim-friendly guides, oxygen & medical support"
+      ],
+      "it": [
+        {
+          "t": "Arrive Lucknow",
+          "d": "Reception, briefing and overnight in Lucknow (arrival point for 2027 departures)."
+        },
+        {
+          "t": "Lucknow → Nepalgunj / Kathmandu",
+          "d": "Transfer and pre-trip documentation check."
+        },
+        {
+          "t": "Fly towards the Himalaya",
+          "d": "Helicopter sector to the high plateau; acclimatise."
+        },
+        {
+          "t": "Mansarovar Lake",
+          "d": "Holy dip, puja and hawan on the shore of Mansarovar."
+        },
+        {
+          "t": "Kailash Darshan",
+          "d": "Close darshan of Mount Kailash; optional short parikrama walk."
+        },
+        {
+          "t": "Rest & Ritual",
+          "d": "Free time for prayers, meditation and recovery at altitude."
+        },
+        {
+          "t": "Return by helicopter",
+          "d": "Fly back to the base airstrip."
+        },
+        {
+          "t": "Onward connection",
+          "d": "Transfers and farewell dinner."
+        },
+        {
+          "t": "Departure",
+          "d": "Drop at airport / onward journey."
+        }
+      ],
+      "inc": [
+        "Helicopter sectors as per itinerary",
+        "Accommodation (twin sharing)",
+        "Meals during the yatra",
+        "Permits & guide",
+        "Oxygen cylinder support",
+        "Airport / hotel transfers"
+      ],
+      "exc": [
+        "International flights to Lucknow",
+        "Personal expenses & insurance",
+        "Tips",
+        "Anything not listed in inclusions"
+      ],
+      "image": "/design/kailash-heli.jpg",
+      "gallery": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/04/Mount_Kailash_Houth_Face_View_2026.jpg/1280px-Mount_Kailash_Houth_Face_View_2026.jpg",
+          "caption": "South face of Mount Kailash"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3e/ManasarovarKailashPrayerFlags.jpg/1280px-ManasarovarKailashPrayerFlags.jpg",
+          "caption": "Prayer flags at Lake Mansarovar with Mount Kailash"
+        },
+        {
+          "url": "/design/kailash-aerial.jpg",
+          "caption": "Aerial Darshan"
+        },
+        {
+          "url": "/design/kailash-road.jpg",
+          "caption": "By Road departures"
+        },
+        {
+          "url": "/design/kailash-open.jpg",
+          "caption": "Booking open"
+        },
+        {
+          "url": "/design/kailash-parikrama.jpg",
+          "caption": "Kailash Parikrama route"
+        },
+        {
+          "url": "/design/kailash-route.jpg",
+          "caption": "Road route map"
+        },
+        {
+          "url": "/design/kailash-14days.jpg",
+          "caption": "14 days road itinerary"
+        },
+        {
+          "url": "/design/kailash-road2.jpg",
+          "caption": "By Road journey"
+        },
+        {
+          "url": "/design/kailash-book.jpg",
+          "caption": "Book now"
+        }
+      ],
+      "dates": [
+        "2027-05-17",
+        "2027-05-24",
+        "2027-06-02",
+        "2027-06-10",
+        "2027-06-16",
+        "2027-06-18",
+        "2027-06-26",
+        "2027-07-03",
+        "2027-07-11",
+        "2027-07-15",
+        "2027-07-19",
+        "2027-07-27",
+        "2027-08-05",
+        "2027-08-14",
+        "2027-08-22",
+        "2027-08-29",
+        "2027-09-02",
+        "2027-09-11",
+        "2027-09-13",
+        "2027-09-21"
+      ]
+    },
+    {
+      "id": "muktinath-yatra",
+      "title": "Muktinath Yatra by Air",
+      "cat": "tour",
+      "type": "Domestic",
+      "region": "Mustang",
+      "days": 5,
+      "diff": "Easy",
+      "price": 690,
+      "alt": "3,710 m",
+      "season": "Mar – Nov",
+      "sum": "A comfortable pilgrimage to the sacred Muktinath temple – the 108 water spouts and the eternal flame – with scenic flights through the Kali Gandaki gorge.",
+      "hl": [
+        "Muktinath Temple & 108 Dharas",
+        "Jwala Mai eternal flame",
+        "Scenic Jomsom flight",
+        "Kagbeni medieval village"
+      ],
+      "it": [
+        {
+          "t": "Kathmandu → Pokhara",
+          "d": "Drive or fly to Pokhara, lakeside evening."
+        },
+        {
+          "t": "Pokhara → Jomsom → Muktinath",
+          "d": "Morning flight; jeep to Muktinath; evening aarti."
+        },
+        {
+          "t": "Muktinath Darshan",
+          "d": "Holy bath at 108 spouts and temple puja."
+        },
+        {
+          "t": "Jomsom → Pokhara",
+          "d": "Return flight and sightseeing."
+        },
+        {
+          "t": "Pokhara → Kathmandu",
+          "d": "Return and departure."
+        }
+      ],
+      "inc": [
+        "Domestic flights",
+        "Hotels with breakfast",
+        "Jeep transfers",
+        "Guide"
+      ],
+      "exc": [
+        "Lunch & dinner",
+        "Insurance",
+        "Tips"
+      ],
+      "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fa/Muktinath_Temple_%281%29.jpg/960px-Muktinath_Temple_%281%29.jpg",
+      "gallery": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fa/Muktinath_Temple_%281%29.jpg/1280px-Muktinath_Temple_%281%29.jpg",
+          "caption": "Muktinath Temple"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/23/Holy_Shree_Muktinath_Temple.jpg/1280px-Holy_Shree_Muktinath_Temple.jpg",
+          "caption": "Muktinath – 108 water spouts and holy ponds"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/64/Nilgiri_Peak_viewed_from_Jomsom_airfield.jpg/1280px-Nilgiri_Peak_viewed_from_Jomsom_airfield.jpg",
+          "caption": "Nilgiri above Jomsom airfield"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6f/Kagbeni_Mustang-WLV-0741.jpg/1280px-Kagbeni_Mustang-WLV-0741.jpg",
+          "caption": "Kagbeni village, Kali Gandaki valley"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/80/Jomsom_Airport%2C_Mustang%2C_Nepal.jpg/1280px-Jomsom_Airport%2C_Mustang%2C_Nepal.jpg",
+          "caption": "Jomsom Airport"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/73/Sun_Set_over_Phewa_Lake.jpg/1280px-Sun_Set_over_Phewa_Lake.jpg",
+          "caption": "Sunset over Phewa Lake"
+        }
+      ],
+      "dates": [
+        "2027-03-02",
+        "2027-03-09",
+        "2027-03-16",
+        "2027-03-23",
+        "2027-04-02",
+        "2027-04-09",
+        "2027-04-16",
+        "2027-04-23",
+        "2027-05-02",
+        "2027-05-09",
+        "2027-05-16",
+        "2027-05-23",
+        "2027-09-02",
+        "2027-09-09",
+        "2027-09-16",
+        "2027-09-23",
+        "2027-10-02",
+        "2027-10-09",
+        "2027-10-16",
+        "2027-10-23",
+        "2027-11-02",
+        "2027-11-09",
+        "2027-11-16",
+        "2027-11-23"
+      ]
+    },
+    {
+      "id": "pashupatinath-kathmandu-pilgrimage",
+      "title": "Pashupatinath & Kathmandu Sacred Pilgrimage",
+      "cat": "tour",
+      "type": "Domestic",
+      "region": "Kathmandu",
+      "days": 4,
+      "diff": "Easy",
+      "price": 420,
+      "alt": "1,400 m",
+      "season": "All year",
+      "sum": "Visit Pashupatinath, Boudhanath, Swayambhunath, Budhanilkantha and Changu Narayan with a knowledgeable pilgrim guide and ritual assistance.",
+      "hl": [
+        "Pashupatinath evening aarti",
+        "Boudhanath Stupa kora",
+        "Swayambhunath",
+        "Budhanilkantha & Changu Narayan"
+      ],
+      "it": [
+        {
+          "t": "Arrival & Pashupati Aarti",
+          "d": "Airport pickup; Bagmati-side aarti."
+        },
+        {
+          "t": "Pashupatinath & Boudha",
+          "d": "Morning darshan, afternoon Boudhanath."
+        },
+        {
+          "t": "Swayambhu & Budhanilkantha",
+          "d": "Hilltop stupa, reclining Vishnu."
+        },
+        {
+          "t": "Changu Narayan & departure",
+          "d": "Ancient temple, then airport drop."
+        }
+      ],
+      "inc": [
+        "Hotel with breakfast",
+        "Private vehicle",
+        "Guide",
+        "Entrance fees"
+      ],
+      "exc": [
+        "Flights",
+        "Lunch & dinner",
+        "Tips"
+      ],
+      "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1f/Pashupatinath_Temple-2020.jpg/960px-Pashupatinath_Temple-2020.jpg",
+      "gallery": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1f/Pashupatinath_Temple-2020.jpg/1280px-Pashupatinath_Temple-2020.jpg",
+          "caption": "Pashupatinath Temple, Kathmandu"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2c/2023_January_night_aarti_at_Pashupatinath_Temple%2C_Kathmandu_02.jpg/1280px-2023_January_night_aarti_at_Pashupatinath_Temple%2C_Kathmandu_02.jpg",
+          "caption": "Evening aarti at Pashupatinath"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/44/Boudha_Stupa_2018_04.jpg/1280px-Boudha_Stupa_2018_04.jpg",
+          "caption": "Boudhanath Stupa"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4d/Swayambhu%2C_Kathmandu%2C_Nepal.jpg/1280px-Swayambhu%2C_Kathmandu%2C_Nepal.jpg",
+          "caption": "Swayambhunath Stupa"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ef/Young_priests_at_the_Budhanilkantha_Temple_in_Nepal-070A7872.jpg/1280px-Young_priests_at_the_Budhanilkantha_Temple_in_Nepal-070A7872.jpg",
+          "caption": "Young priest at Budhanilkantha Temple"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/99/Changu_Narayan-Garuda_Narayana-10-ost-2013-gje.jpg/1280px-Changu_Narayan-Garuda_Narayana-10-ost-2013-gje.jpg",
+          "caption": "Changu Narayan Temple"
+        }
+      ],
+      "dates": [
+        "2027-01-05",
+        "2027-01-20",
+        "2027-02-05",
+        "2027-02-20",
+        "2027-03-05",
+        "2027-03-20",
+        "2027-04-05",
+        "2027-04-20",
+        "2027-05-05",
+        "2027-05-20",
+        "2027-06-05",
+        "2027-06-20",
+        "2027-07-05",
+        "2027-07-20",
+        "2027-08-05",
+        "2027-08-20",
+        "2027-09-05",
+        "2027-09-20",
+        "2027-10-05",
+        "2027-10-20",
+        "2027-11-05",
+        "2027-11-20",
+        "2027-12-05",
+        "2027-12-20"
+      ]
+    },
+    {
+      "id": "lumbini-janakpur-sacred-circuit",
+      "title": "Lumbini – Janakpur Sacred Circuit",
+      "cat": "tour",
+      "type": "Domestic",
+      "region": "Terai",
+      "days": 6,
+      "diff": "Easy",
+      "price": 560,
+      "alt": "150 m",
+      "season": "Oct – Mar",
+      "sum": "Birthplace of Lord Buddha and the city of Goddess Sita – a spiritual circuit across Nepal's plains.",
+      "hl": [
+        "Mayadevi Temple, Lumbini",
+        "Janaki Mandir, Janakpur",
+        "Ram-Janaki Vivah Mandap",
+        "Chitwan stopover"
+      ],
+      "it": [
+        {
+          "t": "Kathmandu → Chitwan",
+          "d": "Scenic drive."
+        },
+        {
+          "t": "Chitwan → Lumbini",
+          "d": "Arrive and evening monastery walk."
+        },
+        {
+          "t": "Lumbini Sacred Garden",
+          "d": "Full-day exploration."
+        },
+        {
+          "t": "Lumbini → Janakpur",
+          "d": "Travel to the city of Sita."
+        },
+        {
+          "t": "Janakpur Darshan",
+          "d": "Janaki Mandir and ponds."
+        },
+        {
+          "t": "Return to Kathmandu",
+          "d": "Drive back / fly."
+        }
+      ],
+      "inc": [
+        "Hotels",
+        "Vehicle",
+        "Guide",
+        "Breakfast"
+      ],
+      "exc": [
+        "Meals",
+        "Insurance"
+      ],
+      "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f7/Janaki_Temple%2C_Janakpur-September_22%2C_2016-IMG_7493.jpg/960px-Janaki_Temple%2C_Janakpur-September_22%2C_2016-IMG_7493.jpg",
+      "gallery": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f7/Janaki_Temple%2C_Janakpur-September_22%2C_2016-IMG_7493.jpg/1280px-Janaki_Temple%2C_Janakpur-September_22%2C_2016-IMG_7493.jpg",
+          "caption": "Janaki Mandir, Janakpur"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4f/Mayadevi_Temple_Lumbini_front_view.jpg/1280px-Mayadevi_Temple_Lumbini_front_view.jpg",
+          "caption": "Mayadevi Temple, Lumbini"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/11/Mayadevi_Temple_and_ruins_of_ancient_monasteries_in_Lumbini_03.jpg/1280px-Mayadevi_Temple_and_ruins_of_ancient_monasteries_in_Lumbini_03.jpg",
+          "caption": "Ancient monastery ruins, Lumbini"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2b/Janaki_Mandir%2C_Janakpur_20211009.jpg/1280px-Janaki_Mandir%2C_Janakpur_20211009.jpg",
+          "caption": "Janaki Mandir in the evening"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/05/Greater_one-horned_rhinoceros_at_Chitwan.jpg/1280px-Greater_one-horned_rhinoceros_at_Chitwan.jpg",
+          "caption": "One-horned rhinos, Chitwan National Park"
+        }
+      ],
+      "dates": [
+        "2027-01-04",
+        "2027-01-18",
+        "2027-02-04",
+        "2027-02-18",
+        "2027-03-04",
+        "2027-03-18",
+        "2027-10-04",
+        "2027-10-18",
+        "2027-11-04",
+        "2027-11-18",
+        "2027-12-04",
+        "2027-12-18"
+      ]
+    },
+    {
+      "id": "pokhara-lakeside-escape",
+      "title": "Pokhara Lakeside Escape",
+      "cat": "tour",
+      "type": "Domestic",
+      "region": "Pokhara",
+      "days": 4,
+      "diff": "Easy",
+      "price": 380,
+      "alt": "820 m",
+      "season": "All year",
+      "sum": "Phewa Lake, Sarangkot sunrise, World Peace Pagoda and Tal Barahi – the relaxed side of Nepal.",
+      "hl": [
+        "Sarangkot sunrise",
+        "Boating on Phewa",
+        "World Peace Pagoda",
+        "Davis Falls & Gupteshwor"
+      ],
+      "it": [
+        {
+          "t": "Arrival in Pokhara",
+          "d": "Lakeside stroll."
+        },
+        {
+          "t": "Sarangkot & Pagoda",
+          "d": "Sunrise and hilltop temple."
+        },
+        {
+          "t": "Caves & Falls",
+          "d": "Local sightseeing."
+        },
+        {
+          "t": "Departure",
+          "d": "Drop at airport / bus."
+        }
+      ],
+      "inc": [
+        "Hotel",
+        "Sightseeing vehicle",
+        "Guide"
+      ],
+      "exc": [
+        "Flights",
+        "Meals"
+      ],
+      "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/73/Sun_Set_over_Phewa_Lake.jpg/960px-Sun_Set_over_Phewa_Lake.jpg",
+      "gallery": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/73/Sun_Set_over_Phewa_Lake.jpg/1280px-Sun_Set_over_Phewa_Lake.jpg",
+          "caption": "Sunset over Phewa Lake"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f6/Pokhara-Sarangkot-12-Sonnenaufgang-2015-gje.jpg/1280px-Pokhara-Sarangkot-12-Sonnenaufgang-2015-gje.jpg",
+          "caption": "Sunrise from Sarangkot"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/11/Pokhara%2C_Phewa_Lake%2C_Nepal.jpg/1280px-Pokhara%2C_Phewa_Lake%2C_Nepal.jpg",
+          "caption": "Phewa Lake, Pokhara"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2b/World_Peace_Pagoda%2C_Pokhara_by_Y7.jpg/1280px-World_Peace_Pagoda%2C_Pokhara_by_Y7.jpg",
+          "caption": "World Peace Pagoda"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/31/Davis_Falls-Pokhara_02.jpg/1280px-Davis_Falls-Pokhara_02.jpg",
+          "caption": "Davis Falls"
+        },
+        {
+          "url": "/design/d-fish.jpg",
+          "caption": "Machhapuchhre (Fishtail) above the Pokhara valley"
+        }
+      ],
+      "dates": [
+        "2027-02-01",
+        "2027-02-15",
+        "2027-03-01",
+        "2027-03-15",
+        "2027-04-01",
+        "2027-04-15",
+        "2027-05-01",
+        "2027-05-15",
+        "2027-09-01",
+        "2027-09-15",
+        "2027-10-01",
+        "2027-10-15",
+        "2027-11-01",
+        "2027-11-15"
+      ]
+    },
+    {
+      "id": "chitwan-jungle-safari",
+      "title": "Chitwan Jungle Safari",
+      "cat": "tour",
+      "type": "Domestic",
+      "region": "Chitwan",
+      "days": 3,
+      "diff": "Easy",
+      "price": 310,
+      "alt": "150 m",
+      "season": "Oct – Apr",
+      "sum": "Jeep safari, canoe ride and bird-watching in Chitwan National Park – one-horned rhino country.",
+      "hl": [
+        "Jeep safari",
+        "Canoe ride on Rapti",
+        "Tharu cultural dance",
+        "Elephant breeding centre visit"
+      ],
+      "it": [
+        {
+          "t": "Drive to Sauraha",
+          "d": "Check-in, village walk."
+        },
+        {
+          "t": "Full-day safari",
+          "d": "Jeep & canoe."
+        },
+        {
+          "t": "Return",
+          "d": "Drive back."
+        }
+      ],
+      "inc": [
+        "Lodge",
+        "Meals",
+        "Safari activities"
+      ],
+      "exc": [
+        "Park fees if not stated",
+        "Tips"
+      ],
+      "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/05/Greater_one-horned_rhinoceros_at_Chitwan.jpg/960px-Greater_one-horned_rhinoceros_at_Chitwan.jpg",
+      "gallery": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/05/Greater_one-horned_rhinoceros_at_Chitwan.jpg/1280px-Greater_one-horned_rhinoceros_at_Chitwan.jpg",
+          "caption": "One-horned rhinos, Chitwan National Park"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/12/Canoeing_on_river_of_gold.jpg/1280px-Canoeing_on_river_of_gold.jpg",
+          "caption": "Canoe ride on the Rapti River"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ec/Indian_rhinoceros_%28Rhinoceros_unicornis%29_4.jpg/1280px-Indian_rhinoceros_%28Rhinoceros_unicornis%29_4.jpg",
+          "caption": "Rhino near the Narayani River"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/94/Tharu_Dance_Sauraha_Chitwan_2018.jpg/1280px-Tharu_Dance_Sauraha_Chitwan_2018.jpg",
+          "caption": "Tharu cultural dance, Sauraha"
+        }
+      ],
+      "dates": [
+        "2027-01-03",
+        "2027-01-17",
+        "2027-02-03",
+        "2027-02-17",
+        "2027-03-03",
+        "2027-03-17",
+        "2027-10-03",
+        "2027-10-17",
+        "2027-11-03",
+        "2027-11-17",
+        "2027-12-03",
+        "2027-12-17"
+      ]
+    },
+    {
+      "id": "kathmandu-valley-heritage-tour",
+      "title": "Kathmandu Valley Heritage Tour",
+      "cat": "tour",
+      "type": "Domestic",
+      "region": "Kathmandu · Bhaktapur · Patan",
+      "days": 3,
+      "diff": "Easy",
+      "price": 290,
+      "alt": "1,400 m",
+      "season": "All year",
+      "sum": "Three UNESCO Durbar Squares, living goddess traditions, and craft workshops.",
+      "hl": [
+        "Patan Durbar Square",
+        "Bhaktapur & pottery square",
+        "Kathmandu Durbar Square",
+        "Local cooking class"
+      ],
+      "it": [
+        {
+          "t": "Patan",
+          "d": "Golden Temple and museum."
+        },
+        {
+          "t": "Bhaktapur",
+          "d": "Nyatapola & potters."
+        },
+        {
+          "t": "Kathmandu",
+          "d": "Durbar Square and Thamel."
+        }
+      ],
+      "inc": [
+        "Hotel",
+        "Guide",
+        "Vehicle"
+      ],
+      "exc": [
+        "Entrance fees",
+        "Meals"
+      ],
+      "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1f/Nepal_Patan_Durbar_Square_10_%28full_res%29.jpg/960px-Nepal_Patan_Durbar_Square_10_%28full_res%29.jpg",
+      "gallery": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1f/Nepal_Patan_Durbar_Square_10_%28full_res%29.jpg/1280px-Nepal_Patan_Durbar_Square_10_%28full_res%29.jpg",
+          "caption": "Patan Durbar Square"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c4/Kathmandu_Durbar_Square%2C_Shiva_Parvati_Temple%2C_Nepal_%28edit%29.jpg/1280px-Kathmandu_Durbar_Square%2C_Shiva_Parvati_Temple%2C_Nepal_%28edit%29.jpg",
+          "caption": "Kathmandu Durbar Square"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/46/Bhaktapur_Durbar_Square_7.jpg/1280px-Bhaktapur_Durbar_Square_7.jpg",
+          "caption": "Bhaktapur Durbar Square"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4d/Swayambhu%2C_Kathmandu%2C_Nepal.jpg/1280px-Swayambhu%2C_Kathmandu%2C_Nepal.jpg",
+          "caption": "Swayambhunath Stupa"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/44/Boudha_Stupa_2018_04.jpg/1280px-Boudha_Stupa_2018_04.jpg",
+          "caption": "Boudhanath Stupa"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/99/Changu_Narayan-Garuda_Narayana-10-ost-2013-gje.jpg/1280px-Changu_Narayan-Garuda_Narayana-10-ost-2013-gje.jpg",
+          "caption": "Changu Narayan Temple"
+        }
+      ],
+      "dates": [
+        "2027-01-07",
+        "2027-01-21",
+        "2027-02-07",
+        "2027-02-21",
+        "2027-03-07",
+        "2027-03-21",
+        "2027-04-07",
+        "2027-04-21",
+        "2027-05-07",
+        "2027-05-21",
+        "2027-06-07",
+        "2027-06-21",
+        "2027-07-07",
+        "2027-07-21",
+        "2027-08-07",
+        "2027-08-21",
+        "2027-09-07",
+        "2027-09-21",
+        "2027-10-07",
+        "2027-10-21",
+        "2027-11-07",
+        "2027-11-21",
+        "2027-12-07",
+        "2027-12-21"
+      ]
+    },
+    {
+      "id": "everest-base-camp-trek",
+      "title": "Everest Base Camp Trek",
+      "cat": "trekking",
+      "type": "Himalayan",
+      "region": "Khumbu",
+      "days": 14,
+      "diff": "Challenging",
+      "price": 1450,
+      "alt": "5,364 m",
+      "season": "Mar–May, Sep–Nov",
+      "sum": "The classic walk to the foot of the world's highest mountain via Namche Bazaar and Tengboche.",
+      "hl": [
+        "Kala Patthar sunrise",
+        "Namche Bazaar",
+        "Tengboche Monastery",
+        "Sherpa culture"
+      ],
+      "it": [
+        {
+          "t": "Fly to Lukla",
+          "d": "Trek to Phakding."
+        },
+        {
+          "t": "Namche Bazaar",
+          "d": "Steep climb."
+        },
+        {
+          "t": "Acclimatisation day",
+          "d": "Everest View Hotel hike."
+        },
+        {
+          "t": "Tengboche",
+          "d": "Monastery visit."
+        },
+        {
+          "t": "Dingboche",
+          "d": "Alpine valley."
+        },
+        {
+          "t": "Lobuche",
+          "d": "Memorials & glaciers."
+        },
+        {
+          "t": "Gorak Shep & EBC",
+          "d": "Base camp day."
+        },
+        {
+          "t": "Kala Patthar",
+          "d": "Sunrise then descend."
+        },
+        {
+          "t": "Return trek",
+          "d": "Back to Lukla over 3–4 days."
+        },
+        {
+          "t": "Fly to Kathmandu",
+          "d": "Farewell."
+        }
+      ],
+      "inc": [
+        "Flights Kathmandu–Lukla–Kathmandu",
+        "Teahouse lodging",
+        "Meals on trek",
+        "Guide & porter",
+        "Permits"
+      ],
+      "exc": [
+        "International flights",
+        "Insurance",
+        "Tips"
+      ],
+      "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c6/Everest%2C_Nuptse%2C_Khumbu_Glacier%2C_Nepal%2C_Himalayas.jpg/960px-Everest%2C_Nuptse%2C_Khumbu_Glacier%2C_Nepal%2C_Himalayas.jpg",
+      "gallery": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c6/Everest%2C_Nuptse%2C_Khumbu_Glacier%2C_Nepal%2C_Himalayas.jpg/1280px-Everest%2C_Nuptse%2C_Khumbu_Glacier%2C_Nepal%2C_Himalayas.jpg",
+          "caption": "Everest, Nuptse and the Khumbu Glacier"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ce/Everest_Base_Camp_sits_on_top_of_melting_glacier.jpg/1280px-Everest_Base_Camp_sits_on_top_of_melting_glacier.jpg",
+          "caption": "Everest Base Camp on the Khumbu Glacier"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/37/Close_Up_View_of_Mount_Everest_from_Kala_Patthar_%285644_m%29_in_2023-IMG-3485.jpg/1280px-Close_Up_View_of_Mount_Everest_from_Kala_Patthar_%285644_m%29_in_2023-IMG-3485.jpg",
+          "caption": "Everest from Kala Patthar"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6f/Namche_Bazaar_from_above%2C_Nepal.jpg/1280px-Namche_Bazaar_from_above%2C_Nepal.jpg",
+          "caption": "Namche Bazaar"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a3/Tengboche_Buddhist_Monastery%2C_Nepal.jpg/1280px-Tengboche_Buddhist_Monastery%2C_Nepal.jpg",
+          "caption": "Tengboche Monastery"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/91/Tengboche-74-Lhotse_und_Ama_Dablam-2007-gje.jpg/1280px-Tengboche-74-Lhotse_und_Ama_Dablam-2007-gje.jpg",
+          "caption": "Lhotse and Ama Dablam from Tengboche"
+        }
+      ],
+      "dates": [
+        "2027-03-01",
+        "2027-03-08",
+        "2027-03-15",
+        "2027-03-22",
+        "2027-04-01",
+        "2027-04-08",
+        "2027-04-15",
+        "2027-04-22",
+        "2027-05-01",
+        "2027-05-08",
+        "2027-05-15",
+        "2027-05-22",
+        "2027-09-01",
+        "2027-09-08",
+        "2027-09-15",
+        "2027-09-22",
+        "2027-10-01",
+        "2027-10-08",
+        "2027-10-15",
+        "2027-10-22",
+        "2027-11-01",
+        "2027-11-08",
+        "2027-11-15",
+        "2027-11-22"
+      ]
+    },
+    {
+      "id": "annapurna-base-camp-trek",
+      "title": "Annapurna Base Camp Trek",
+      "cat": "trekking",
+      "type": "Himalayan",
+      "region": "Annapurna",
+      "days": 11,
+      "diff": "Moderate",
+      "price": 890,
+      "alt": "4,130 m",
+      "season": "Mar–May, Sep–Nov",
+      "sum": "Rhododendron forests, Gurung villages and the amphitheatre of Annapurna peaks.",
+      "hl": [
+        "Annapurna sanctuary",
+        "Machhapuchhre Base Camp",
+        "Hot springs at Jhinu",
+        "Poon Hill option"
+      ],
+      "it": [
+        {
+          "t": "Pokhara → Nayapul → Tikhedhunga",
+          "d": "Start trek."
+        },
+        {
+          "t": "Ghorepani",
+          "d": "Stone stairs & forest."
+        },
+        {
+          "t": "Poon Hill → Tadapani",
+          "d": "Sunrise views."
+        },
+        {
+          "t": "Chhomrong",
+          "d": "Village on the ridge."
+        },
+        {
+          "t": "Deurali",
+          "d": "Enter the gorge."
+        },
+        {
+          "t": "ABC",
+          "d": "Annapurna base camp."
+        },
+        {
+          "t": "Descend to Bamboo",
+          "d": "Return path."
+        },
+        {
+          "t": "Jhinu hot springs",
+          "d": "Relax."
+        },
+        {
+          "t": "Pokhara",
+          "d": "Drive back."
+        }
+      ],
+      "inc": [
+        "Lodges",
+        "Meals",
+        "Guide & porter",
+        "ACAP permits"
+      ],
+      "exc": [
+        "Insurance",
+        "Tips",
+        "Drinks"
+      ],
+      "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d2/Mt._Moditse_as_seen_from_Annapurna_Base_Camp-5324.jpg/960px-Mt._Moditse_as_seen_from_Annapurna_Base_Camp-5324.jpg",
+      "gallery": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d2/Mt._Moditse_as_seen_from_Annapurna_Base_Camp-5324.jpg/1280px-Mt._Moditse_as_seen_from_Annapurna_Base_Camp-5324.jpg",
+          "caption": "Trail into the Annapurna Sanctuary"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4f/Annapurna_Base_Camp_%289%29.JPG/1280px-Annapurna_Base_Camp_%289%29.JPG",
+          "caption": "Annapurna from Base Camp"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/65/Annapurna_Sanctuary.jpg/1280px-Annapurna_Sanctuary.jpg",
+          "caption": "ABC trail along the Modi Khola"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/46/Chhomrong.jpg/1280px-Chhomrong.jpg",
+          "caption": "Chhomrong village"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/78/Sunrise_from_Poon_Hill%2C_Ghorepani.jpg/1280px-Sunrise_from_Poon_Hill%2C_Ghorepani.jpg",
+          "caption": "Sunrise from Poon Hill"
+        },
+        {
+          "url": "/design/d-fish.jpg",
+          "caption": "Machhapuchhre (Fishtail) above the Pokhara valley"
+        }
+      ],
+      "dates": [
+        "2027-03-02",
+        "2027-03-09",
+        "2027-03-16",
+        "2027-03-23",
+        "2027-04-02",
+        "2027-04-09",
+        "2027-04-16",
+        "2027-04-23",
+        "2027-05-02",
+        "2027-05-09",
+        "2027-05-16",
+        "2027-05-23",
+        "2027-09-02",
+        "2027-09-09",
+        "2027-09-16",
+        "2027-09-23",
+        "2027-10-02",
+        "2027-10-09",
+        "2027-10-16",
+        "2027-10-23",
+        "2027-11-02",
+        "2027-11-09",
+        "2027-11-16",
+        "2027-11-23"
+      ]
+    },
+    {
+      "id": "langtang-valley-trek",
+      "title": "Langtang Valley Trek",
+      "cat": "trekking",
+      "type": "Himalayan",
+      "region": "Langtang",
+      "days": 9,
+      "diff": "Moderate",
+      "price": 640,
+      "alt": "4,773 m (Kyanjin Ri)",
+      "season": "Mar–May, Sep–Nov",
+      "sum": "Closest Himalayan valley trek to Kathmandu, with Tamang heritage and glacier views.",
+      "hl": [
+        "Kyanjin Gompa",
+        "Kyanjin Ri viewpoint",
+        "Cheese factory",
+        "Tamang villages"
+      ],
+      "it": [
+        {
+          "t": "Drive to Syabrubesi",
+          "d": ""
+        },
+        {
+          "t": "Lama Hotel",
+          "d": ""
+        },
+        {
+          "t": "Langtang Village",
+          "d": ""
+        },
+        {
+          "t": "Kyanjin Gompa",
+          "d": ""
+        },
+        {
+          "t": "Kyanjin Ri day",
+          "d": ""
+        },
+        {
+          "t": "Descend to Lama Hotel",
+          "d": ""
+        },
+        {
+          "t": "Syabrubesi",
+          "d": ""
+        },
+        {
+          "t": "Kathmandu",
+          "d": ""
+        }
+      ],
+      "inc": [
+        "Lodges",
+        "Meals",
+        "Guide",
+        "Permits"
+      ],
+      "exc": [
+        "Insurance",
+        "Tips"
+      ],
+      "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/96/Around_Kyanjin_Valley%2C_Langtang_National_Park%2C_Rasuwa%2C_Nepal_29.jpg/960px-Around_Kyanjin_Valley%2C_Langtang_National_Park%2C_Rasuwa%2C_Nepal_29.jpg",
+      "gallery": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/96/Around_Kyanjin_Valley%2C_Langtang_National_Park%2C_Rasuwa%2C_Nepal_29.jpg/1280px-Around_Kyanjin_Valley%2C_Langtang_National_Park%2C_Rasuwa%2C_Nepal_29.jpg",
+          "caption": "Around Kyanjin valley"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7c/Kyanjin_Gompa_Village_Rasuwa.jpg/1280px-Kyanjin_Gompa_Village_Rasuwa.jpg",
+          "caption": "Kyanjin Gompa"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/29/Mt._Gangchempo_6387_m-_Kyanjin_Gompa_Lantang_Valley-IMG_2731.jpg/1280px-Mt._Gangchempo_6387_m-_Kyanjin_Gompa_Lantang_Valley-IMG_2731.jpg",
+          "caption": "Gangchempo above Kyanjin Gompa"
+        }
+      ],
+      "dates": [
+        "2027-03-03",
+        "2027-03-10",
+        "2027-03-17",
+        "2027-03-24",
+        "2027-04-03",
+        "2027-04-10",
+        "2027-04-17",
+        "2027-04-24",
+        "2027-05-03",
+        "2027-05-10",
+        "2027-05-17",
+        "2027-05-24",
+        "2027-09-03",
+        "2027-09-10",
+        "2027-09-17",
+        "2027-09-24",
+        "2027-10-03",
+        "2027-10-10",
+        "2027-10-17",
+        "2027-10-24",
+        "2027-11-03",
+        "2027-11-10",
+        "2027-11-17",
+        "2027-11-24"
+      ]
+    },
+    {
+      "id": "mardi-himal-trek",
+      "title": "Mardi Himal Trek",
+      "cat": "trekking",
+      "type": "Himalayan",
+      "region": "Annapurna",
+      "days": 7,
+      "diff": "Moderate",
+      "price": 520,
+      "alt": "4,500 m",
+      "season": "Mar–May, Sep–Nov",
+      "sum": "A ridge-top trek with Machhapuchhre at arm's length – short, scenic and less crowded.",
+      "hl": [
+        "Forest Camp",
+        "High Camp ridge",
+        "Mardi base viewpoint"
+      ],
+      "it": [
+        {
+          "t": "Pokhara → Kande → Forest Camp",
+          "d": ""
+        },
+        {
+          "t": "Low Camp",
+          "d": ""
+        },
+        {
+          "t": "High Camp",
+          "d": ""
+        },
+        {
+          "t": "Mardi viewpoint",
+          "d": ""
+        },
+        {
+          "t": "Descend to Siding",
+          "d": ""
+        },
+        {
+          "t": "Pokhara",
+          "d": ""
+        }
+      ],
+      "inc": [
+        "Lodges",
+        "Meals",
+        "Guide",
+        "Permits"
+      ],
+      "exc": [
+        "Insurance",
+        "Tips"
+      ],
+      "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b1/Machhapuchchhre_Himal_%28Fishtail%29_from_Mardi_Himal_Viewpoint.jpg/960px-Machhapuchchhre_Himal_%28Fishtail%29_from_Mardi_Himal_Viewpoint.jpg",
+      "gallery": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b1/Machhapuchchhre_Himal_%28Fishtail%29_from_Mardi_Himal_Viewpoint.jpg/1280px-Machhapuchchhre_Himal_%28Fishtail%29_from_Mardi_Himal_Viewpoint.jpg",
+          "caption": "Machhapuchhre from Mardi viewpoint"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/89/Mardi_Himal_basecamp_panorama.jpg/1280px-Mardi_Himal_basecamp_panorama.jpg",
+          "caption": "Mardi Himal Base Camp"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6b/Golden_Hour_View_from_Badal_Dada_in_Mardi_Himal_Trek.jpg/1280px-Golden_Hour_View_from_Badal_Dada_in_Mardi_Himal_Trek.jpg",
+          "caption": "Golden hour at Badal Danda"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ca/Yaks_on_the_Mardi_Himal_trek.jpg/1280px-Yaks_on_the_Mardi_Himal_trek.jpg",
+          "caption": "Yaks on the Mardi Himal trail"
+        }
+      ],
+      "dates": [
+        "2027-03-05",
+        "2027-03-12",
+        "2027-03-19",
+        "2027-03-26",
+        "2027-04-05",
+        "2027-04-12",
+        "2027-04-19",
+        "2027-04-26",
+        "2027-05-05",
+        "2027-05-12",
+        "2027-05-19",
+        "2027-05-26",
+        "2027-09-05",
+        "2027-09-12",
+        "2027-09-19",
+        "2027-09-26",
+        "2027-10-05",
+        "2027-10-12",
+        "2027-10-19",
+        "2027-10-26",
+        "2027-11-05",
+        "2027-11-12",
+        "2027-11-19",
+        "2027-11-26"
+      ]
+    },
+    {
+      "id": "poon-hill-ghorepani-trek",
+      "title": "Poon Hill – Ghorepani Short Trek",
+      "cat": "trekking",
+      "type": "Himalayan",
+      "region": "Annapurna",
+      "days": 5,
+      "diff": "Easy",
+      "price": 360,
+      "alt": "3,210 m",
+      "season": "Oct–Nov, Feb–May",
+      "sum": "The best short trek in Nepal for first-timers: sunrise over Dhaulagiri and Annapurna.",
+      "hl": [
+        "Poon Hill sunrise",
+        "Rhododendron forest",
+        "Gurung hospitality"
+      ],
+      "it": [
+        {
+          "t": "Nayapul → Ulleri",
+          "d": ""
+        },
+        {
+          "t": "Ghorepani",
+          "d": ""
+        },
+        {
+          "t": "Poon Hill sunrise → Tadapani",
+          "d": ""
+        },
+        {
+          "t": "Ghandruk",
+          "d": ""
+        },
+        {
+          "t": "Pokhara",
+          "d": ""
+        }
+      ],
+      "inc": [
+        "Lodge",
+        "Meals",
+        "Guide",
+        "Permits"
+      ],
+      "exc": [
+        "Insurance"
+      ],
+      "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/78/Sunrise_from_Poon_Hill%2C_Ghorepani.jpg/960px-Sunrise_from_Poon_Hill%2C_Ghorepani.jpg",
+      "gallery": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/78/Sunrise_from_Poon_Hill%2C_Ghorepani.jpg/1280px-Sunrise_from_Poon_Hill%2C_Ghorepani.jpg",
+          "caption": "Sunrise from Poon Hill"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/13/Mount_Dhaulagiri_From_Poon_Hill.jpg/1280px-Mount_Dhaulagiri_From_Poon_Hill.jpg",
+          "caption": "Dhaulagiri from Poon Hill"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/04/Ghorepani-36-Rhododendron-2013-gje.jpg/1280px-Ghorepani-36-Rhododendron-2013-gje.jpg",
+          "caption": "Rhododendron bloom, Ghorepani"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/41/Ulleri-Ghorepani-18-Rhododendron-2013-gje.jpg/1280px-Ulleri-Ghorepani-18-Rhododendron-2013-gje.jpg",
+          "caption": "Rhododendron forest trail"
+        }
+      ],
+      "dates": [
+        "2027-02-01",
+        "2027-02-08",
+        "2027-02-15",
+        "2027-02-22",
+        "2027-03-01",
+        "2027-03-08",
+        "2027-03-15",
+        "2027-03-22",
+        "2027-04-01",
+        "2027-04-08",
+        "2027-04-15",
+        "2027-04-22",
+        "2027-05-01",
+        "2027-05-08",
+        "2027-05-15",
+        "2027-05-22",
+        "2027-10-01",
+        "2027-10-08",
+        "2027-10-15",
+        "2027-10-22",
+        "2027-11-01",
+        "2027-11-08",
+        "2027-11-15",
+        "2027-11-22"
+      ]
+    },
+    {
+      "id": "manaslu-circuit-trek",
+      "title": "Manaslu Circuit Trek",
+      "cat": "trekking",
+      "type": "Himalayan",
+      "region": "Manaslu",
+      "days": 16,
+      "diff": "Challenging",
+      "price": 1650,
+      "alt": "5,160 m (Larkya La)",
+      "season": "Mar–May, Sep–Nov",
+      "sum": "A remote restricted-area circuit round the world's eighth-highest mountain.",
+      "hl": [
+        "Larkya La pass",
+        "Samagaun",
+        "Tibetan-influenced villages"
+      ],
+      "it": [
+        {
+          "t": "Drive to Soti Khola",
+          "d": ""
+        },
+        {
+          "t": "Machha Khola",
+          "d": ""
+        },
+        {
+          "t": "Jagat",
+          "d": ""
+        },
+        {
+          "t": "Deng",
+          "d": ""
+        },
+        {
+          "t": "Namrung",
+          "d": ""
+        },
+        {
+          "t": "Samagaun",
+          "d": ""
+        },
+        {
+          "t": "Samdo",
+          "d": ""
+        },
+        {
+          "t": "Dharamsala",
+          "d": ""
+        },
+        {
+          "t": "Larkya La → Bimthang",
+          "d": ""
+        },
+        {
+          "t": "Return to Kathmandu",
+          "d": ""
+        }
+      ],
+      "inc": [
+        "Restricted permits",
+        "Guide & porter",
+        "Lodges & meals"
+      ],
+      "exc": [
+        "Insurance",
+        "Tips"
+      ],
+      "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/24/Mt_Manaslu.jpg/960px-Mt_Manaslu.jpg",
+      "gallery": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/24/Mt_Manaslu.jpg/1280px-Mt_Manaslu.jpg",
+          "caption": "Mount Manaslu (8,163 m)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/27/Samagaun_Village_Manaslu_Circuit_04.jpg/1280px-Samagaun_Village_Manaslu_Circuit_04.jpg",
+          "caption": "Samagaun village"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3f/Larkya_Glacier_Lake_and_Himalayan_Panorama_near_Larke_Pass%2C_Manaslu_Conservation_Area.jpg/1280px-Larkya_Glacier_Lake_and_Himalayan_Panorama_near_Larke_Pass%2C_Manaslu_Conservation_Area.jpg",
+          "caption": "Glacier lake near Larkya La pass"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1c/Mt_Manaslu_from_Manaslu_basecamp.jpg/1280px-Mt_Manaslu_from_Manaslu_basecamp.jpg",
+          "caption": "Manaslu from base camp"
+        }
+      ],
+      "dates": [
+        "2027-03-02",
+        "2027-03-16",
+        "2027-04-02",
+        "2027-04-16",
+        "2027-05-02",
+        "2027-05-16",
+        "2027-09-02",
+        "2027-09-16",
+        "2027-10-02",
+        "2027-10-16"
+      ]
+    },
+    {
+      "id": "island-peak-expedition",
+      "title": "Island Peak (Imja Tse) Expedition",
+      "cat": "expedition",
+      "type": "Peak Climbing",
+      "region": "Khumbu",
+      "days": 19,
+      "diff": "Technical",
+      "price": 2650,
+      "alt": "6,189 m",
+      "season": "Apr–May, Oct–Nov",
+      "sum": "A classic first Himalayan summit combined with the Everest Base Camp trek, led by experienced climbing Sherpas.",
+      "hl": [
+        "6,189 m summit",
+        "Base camp & high camp",
+        "Climbing school day",
+        "Everest region views"
+      ],
+      "it": [
+        {
+          "t": "Kathmandu briefing",
+          "d": ""
+        },
+        {
+          "t": "Fly to Lukla & trek",
+          "d": ""
+        },
+        {
+          "t": "Acclimatise at Namche",
+          "d": ""
+        },
+        {
+          "t": "Dingboche",
+          "d": ""
+        },
+        {
+          "t": "Chhukung",
+          "d": ""
+        },
+        {
+          "t": "Island Peak base camp",
+          "d": ""
+        },
+        {
+          "t": "High camp",
+          "d": ""
+        },
+        {
+          "t": "Summit day",
+          "d": ""
+        },
+        {
+          "t": "Return trek",
+          "d": ""
+        },
+        {
+          "t": "Fly to Kathmandu",
+          "d": ""
+        }
+      ],
+      "inc": [
+        "Climbing permit",
+        "Sherpa guide",
+        "Tents & group gear",
+        "Flights to Lukla",
+        "Meals"
+      ],
+      "exc": [
+        "Personal climbing gear",
+        "Insurance incl. rescue",
+        "Tips"
+      ],
+      "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/65/Island_Peak_%28Imja_Tse%29_from_Dingboche_Village.jpg/960px-Island_Peak_%28Imja_Tse%29_from_Dingboche_Village.jpg",
+      "gallery": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/65/Island_Peak_%28Imja_Tse%29_from_Dingboche_Village.jpg/1280px-Island_Peak_%28Imja_Tse%29_from_Dingboche_Village.jpg",
+          "caption": "Island Peak from Dingboche"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2d/Island_Peak_Nepal.jpg/1280px-Island_Peak_Nepal.jpg",
+          "caption": "Fixed ropes on the Island Peak headwall"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d4/Chhukung_to_Imja_Tse_Camp-24-Nuptse-Imja_Tse-2007-gje.jpg/1280px-Chhukung_to_Imja_Tse_Camp-24-Nuptse-Imja_Tse-2007-gje.jpg",
+          "caption": "Trail to Island Peak base camp"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/91/Tengboche-74-Lhotse_und_Ama_Dablam-2007-gje.jpg/1280px-Tengboche-74-Lhotse_und_Ama_Dablam-2007-gje.jpg",
+          "caption": "Lhotse and Ama Dablam from Tengboche"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6f/Namche_Bazaar_from_above%2C_Nepal.jpg/1280px-Namche_Bazaar_from_above%2C_Nepal.jpg",
+          "caption": "Namche Bazaar"
+        }
+      ],
+      "dates": [
+        "2027-04-05",
+        "2027-04-20",
+        "2027-05-05",
+        "2027-05-20",
+        "2027-10-05",
+        "2027-10-20",
+        "2027-11-05",
+        "2027-11-20"
+      ]
+    },
+    {
+      "id": "mera-peak-expedition",
+      "title": "Mera Peak Climbing Expedition",
+      "cat": "expedition",
+      "type": "Peak Climbing",
+      "region": "Hinku Valley",
+      "days": 18,
+      "diff": "Technical",
+      "price": 2490,
+      "alt": "6,476 m",
+      "season": "Apr–May, Oct–Nov",
+      "sum": "Nepal's highest trekking peak with panoramic views of five 8,000 m mountains.",
+      "hl": [
+        "6,476 m summit",
+        "Hinku valley",
+        "Five 8,000 m peaks in view"
+      ],
+      "it": [
+        {
+          "t": "Kathmandu",
+          "d": ""
+        },
+        {
+          "t": "Lukla – Chutanga",
+          "d": ""
+        },
+        {
+          "t": "Zatrwa La",
+          "d": ""
+        },
+        {
+          "t": "Kothe",
+          "d": ""
+        },
+        {
+          "t": "Khare",
+          "d": ""
+        },
+        {
+          "t": "Mera high camp",
+          "d": ""
+        },
+        {
+          "t": "Summit",
+          "d": ""
+        },
+        {
+          "t": "Return to Lukla",
+          "d": ""
+        },
+        {
+          "t": "Kathmandu",
+          "d": ""
+        }
+      ],
+      "inc": [
+        "Permits",
+        "Sherpa guide",
+        "Camp gear",
+        "Meals"
+      ],
+      "exc": [
+        "Insurance",
+        "Personal gear"
+      ],
+      "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/40/Mera_Peak_Zatr_La.JPG/960px-Mera_Peak_Zatr_La.JPG",
+      "gallery": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/40/Mera_Peak_Zatr_La.JPG/1280px-Mera_Peak_Zatr_La.JPG",
+          "caption": "Mera Peak from below the Zatr La"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c1/Mera_Peak_Photowalk_13.jpg/1280px-Mera_Peak_Photowalk_13.jpg",
+          "caption": "Hinku valley on the Mera Peak route"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/01/Mera_Peak_Photowalk_08.jpg/1280px-Mera_Peak_Photowalk_08.jpg",
+          "caption": "Approaching the Mera Peak high country"
+        }
+      ],
+      "dates": [
+        "2027-04-08",
+        "2027-04-22",
+        "2027-05-08",
+        "2027-05-22",
+        "2027-10-08",
+        "2027-10-22",
+        "2027-11-08",
+        "2027-11-22"
+      ]
+    }
+  ],
+  "categories": {
+    "tour": {
+      "n": "Tours",
+      "d": "Pilgrimage, heritage and leisure journeys across Nepal and the Kailash region.",
+      "ic": "diya"
+    },
+    "trekking": {
+      "n": "Trekking",
+      "d": "Himalayan trails from gentle teahouse walks to high-altitude circuits.",
+      "ic": "pin"
+    },
+    "expedition": {
+      "n": "Expedition",
+      "d": "Guided peak climbing and mountaineering with expert Sherpa teams.",
+      "ic": "mountain"
+    }
+  },
+  "destinations": [
+    {
+      "slug": "kailash",
+      "name": "Kailash · Mansarovar",
+      "country": "Tibet",
+      "text": "The abode of Lord Shiva.",
+      "image": "/design/kailash-scene.jpg",
+      "position": "50% 50%",
+      "gallery": [
+        "kailash-face",
+        "mansarovar",
+        "kailash-scene"
+      ]
+    },
+    {
+      "slug": "kathmandu",
+      "name": "Kathmandu Valley",
+      "country": "Nepal",
+      "text": "Temples, stupas and Durbar Squares.",
+      "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/44/Boudha_Stupa_2018_04.jpg/960px-Boudha_Stupa_2018_04.jpg",
+      "position": "50% 35%",
+      "gallery": [
+        "pashupati",
+        "pashupati-aarti",
+        "boudha",
+        "swayambhu",
+        "ktm-durbar",
+        "patan",
+        "bhaktapur",
+        "nagarkot",
+        "chandragiri-temple"
+      ]
+    },
+    {
+      "slug": "pokhara",
+      "name": "Pokhara",
+      "country": "Nepal",
+      "text": "Lakes & Himalayan reflections.",
+      "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/73/Sun_Set_over_Phewa_Lake.jpg/960px-Sun_Set_over_Phewa_Lake.jpg",
+      "position": "50% 50%",
+      "gallery": [
+        "phewa-sunset",
+        "sarangkot",
+        "phewa",
+        "peace-pagoda",
+        "davis-falls",
+        "fishtail"
+      ]
+    },
+    {
+      "slug": "mustang",
+      "name": "Muktinath · Mustang",
+      "country": "Nepal",
+      "text": "Sacred valley of liberation.",
+      "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fa/Muktinath_Temple_%281%29.jpg/960px-Muktinath_Temple_%281%29.jpg",
+      "position": "50% 60%",
+      "gallery": [
+        "muktinath",
+        "muktinath-dhara",
+        "jomsom",
+        "kagbeni",
+        "jomsom-airport"
+      ]
+    },
+    {
+      "slug": "lumbini",
+      "name": "Lumbini",
+      "country": "Nepal",
+      "text": "Birthplace of Buddha.",
+      "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4f/Mayadevi_Temple_Lumbini_front_view.jpg/960px-Mayadevi_Temple_Lumbini_front_view.jpg",
+      "position": "50% 50%",
+      "gallery": [
+        "lumbini",
+        "lumbini-ruins"
+      ]
+    },
+    {
+      "slug": "janakpur",
+      "name": "Janakpur",
+      "country": "Nepal",
+      "text": "City of Goddess Sita.",
+      "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f7/Janaki_Temple%2C_Janakpur-September_22%2C_2016-IMG_7493.jpg/960px-Janaki_Temple%2C_Janakpur-September_22%2C_2016-IMG_7493.jpg",
+      "position": "50% 50%",
+      "gallery": [
+        "janakpur",
+        "janakpur-eve"
+      ]
+    },
+    {
+      "slug": "everest",
+      "name": "Everest Region",
+      "country": "Nepal",
+      "text": "Roof of the world.",
+      "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c6/Everest%2C_Nuptse%2C_Khumbu_Glacier%2C_Nepal%2C_Himalayas.jpg/960px-Everest%2C_Nuptse%2C_Khumbu_Glacier%2C_Nepal%2C_Himalayas.jpg",
+      "position": "50% 40%",
+      "gallery": [
+        "everest-nuptse",
+        "ebc",
+        "kalapatthar",
+        "namche",
+        "tengboche",
+        "tengboche-view",
+        "island",
+        "mera-zatrla"
+      ]
+    },
+    {
+      "slug": "chitwan",
+      "name": "Chitwan",
+      "country": "Nepal",
+      "text": "Rhinos, rivers & jungle.",
+      "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/05/Greater_one-horned_rhinoceros_at_Chitwan.jpg/960px-Greater_one-horned_rhinoceros_at_Chitwan.jpg",
+      "position": "50% 50%",
+      "gallery": [
+        "rhino",
+        "canoe",
+        "rhino2",
+        "tharu"
+      ]
+    }
+  ],
+  "blogs": [
+    {
+      "id": "kailash-yatra-helicopter-guide",
+      "img": "/design/kailash-heli.jpg",
+      "t": "Kailash Mansarovar by Helicopter: What to Expect",
+      "d": "2026-11-10",
+      "cat": "Pilgrimage",
+      "ex": "A first-timer's guide to the helicopter yatra – altitude, rituals, packing and timing around Purnima.",
+      "body": [
+        "The helicopter yatra shortens long road sections, leaving more time and energy for darshan and prayer. Even so, the plateau sits above 4,500 m, so acclimatisation, hydration and a slow pace matter.",
+        "Pilgrims choose full-moon departures for their spiritual significance; regular departures give more flexibility on dates. Plan your booking early – seats on helicopter sectors are limited.",
+        "Pack layered warm clothing, sun protection, personal medicines, a sturdy water bottle and a small prayer kit. Check weight limits for helicopter baggage with our team before you pack."
+      ]
+    },
+    {
+      "id": "best-time-trek-nepal",
+      "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/78/Sunrise_from_Poon_Hill%2C_Ghorepani.jpg/960px-Sunrise_from_Poon_Hill%2C_Ghorepani.jpg",
+      "t": "The Best Time to Trek in Nepal",
+      "d": "2026-10-22",
+      "cat": "Trekking",
+      "ex": "Spring and autumn are popular – here is how to choose your month.",
+      "body": [
+        "March to May brings blooming rhododendrons and warm days; September to November brings crisp, clear skies and the best mountain views.",
+        "Winter treks are quieter but colder; monsoon treks suit rain-shadow regions like Upper Mustang.",
+        "Tell us your fitness level and the type of experience you want, and we will recommend the right trail and month."
+      ]
+    },
+    {
+      "id": "muktinath-yatra-tips",
+      "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fa/Muktinath_Temple_%281%29.jpg/960px-Muktinath_Temple_%281%29.jpg",
+      "t": "Muktinath Yatra: Practical Tips for Families",
+      "d": "2026-10-05",
+      "cat": "Pilgrimage",
+      "ex": "Flights, weather, altitude and rituals – a calm plan for senior pilgrims.",
+      "body": [
+        "Morning flights to Jomsom are the most reliable because afternoon winds in the gorge can delay flights.",
+        "At 3,710 m, take it slowly. Warm layers are needed even in summer.",
+        "The 108 water spouts and the Jwala Mai flame are the highlights; allow time for darshan without rushing."
+      ]
+    },
+    {
+      "id": "high-altitude-packing",
+      "img": "/design/d-trek.jpg",
+      "t": "High-Altitude Packing Checklist",
+      "d": "2026-09-18",
+      "cat": "Travel Tips",
+      "ex": "The essentials for treks, expeditions and the Kailash yatra.",
+      "body": [
+        "Layer: base, insulating and shell. Add a warm hat, gloves and good socks.",
+        "Bring a refillable bottle, sunscreen, lip balm, a headlamp and a basic personal first-aid kit.",
+        "Leave non-essentials in the hotel in Kathmandu – our team stores them while you travel."
+      ]
+    }
+  ],
+  "faqs": [
+    [
+      "How do I book a package?",
+      "Choose a package, pick a departure date and group size, add optional extras and complete the booking. You can also send an inquiry and our team will reply with a tailored quote."
+    ],
+    [
+      "Do you run Kailash Mansarovar Yatra by helicopter?",
+      "Yes. The 2027 season runs May to September with full-moon and regular departures. Arrival point for the helicopter yatra is Lucknow."
+    ],
+    [
+      "Is high-altitude insurance required?",
+      "We strongly recommend travel insurance covering altitude, medical evacuation and trip cancellation for all treks, expeditions and the Kailash yatra."
+    ],
+    [
+      "What is your cancellation and refund process?",
+      "Refund eligibility depends on how early you cancel. See our Refund Policy page for the schedule and processing time."
+    ],
+    [
+      "Do you offer partner (B2B) rates?",
+      "Yes. Approved travel agents and partners get a login to the B2B portal with partner-specific pricing and booking history."
+    ],
+    [
+      "Can you customise an itinerary?",
+      "Absolutely. Use the inquiry form to tell us your dates, group size and interests."
+    ],
+    [
+      "Which payment methods are accepted?",
+      "Online payment is available through our integrated payment gateway. Bank transfer is available on request."
+    ],
+    [
+      "Are meals and porters included?",
+      "Each package page lists inclusions and exclusions. Porter service and hotel upgrades can be added as optional extras during booking."
+    ]
+  ],
+  "addons": [
+    {
+      "id": "pickup",
+      "n": "Airport pickup & drop",
+      "d": "Private vehicle, meet & greet",
+      "p": 25,
+      "mode": "flat"
+    },
+    {
+      "id": "porter",
+      "n": "Porter service",
+      "d": "Carries up to 15 kg of your bag",
+      "p": 120,
+      "mode": "pax"
+    },
+    {
+      "id": "hotel",
+      "n": "Hotel upgrade",
+      "d": "Move to 4–5★ in Kathmandu / Pokhara",
+      "p": 60,
+      "mode": "pax"
+    }
+  ]
+}

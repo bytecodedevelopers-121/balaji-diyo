@@ -274,9 +274,9 @@ export default function PackagesPage() {
     { key: "price", header: "Price", render: (p) => `$${toNumber(p.price) ?? 0}` },
     { key: "duration", header: "Duration", render: (p) => `${toNumber(p.duration) ?? 0} ${p.durationType}` },
     {
-      key: "isFeatured",
-      header: "Featured",
-      render: (p) => <Badge label={p.isFeatured ? "Featured" : "—"} variant={p.isFeatured ? "indigo" : "gray"} />,
+      key: "isPopular",
+      header: "Sacred Journey",
+      render: (p) => <Badge label={p.isPopular ? "In slider" : "—"} variant={p.isPopular ? "indigo" : "gray"} />,
     },
     {
       key: "isActive",
@@ -331,9 +331,9 @@ export default function PackagesPage() {
     { key: "title", header: "Title", render: (p) => <span className="font-medium text-gray-900">{p.title}</span> },
     { key: "destination", header: "Destination", render: (p) => p.destination?.title ?? "—" },
     {
-      key: "isFeatured",
-      header: "Featured",
-      render: (p) => <Badge label={p.isFeatured ? "Featured" : "—"} variant={p.isFeatured ? "indigo" : "gray"} />,
+      key: "isPopular",
+      header: "Sacred Journey",
+      render: (p) => <Badge label={p.isPopular ? "In slider" : "—"} variant={p.isPopular ? "indigo" : "gray"} />,
     },
   ];
 
@@ -354,7 +354,7 @@ export default function PackagesPage() {
             )}
             {!isReordering && !isReorderingPopular && (
               <Button variant="outline" onClick={startReorderingPopular}>
-                Reorder Popular
+                Reorder Sacred Journey
               </Button>
             )}
             {(isReordering || isReorderingPopular) && (
@@ -382,7 +382,7 @@ export default function PackagesPage() {
         <PageCard padding="sm">
           <p className="mb-4 text-sm text-gray-500">
             Use the arrows to reorder, or the double arrows to jump a package straight to the top or bottom. This is
-            the order packages appear in, both in this list and among featured packages on the homepage.
+            the order packages appear in in this list and on the website.
           </p>
           <DataTable
             columns={reorderColumns}
@@ -394,15 +394,14 @@ export default function PackagesPage() {
       ) : isReorderingPopular ? (
         <PageCard padding="sm">
           <p className="mb-4 text-sm text-gray-500">
-            Only packages flagged &ldquo;Popular&rdquo; (in a package&rsquo;s Tour Status section) show up here. Use
-            the arrows to reorder — this is the order they appear in the homepage&rsquo;s &ldquo;Most Popular
-            Journeys&rdquo; section, independent of the Featured/list order above.
+            Only packages ticked &ldquo;Sacred Journey, Beyond Borders&rdquo; show up here. Use the arrows to reorder —
+            this is the order they slide in on the home page.
           </p>
           <DataTable
             columns={reorderPopularColumns}
             data={orderedPopularPackages ?? []}
             isLoading={isLoadingReorderPopular && !orderedPopularPackages}
-            emptyMessage='No packages flagged Popular yet. Edit a package and check "Popular" in its Tour Status section.'
+            emptyMessage='No packages yet. Edit a package and tick "Sacred Journey, Beyond Borders".'
           />
         </PageCard>
       ) : (

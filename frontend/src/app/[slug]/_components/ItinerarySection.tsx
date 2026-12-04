@@ -60,12 +60,12 @@ export function ItinerarySection({ trip }: { trip: PackageDetail }) {
           const facts = dayFacts(day);
           return (
             <li key={day.day}>
-              <div className="flex items-center gap-3 rounded-pill bg-[#4f98bf] py-2 pr-5 pl-2 text-white">
-                <span className="grid size-8 shrink-0 place-items-center rounded-full bg-white text-[#4f98bf]">
+              <div className="flex items-center gap-3 rounded-pill bg-[#c8962e] py-2 pr-5 pl-2 text-white">
+                <span className="grid size-8 shrink-0 place-items-center rounded-full bg-white text-[#c8962e]">
                   {index === 0 ? (
                     <MapPin aria-hidden="true" className="size-4" strokeWidth={2.5} />
                   ) : (
-                    <span aria-hidden="true" className="size-3.5 rounded-full border-[3px] border-[#4f98bf]" />
+                    <span aria-hidden="true" className="size-3.5 rounded-full border-[3px] border-[#c8962e]" />
                   )}
                 </span>
                 <h5 className="text-[17px] leading-snug font-semibold">
@@ -73,7 +73,7 @@ export function ItinerarySection({ trip }: { trip: PackageDetail }) {
                 </h5>
               </div>
 
-              <div className="ml-4 border-l border-dashed border-[#4f98bf] pt-4 pb-8 pl-6 sm:pl-8">
+              <div className="ml-4 border-l border-dashed border-[#c8962e] pt-4 pb-8 pl-6 sm:pl-8">
                 <p className="text-[16px] leading-[1.75] whitespace-pre-line text-brand-neutral-800">{day.description}</p>
 
                 <ul className="mt-4 flex flex-wrap gap-x-7 gap-y-3 text-[13px] text-brand-neutral-800">
@@ -102,7 +102,7 @@ export function ItinerarySection({ trip }: { trip: PackageDetail }) {
       </ol>
 
       {fliesViaLukla ? (
-        <div className="mt-2 rounded-md bg-[#dcebf3] p-6">
+        <div className="mt-2 rounded-md bg-[#fbeedb] p-6">
           <h4 className="text-[20px] font-medium text-brand-neutral-900">Lukla Flight Information</h4>
           <p className="mt-3 text-[15px] leading-relaxed text-brand-neutral-800">
             During peak trekking months (March, April, May, October, and November), flights to Lukla often depart from

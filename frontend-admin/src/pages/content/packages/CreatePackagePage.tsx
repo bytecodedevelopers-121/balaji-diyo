@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { PageCard } from "@/components/layout/PageCard";
 import { Alert } from "@/components/ui/Alert";
@@ -14,6 +14,7 @@ import { COMPANY_INFO } from "@/constants";
 
 export default function CreatePackagePage() {
   const navigate = useNavigate();
+  const [params] = useSearchParams();
   const createPackage = useCreatePackage();
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState(PACKAGE_FORM_TABS[0].value);
@@ -48,6 +49,7 @@ export default function CreatePackagePage() {
         )}
         <PackageForm
           activeTab={tab}
+          initialPlacement={{ destinationId: params.get("destination") ?? undefined, typeId: params.get("type") ?? undefined }}
           onSubmit={(data) => {
             setError(null);
             createPackage.mutate(data, {
