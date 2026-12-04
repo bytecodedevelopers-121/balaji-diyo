@@ -1,1 +1,0 @@
-export { BookingTermsSection } from "./BookingTermsSection";

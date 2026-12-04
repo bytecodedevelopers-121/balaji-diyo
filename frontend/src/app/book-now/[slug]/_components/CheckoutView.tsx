@@ -48,7 +48,6 @@ interface LeadFormValues {
   lastName: string;
   country: string;
   whatsapp: string;
-  dateOfBirth: string;
   tripType: string;
   source: string;
 }
@@ -68,7 +67,6 @@ interface TravellerFormValues {
   passportNo: string;
   nationality: string;
   gender: string;
-  dateOfBirth: string;
   photoPath: string | null;
   photoStatus: UploadStatus;
   photoFileName: string | null;
@@ -83,7 +81,6 @@ function emptyTraveller(): TravellerFormValues {
     passportNo: "",
     nationality: "",
     gender: "",
-    dateOfBirth: "",
     photoPath: null,
     photoStatus: "idle",
     photoFileName: null,
@@ -131,15 +128,10 @@ function isPaymentOption(value: string | undefined): value is PaymentOption {
  * Traveler section (2026-09-03, direct request): one card per adult
  * (`travellers`, resized to match the "Adults" stepper — see
  * `resizeTravellers`), each with exactly the fields asked for — Full
- * Name, Passport No, Country, Gender, Date of Birth, Photo, Passport
+ * Name, Passport No, Country, Gender, Photo, Passport
  * Photo — with no visible `<label>` on the text/select fields, a
  * placeholder (plus an `aria-label` so screen readers still get a real
- * accessible name) standing in for it instead. Date of Birth uses the
- * shared `DatePicker` (its closed-state button shows "Date of Birth" as
- * a real placeholder) rather than a native `<input type="date">` —
- * browsers render their own locale-format hint over a native date
- * input's `placeholder` attribute and ignore the value entirely, so it
- * never actually showed. The passport-photo file input uses the custom
+ * accessible name) standing in for it instead. The passport-photo file input uses the custom
  * `FileUploadField` below rather than a bare `<input type="file">` — see
  * its own doc comment for why.
  *
@@ -172,7 +164,6 @@ export function CheckoutView({ trip, query, phone, phoneHref }: CheckoutViewProp
     lastName: "",
     country: "",
     whatsapp: "",
-    dateOfBirth: "",
     tripType: "",
     source: "",
   });
@@ -329,18 +320,13 @@ export function CheckoutView({ trip, query, phone, phoneHref }: CheckoutViewProp
       return;
     }
     const leadFullName = `${lead.firstName.trim()} ${lead.lastName.trim()}`.trim();
-    // The lead card is split into first/last name + country + DOB in the
+    // The lead card is split into first/last name + country in the
     // form, so fold those back into traveler 1 for the payloads below.
     const allTravellers = travellers.map((traveller, i) =>
       i === 0
-        ? { ...traveller, fullName: leadFullName, nationality: lead.country, dateOfBirth: lead.dateOfBirth }
+        ? { ...traveller, fullName: leadFullName, nationality: lead.country }
         : traveller,
     );
-    if (!lead.dateOfBirth) {
-      setStatus("error");
-      setErrorMessage("Please enter the lead traveler's date of birth.");
-      return;
-    }
     const pickupDetailsParts: string[] = [];
     pickupDetailsParts.push(`Trip type: ${lead.tripType}`, `Found us via: ${lead.source}`);
     if (lead.whatsapp.trim()) pickupDetailsParts.push(`WhatsApp: ${lead.whatsapp.trim()}`);
@@ -360,7 +346,6 @@ export function CheckoutView({ trip, query, phone, phoneHref }: CheckoutViewProp
       numberOfTraveller: adults,
       fullName: leadFullName,
       email: contact.email.trim(),
-      dateOfBirth: lead.dateOfBirth,
       nationality: lead.country,
       countryCode,
       mobileNumber: mobileNumber || undefined,
@@ -413,7 +398,6 @@ export function CheckoutView({ trip, query, phone, phoneHref }: CheckoutViewProp
           nationality: traveller.nationality,
           countryCode,
           mobileNumber: mobileNumber || undefined,
-          dateOfBirth: traveller.dateOfBirth || undefined,
           passportNo: traveller.passportNo.trim() || undefined,
           passportImage: traveller.passportImagePath ?? undefined,
           photo: traveller.photoPath ?? undefined,
@@ -683,13 +667,6 @@ export function CheckoutView({ trip, query, phone, phoneHref }: CheckoutViewProp
                 onChange={(event) => updateLead("whatsapp", event.target.value)}
                 className={inputClassName}
               />
-              <DatePicker
-                value={lead.dateOfBirth || null}
-                onChange={(value) => updateLead("dateOfBirth", value)}
-                minDate={null}
-                placeholder="Date of Birth *"
-                id={`${idPrefix}-lead-dob`}
-              />
               <select
                 required
                 aria-label="Trip type"
@@ -711,7 +688,7 @@ export function CheckoutView({ trip, query, phone, phoneHref }: CheckoutViewProp
                 aria-label="Where did you find us"
                 value={lead.source}
                 onChange={(event) => updateLead("source", event.target.value)}
-                className={`${inputClassName} appearance-none md:col-span-2`}
+                className={`${inputClassName} appearance-none`}
               >
                 <option value="" disabled>
                   Where Did You Find Us? * — Choose One Option
@@ -775,13 +752,6 @@ export function CheckoutView({ trip, query, phone, phoneHref }: CheckoutViewProp
                       <option value="Male">Male</option>
                       <option value="Female">Female</option>
                     </select>
-                    <DatePicker
-                      value={traveller.dateOfBirth || null}
-                      onChange={(value) => updateTraveller(index, "dateOfBirth", value)}
-                      minDate={null}
-                      placeholder="Date of Birth"
-                      id={`${idPrefix}-traveller-${index}-dob`}
-                    />
                   </div>
                 </div>
               );
@@ -896,7 +866,7 @@ export function CheckoutView({ trip, query, phone, phoneHref }: CheckoutViewProp
         </div>
 
         <aside style={{ top: stickyTop }} className="h-fit overflow-hidden rounded-md bg-white shadow-card-strong lg:sticky">
-          <h2 className="bg-[#064a70] px-5 py-4 font-poppins text-heading-xl font-semibold text-white">
+          <h2 className="bg-[#8a0f15] px-5 py-4 font-poppins text-heading-xl font-semibold text-white">
             Your Trip Details
           </h2>
           <div className="p-5">
@@ -912,7 +882,7 @@ export function CheckoutView({ trip, query, phone, phoneHref }: CheckoutViewProp
             </div>
 
             {trip.costTiers.length > 0 ? (
-              <div className="mt-4 rounded-md bg-[#eef1f6]">
+              <div className="mt-4 rounded-md bg-[#fff7ec]">
                 <button
                   type="button"
                   onClick={() => setTiersOpen((open) => !open)}

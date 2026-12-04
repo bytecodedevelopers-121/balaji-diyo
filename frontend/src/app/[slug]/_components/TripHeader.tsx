@@ -35,7 +35,7 @@ export function TripHeader({ trip }: { trip: PackageDetail }) {
   }));
 
   return (
-    <header id="trip-hero" className="[background:linear-gradient(#064a70_0,#064a70_94px,transparent_94px)]">
+    <header id="trip-hero" className="[background:linear-gradient(#8a0f15_0,#8a0f15_94px,transparent_94px)]">
       {/*
        * Client-requested narrower gallery (2026-09-02) — was near-full-bleed
        * per the original Figma spec (only ~9px inset from the page edge),

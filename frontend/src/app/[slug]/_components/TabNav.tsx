@@ -15,7 +15,6 @@ const ALL_TABS = [
   { id: "know-before-you-go", label: "Practical Info" },
   { id: "faqs", label: "FAQs" },
   { id: "reviews", label: "Reviews" },
-  { id: "video-reviews", label: "Video Reviews" },
 ];
 
 /**
@@ -248,7 +247,7 @@ export function TabNav() {
       ref={navRef}
       id="trip-tab-nav"
       style={{ top: stickyTop }}
-      className="sticky z-10 flex gap-x-2 overflow-x-auto bg-[#064a70] shadow-[0_0_0_100vmax_#064a70] [-ms-overflow-style:none] [clip-path:inset(0_-100vmax)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      className="sticky z-10 flex gap-x-2 overflow-x-auto bg-[#8a0f15] shadow-[0_0_0_100vmax_#8a0f15] [-ms-overflow-style:none] [clip-path:inset(0_-100vmax)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
       {TABS.map((tab) => (
         <a

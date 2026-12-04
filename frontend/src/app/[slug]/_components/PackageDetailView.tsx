@@ -20,7 +20,6 @@ import { CalendarClock, Map, MessagesSquare } from "lucide-react";
 import { SectionRow } from "./SectionRow";
 import { AddOnsSection } from "./AddOnsSection";
 import { MediaGallerySection } from "./MediaGallerySection";
-import { VideoReviewsSection } from "./VideoReviewsSection";
 
 /**
  * Full render for the "package" content type — transcribed from the
@@ -137,7 +136,6 @@ export function PackageDetailView({ trip }: { trip: PackageDetail }) {
                 <div id="reviews" className="scroll-mt-32 py-6">
                   <ReviewsSection trip={trip} />
                 </div>
-                <VideoReviewsSection trip={trip} />
               </div>
 
               <div>

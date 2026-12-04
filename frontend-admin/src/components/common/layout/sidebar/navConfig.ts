@@ -16,13 +16,10 @@ import {
   Images,
   Contact,
   FileCheck,
-  // ConciergeBell, // needed again when the Services menu is restored
   Quote,
   Plane,
-  Timer,
   CalendarCheck,
   CreditCard,
-  ListTree,
   Settings,
   LayoutTemplate,
   Link2,
@@ -48,7 +45,7 @@ export interface NavItem {
   children?: Omit<NavItem, "icon" | "children">[];
 }
 
-const ALL_NAV_ITEMS: NavItem[] = [
+export const NAV_ITEMS: NavItem[] = [
   {
     label: "Dashboard",
     path: PATHS.DASHBOARD,
@@ -170,18 +167,6 @@ const ALL_NAV_ITEMS: NavItem[] = [
       { label: "Add Document", path: PATHS.COMPANY_DOCUMENT_CREATE, permission: "create:document" },
     ],
   },
-  // Services menu hidden for now — uncomment this block (and the ConciergeBell import) to restore.
-  // {
-  //   label: "Services",
-  //   path: PATHS.SERVICES,
-  //   icon: ConciergeBell,
-  //   permission: "read:service",
-  //   section: "main",
-  //   children: [
-  //     { label: "All Services", path: PATHS.SERVICES, permission: "read:service" },
-  //     { label: "Add Service", path: PATHS.SERVICE_CREATE, permission: "create:service" },
-  //   ],
-  // },
   {
     label: "Testimonials",
     path: PATHS.TESTIMONIALS,
@@ -205,23 +190,9 @@ const ALL_NAV_ITEMS: NavItem[] = [
       { label: "Trip Maps", path: PATHS.TRIP_MAPS, permission: "read:travel" },
       { label: "Trip Info", path: PATHS.TRIP_INFOS, permission: "read:travel" },
       { label: "Include / Exclude", path: PATHS.COST_CATEGORIES, permission: "read:travel" },
-      // Hidden for now — uncomment to show Stories again in the sidebar.
-      // { label: "Stories", path: PATHS.STORIES, permission: "read:travel" },
-      // { label: "Create Story", path: PATHS.STORY_CREATE, permission: "create:travel" },
-      // { label: "Story Authors", path: PATHS.STORY_AUTHORS, permission: "read:travel" },
-      { label: "Tour Types", path: PATHS.TOUR_TYPES, permission: "read:travel" },
-      { label: "Regions", path: PATHS.REGIONS, permission: "read:travel" },
       { label: "Destinations", path: PATHS.DESTINATIONS, permission: "read:travel" },
-      { label: "Travel Guides", path: PATHS.TRAVEL_GUIDES, permission: "read:travel" },
-      { label: "Web Stories", path: PATHS.WEB_STORIES, permission: "read:travel" },
+      { label: "Tour Types", path: PATHS.TOUR_TYPES, permission: "read:travel" },
     ],
-  },
-  {
-    label: "Last Minute Deals",
-    path: PATHS.LAST_MINUTE_DEALS,
-    icon: Timer,
-    permission: "read:travel",
-    section: "main",
   },
   {
     label: "Bookings",
@@ -246,13 +217,6 @@ const ALL_NAV_ITEMS: NavItem[] = [
     path: PATHS.MEDIA,
     icon: Image,
     permission: "read:media",
-    section: "main",
-  },
-  {
-    label: "Menus",
-    path: PATHS.MENU_TYPES,
-    icon: ListTree,
-    permission: "read:menu",
     section: "main",
   },
   {
@@ -332,14 +296,3 @@ const ALL_NAV_ITEMS: NavItem[] = [
     section: "system",
   },
 ];
-
-/**
- * TEMPORARY: only these sidebar entries are shown for now (B2B + packages, plus the
- * account items every user needs). The rest stay defined above and their routes still
- * work by URL — set to `null` to show the full menu again.
- */
-const VISIBLE_LABELS: string[] | null = ["Travel", "B2B Partners", "Profile Management", "Change Password"];
-
-export const NAV_ITEMS: NavItem[] = VISIBLE_LABELS
-  ? ALL_NAV_ITEMS.filter((i) => VISIBLE_LABELS.includes(i.label))
-  : ALL_NAV_ITEMS;

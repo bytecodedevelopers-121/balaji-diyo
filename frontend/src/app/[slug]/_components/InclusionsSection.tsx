@@ -57,7 +57,7 @@ function CategoryCard({ category, icon, html, variant }: { category: string; ico
 export function InclusionsSection({ trip }: { trip: PackageDetail }) {
   return (
     <div className="flex flex-col gap-8">
-      <section id="includes" className="rounded-2xl border border-[#f4dd9a] bg-[#e5f0ff] p-4">
+      <section id="includes" className="rounded-2xl border border-[#f4dd9a] bg-[#fff0ee] p-4">
         <h2 className="text-center font-poppins text-raleway-3xl font-medium text-logo-navy">What is included in this trek package?</h2>
         <div className="mt-4 flex flex-col gap-4">
           {trip.includes.map((group) => (
@@ -66,7 +66,7 @@ export function InclusionsSection({ trip }: { trip: PackageDetail }) {
         </div>
       </section>
 
-      <section id="excludes" className="rounded-2xl border border-[#f4dd9a] bg-[#e5f0ff] p-4">
+      <section id="excludes" className="rounded-2xl border border-[#f4dd9a] bg-[#fff0ee] p-4">
         <h2 className="text-center font-poppins text-raleway-3xl font-medium text-logo-navy">What is excluded in this trek package?</h2>
         <div className="mt-4 flex flex-col gap-4">
           {trip.excludes.map((group) => (

@@ -75,7 +75,7 @@ export function SectionEditor({ def, saved, canEdit, onSave }: Props) {
 
       {open && (
         <div className="space-y-4 border-t border-gray-100 px-5 py-5">
-          {!saved && (
+          {!saved && !def.fields.some((field) => field.defaultValue !== undefined) && (
             <Alert variant="warning" message="This section has no saved data yet, so the website shows its built-in copy. Run “npm run seed:page-sections” in the backend to load it here, or fill it in and save." />
           )}
 

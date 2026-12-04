@@ -1,9 +1,9 @@
 import type { FieldDef, PageDef, SectionDef } from "@/types/page-content";
+import { aboutPage } from "./aboutPage";
 
 /**
  * Which pages the page-content CMS edits, and the fields of each section.
- * Section keys and field keys match the website's defaults file
- * (frontend/src/features/page-content/*-defaults.json) — change them together.
+ * Only pages the website actually reads from the CMS are listed here.
  */
 
 /** Platforms with their own coloured icon; any other name still shows a neutral link icon. */
@@ -11,19 +11,7 @@ const SOCIAL_PLATFORMS = ["Facebook", "X", "Instagram", "LinkedIn", "YouTube", "
 
 const text = (key: string, label: string, hint?: string): FieldDef => ({ key, label, kind: "text", hint });
 const area = (key: string, label: string, hint?: string): FieldDef => ({ key, label, kind: "textarea", hint });
-const link = (key: string, label: string): FieldDef => ({ key, label, kind: "url", hint: "A site path such as /blog, or a full https:// address." });
-const count = (key: string, label: string, hint: string): FieldDef => ({ key, label, kind: "number", hint });
-
-/** The eyebrow / title / button trio most listing sections share. */
-const heading = (eyebrow = "Small label above the title"): FieldDef[] => [
-  text("eyebrow", "Small label", eyebrow),
-  text("title", "Title"),
-  text("buttonLabel", "Button text"),
-  link("buttonHref", "Button link"),
-];
-
 const rich = (key: string, label: string, hint?: string): FieldDef => ({ key, label, kind: "richtext", hint });
-const img = (key: string, label: string): FieldDef => ({ key, label, kind: "image", hint: "Pick one from the media library or upload a new one." });
 
 const SEO: SectionDef = {
   key: "seo",
@@ -32,46 +20,343 @@ const SEO: SectionDef = {
   fields: [text("title", "Page title"), area("description", "Meta description")],
 };
 
-/** A text page: heading + one rich-text body (and an optional top photo). */
-const proseDef = (key: string, title: string, path: string, withImage: boolean, note = ""): PageDef => ({
+/** A text page: one rich-text body. When empty, the website shows its built-in draft text. */
+const proseDef = (key: string, title: string, path: string): PageDef => ({
   key,
   title,
-  description: `The heading and whole text of the ${title} page, written in the text editor.${note ? " " + note : ""}`,
+  description: `The whole text of the ${title} page, written in the text editor.`,
   path,
   sections: [
-    SEO,
     {
       key: "content",
       title: "Page text",
-      description: "Heading, photo (if the page has one) and the full text with headings, bold, lists and links.",
-      fields: [
-        text("title", "Page heading"),
-        ...(withImage ? [img("image", "Top photo"), text("imageAlt", "Photo description (alt text)")] : []),
-        rich("body", "Page text"),
-      ],
+      description: "The full text with headings, bold, lists and links. Leave empty to keep the built-in draft.",
+      fields: [rich("body", "Page text")],
     },
   ],
 });
 
+const WHY_ICONS = ["target", "eye", "history", "diya", "heli", "handshake", "shield", "clock", "mountain", "pin", "bolt", "phone", "mail", "camera", "users", "image", "moon"];
+
+/** The website's built-in copy (frontend `design/home-content.ts`), so the editor starts from what is live. */
+const HOME_COPY = {
+  "hero": {
+    "badge": "Nepal DMC | B2B Deal",
+    "headlineLine1": "Where devotion",
+    "headlineLine2": "becomes a journey",
+    "description": "A Pilgrimage Travel Makes Your Mind And Soul Light.",
+    "popularLabel": "Popular:",
+    "links": [
+      {
+        "label": "Kailash Yatra 2027",
+        "href": ""
+      },
+      {
+        "label": "Treks",
+        "href": "/trekking"
+      },
+      {
+        "label": "Pilgrimage tours",
+        "href": "/tours"
+      },
+      {
+        "label": "Expeditions",
+        "href": "/expedition"
+      }
+    ],
+    "logo": "/design/logo-t2.png",
+    "images": [
+      { "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/04/Mount_Kailash_Houth_Face_View_2026.jpg/1920px-Mount_Kailash_Houth_Face_View_2026.jpg" },
+      { "image": "/design/kailash-scene.jpg" },
+      { "image": "/design/hero-annapurna.jpg" },
+      { "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c6/Everest%2C_Nuptse%2C_Khumbu_Glacier%2C_Nepal%2C_Himalayas.jpg/1280px-Everest%2C_Nuptse%2C_Khumbu_Glacier%2C_Nepal%2C_Himalayas.jpg" }
+    ]
+  },
+  "marquee": {
+    "items": [
+      {
+        "text": "Nepal DMC"
+      },
+      {
+        "text": "B2B Deal"
+      },
+      {
+        "text": "Kailash Mansarovar Organizer"
+      },
+      {
+        "text": "Pilgrimage Travel"
+      },
+      {
+        "text": "Trekking"
+      },
+      {
+        "text": "Expeditions"
+      },
+      {
+        "text": "जहाँ भक्ति, वहाँ हम"
+      }
+    ]
+  },
+  "sacred": {
+    "eyebrow": "Sacred Journey, Beyond Borders"
+  },
+  "featured": {
+    "eyebrow": "Featured Packages",
+    "title": "Journeys that",
+    "titleAccent": "light the soul",
+    "text": "Pilgrimage, trekking and expedition packages handpicked by our Nepal DMC team.",
+    "buttonLabel": "View All Packages →",
+    "buttonHref": "/packages",
+    "count": 6
+  },
+  "destinations": {
+    "eyebrow": "Destinations",
+    "title": "Sacred places,",
+    "titleAccent": "rotating before you",
+    "text": "Hover to pause – tap any destination to explore.",
+    "buttonLabel": "All Destinations",
+    "buttonHref": "/destinations"
+  },
+  "why": {
+    "eyebrow": "Why Balaji Diyo",
+    "title": "Travel with",
+    "titleAccent": "devotion & care",
+    "text": "A Nepal-based team that plans the route, the timings and the support,\nfrom your first enquiry to the day you return.",
+    "image": "/design/kailash-scene.jpg",
+    "imageAlt": "Mount Kailash at sunrise",
+    "captionSmall": "Since day one",
+    "captionTitle": "Pilgrimage planned with care",
+    "items": [
+      {
+        "icon": "diya",
+        "title": "Pilgrimage Specialists",
+        "text": "Rituals, darshan timings and elder-friendly pacing planned by people who understand yatra."
+      },
+      {
+        "icon": "heli",
+        "title": "Helicopter Yatra",
+        "text": "Dedicated Kailash Mansarovar organizer with scheduled full-moon and regular departures."
+      },
+      {
+        "icon": "handshake",
+        "title": "Nepal DMC · B2B",
+        "text": "Partner portal with special rates, booking requests and history for travel agents."
+      },
+      {
+        "icon": "shield",
+        "title": "Safe & Supported",
+        "text": "Experienced guides, acclimatisation planning and 24/7 trip support."
+      }
+    ],
+    "stats": []
+  },
+  "reviews": {
+    "eyebrow": "Testimonials",
+    "title": "Voices of our",
+    "titleAccent": "travellers",
+    "count": 3
+  },
+  "blog": {
+    "eyebrow": "From the Blog",
+    "title": "Travel",
+    "titleAccent": "stories & tips",
+    "count": 3
+  },
+  "blessing": {
+    "eyebrow": "Om Namah Shivaya",
+    "title": "Every journey begins with",
+    "titleAccent": "a blessing",
+    "text": "We organise yatras the way we would want our own family to travel – with prayer, patience and care. From the first call to the final darshan, the Balaji Diyo team walks beside you.",
+    "points": [
+      {
+        "text": "Kailash Mansarovar organizer"
+      },
+      {
+        "text": "Ritual-aware, elder-friendly planning"
+      },
+      {
+        "text": "Support in Nepal and India"
+      }
+    ],
+    "buttonLabel": "Know Our Story",
+    "buttonHref": "/about-us",
+    "image": "/design/blessing.jpg",
+    "imageAlt": "Blessings of Lord Shiva with Mount Kailash behind"
+  },
+  "partners": {
+    "eyebrow": "Nepal DMC · B2B Deal",
+    "title": "Hand in hand with",
+    "titleAccent": "travel partners",
+    "text": "Travel agents and tour operators get partner-specific pricing, booking requests and a full booking history in our B2B portal – so devotion reaches more pilgrims, together.",
+    "points": [
+      {
+        "text": "Partner-only package rates"
+      },
+      {
+        "text": "Admin-approved partner accounts"
+      },
+      {
+        "text": "Booking requests and history"
+      }
+    ],
+    "buttonLabel": "Open B2B Portal",
+    "buttonHref": "/b2b",
+    "secondButtonLabel": "Talk to our partner desk",
+    "secondButtonHref": "/contact",
+    "image": "/design/shiva-handshake.jpg",
+    "imageAlt": "Om Namah Shivaya – partnership handshake"
+  }
+};
+
+const HOME_PAGE: PageDef = {
+  key: "home",
+  title: "Home Page",
+  description: "Every section of the home page, from the top photo to the travel partners block.",
+  path: "/",
+  sections: [
+    {
+      key: "hero",
+      title: "Hero (top of the page)",
+      description: "Sliding photos, headline, short line, popular links and logo.",
+      fields: [
+        { key: "badge", label: "Small heading", kind: "text", defaultValue: HOME_COPY.hero.badge },
+        { key: "headlineLine1", label: "Headline – first line", kind: "text", defaultValue: HOME_COPY.hero.headlineLine1 },
+        { key: "headlineLine2", label: "Headline – highlighted second line", kind: "text", defaultValue: HOME_COPY.hero.headlineLine2 },
+        { key: "description", label: "Short line under the headline", kind: "textarea", defaultValue: HOME_COPY.hero.description },
+        { key: "popularLabel", label: "Label before the links", kind: "text", defaultValue: HOME_COPY.hero.popularLabel },
+        { key: "links", label: "Popular links", kind: "list", hint: "A link left empty opens the Kailash yatra package.", itemLabel: "link", itemFields: [text("label", "Text"), { key: "href", label: "Link", kind: "url" }], defaultValue: HOME_COPY.hero.links },
+        { key: "logo", label: "Logo on the right", kind: "image", hint: "Removing it brings back the original one.", defaultValue: HOME_COPY.hero.logo },
+        { key: "images", label: "Background photos (slider)", kind: "list", hint: "Add as many photos as you like; they slide one after another. With none, the Kailash photo stays.", itemLabel: "photo", itemFields: [{ key: "image", label: "Photo", kind: "image" }], defaultValue: HOME_COPY.hero.images },
+      ],
+    },
+    {
+      key: "marquee",
+      title: "Moving text strip",
+      description: "The words that scroll under the hero.",
+      fields: [
+        { key: "items", label: "Words", kind: "list", itemLabel: "word", itemFields: [text("text", "Text")], defaultValue: HOME_COPY.marquee.items },
+      ],
+    },
+    {
+      key: "sacred",
+      title: "Sacred Journey slider",
+      description: "Small heading of the slider. Packages are chosen with the “Sacred Journey” tick in each package.",
+      fields: [
+        { key: "eyebrow", label: "Small heading", kind: "text", defaultValue: HOME_COPY.sacred.eyebrow },
+      ],
+    },
+    {
+      key: "featured",
+      title: "Featured packages",
+      description: "Heading, button and how many packages to show. The cards come from your packages.",
+      fields: [
+        { key: "eyebrow", label: "Small heading", kind: "text", defaultValue: HOME_COPY.featured.eyebrow },
+        { key: "title", label: "Heading", kind: "text", defaultValue: HOME_COPY.featured.title },
+        { key: "titleAccent", label: "Heading – highlighted words", kind: "text", defaultValue: HOME_COPY.featured.titleAccent },
+        { key: "text", label: "Paragraph", kind: "textarea", defaultValue: HOME_COPY.featured.text },
+        { key: "count", label: "Number of packages", kind: "number", defaultValue: HOME_COPY.featured.count },
+        { key: "buttonLabel", label: "Button text", kind: "text", hint: "Leave empty to hide the button.", defaultValue: HOME_COPY.featured.buttonLabel },
+        { key: "buttonHref", label: "Button link", kind: "url", defaultValue: HOME_COPY.featured.buttonHref },
+      ],
+    },
+    {
+      key: "destinations",
+      title: "Destinations slider",
+      description: "Heading and button around the rotating destination cards.",
+      fields: [
+        { key: "eyebrow", label: "Small heading", kind: "text", defaultValue: HOME_COPY.destinations.eyebrow },
+        { key: "title", label: "Heading", kind: "text", defaultValue: HOME_COPY.destinations.title },
+        { key: "titleAccent", label: "Heading – highlighted words", kind: "text", defaultValue: HOME_COPY.destinations.titleAccent },
+        { key: "text", label: "Paragraph", kind: "textarea", defaultValue: HOME_COPY.destinations.text },
+        { key: "buttonLabel", label: "Button text", kind: "text", hint: "Leave empty to hide the button.", defaultValue: HOME_COPY.destinations.buttonLabel },
+        { key: "buttonHref", label: "Button link", kind: "url", defaultValue: HOME_COPY.destinations.buttonHref },
+      ],
+    },
+    {
+      key: "why",
+      title: "Why Balaji Diyo",
+      description: "Photo with numbers, heading and the list of reasons.",
+      fields: [
+        { key: "eyebrow", label: "Small heading", kind: "text", defaultValue: HOME_COPY.why.eyebrow },
+        { key: "title", label: "Heading", kind: "text", defaultValue: HOME_COPY.why.title },
+        { key: "titleAccent", label: "Heading – highlighted words", kind: "text", defaultValue: HOME_COPY.why.titleAccent },
+        { key: "text", label: "Paragraph", kind: "textarea", defaultValue: HOME_COPY.why.text },
+        { key: "image", label: "Photo", kind: "image", hint: "Removing the photo brings back the original one.", defaultValue: HOME_COPY.why.image },
+        { key: "imageAlt", label: "Photo description", kind: "text", defaultValue: HOME_COPY.why.imageAlt },
+        { key: "captionSmall", label: "Photo caption – small line", kind: "text", defaultValue: HOME_COPY.why.captionSmall },
+        { key: "captionTitle", label: "Photo caption – title", kind: "text", defaultValue: HOME_COPY.why.captionTitle },
+        { key: "items", label: "Reasons", kind: "list", itemLabel: "reason", itemFields: [{ key: "icon", label: "Icon", kind: "select", options: WHY_ICONS }, text("title", "Title"), area("text", "Text")], defaultValue: HOME_COPY.why.items },
+        { key: "stats", label: "Numbers on the photo", kind: "list", hint: "Leave empty to show the automatic numbers: packages, destinations, offices and support.", itemLabel: "number", itemFields: [text("value", "Number"), text("label", "Label")] },
+      ],
+    },
+    {
+      key: "reviews",
+      title: "Testimonials",
+      description: "Heading and how many reviews to show. The reviews come from Testimonials.",
+      fields: [
+        { key: "eyebrow", label: "Small heading", kind: "text", defaultValue: HOME_COPY.reviews.eyebrow },
+        { key: "title", label: "Heading", kind: "text", defaultValue: HOME_COPY.reviews.title },
+        { key: "titleAccent", label: "Heading – highlighted words", kind: "text", defaultValue: HOME_COPY.reviews.titleAccent },
+        { key: "count", label: "Number of reviews", kind: "number", defaultValue: HOME_COPY.reviews.count },
+      ],
+    },
+    {
+      key: "blog",
+      title: "From the blog",
+      description: "Heading and how many posts to show. The posts come from Blogs.",
+      fields: [
+        { key: "eyebrow", label: "Small heading", kind: "text", defaultValue: HOME_COPY.blog.eyebrow },
+        { key: "title", label: "Heading", kind: "text", defaultValue: HOME_COPY.blog.title },
+        { key: "titleAccent", label: "Heading – highlighted words", kind: "text", defaultValue: HOME_COPY.blog.titleAccent },
+        { key: "count", label: "Number of posts", kind: "number", defaultValue: HOME_COPY.blog.count },
+      ],
+    },
+    {
+      key: "blessing",
+      title: "Every journey begins with a blessing",
+      description: "Photo, text, bullet points and one button.",
+      fields: [
+        { key: "eyebrow", label: "Small heading", kind: "text", defaultValue: HOME_COPY.blessing.eyebrow },
+        { key: "title", label: "Heading", kind: "text", defaultValue: HOME_COPY.blessing.title },
+        { key: "titleAccent", label: "Heading – highlighted words", kind: "text", defaultValue: HOME_COPY.blessing.titleAccent },
+        { key: "text", label: "Paragraph", kind: "textarea", defaultValue: HOME_COPY.blessing.text },
+        { key: "points", label: "Bullet points", kind: "list", itemLabel: "point", itemFields: [text("text", "Text")], defaultValue: HOME_COPY.blessing.points },
+        { key: "buttonLabel", label: "Button text", kind: "text", hint: "Leave empty to hide the button.", defaultValue: HOME_COPY.blessing.buttonLabel },
+        { key: "buttonHref", label: "Button link", kind: "url", defaultValue: HOME_COPY.blessing.buttonHref },
+        { key: "image", label: "Photo", kind: "image", hint: "Removing the photo brings back the original one.", defaultValue: HOME_COPY.blessing.image },
+        { key: "imageAlt", label: "Photo description", kind: "text", defaultValue: HOME_COPY.blessing.imageAlt },
+      ],
+    },
+    {
+      key: "partners",
+      title: "Hand in hand with travel partners",
+      description: "Text, bullet points, two buttons and a photo.",
+      fields: [
+        { key: "eyebrow", label: "Small heading", kind: "text", defaultValue: HOME_COPY.partners.eyebrow },
+        { key: "title", label: "Heading", kind: "text", defaultValue: HOME_COPY.partners.title },
+        { key: "titleAccent", label: "Heading – highlighted words", kind: "text", defaultValue: HOME_COPY.partners.titleAccent },
+        { key: "text", label: "Paragraph", kind: "textarea", defaultValue: HOME_COPY.partners.text },
+        { key: "points", label: "Bullet points", kind: "list", itemLabel: "point", itemFields: [text("text", "Text")], defaultValue: HOME_COPY.partners.points },
+        { key: "buttonLabel", label: "Button text", kind: "text", hint: "Leave empty to hide the button.", defaultValue: HOME_COPY.partners.buttonLabel },
+        { key: "buttonHref", label: "Button link", kind: "url", defaultValue: HOME_COPY.partners.buttonHref },
+        { key: "secondButtonLabel", label: "Second button text", kind: "text", hint: "Leave empty to hide the button.", defaultValue: HOME_COPY.partners.secondButtonLabel },
+        { key: "secondButtonHref", label: "Second button link", kind: "url", defaultValue: HOME_COPY.partners.secondButtonHref },
+        { key: "image", label: "Photo", kind: "image", hint: "Removing the photo brings back the original one.", defaultValue: HOME_COPY.partners.image },
+        { key: "imageAlt", label: "Photo description", kind: "text", defaultValue: HOME_COPY.partners.imageAlt },
+      ],
+    },
+  ],
+};
+
 export const PAGE_DEFS: PageDef[] = [
+  HOME_PAGE,
+  aboutPage(WHY_ICONS),
   {
     key: "site",
-    title: "Contact details & social links",
-    description: "Address, email, phone numbers and social media links shown in the footer, header menu and Contact page.",
+    title: "Social media links",
+    description: "Social media links shown in the footer and on the Contact page.",
     path: "/contact",
     sections: [
-      {
-        key: "contact",
-        title: "Contact details",
-        description: "Used in the footer, the Contact Us page and the mobile menu. Leave a field empty to keep the value from Global Settings.",
-        fields: [
-          text("address", "Address"),
-          { key: "email", label: "Email", kind: "text" },
-          text("phone", "Office phone", "e.g. +977 14701884"),
-          text("secondaryPhone", "Second office phone"),
-          text("mobile", "Mobile / WhatsApp number", "Also used for the WhatsApp link and the header phone."),
-        ],
-      },
       {
         key: "social",
         title: "Social media links",
@@ -88,403 +373,6 @@ export const PAGE_DEFS: PageDef[] = [
             ],
           },
         ],
-      },
-    ],
-  },
-  {
-    key: "home",
-    title: "Home page",
-    description: "Every section of the homepage, in the order visitors see them.",
-    path: "/",
-    sections: [
-      {
-        key: "hero",
-        title: "Hero",
-        description: "Top banner: welcome badge, typed headline, category cards and the scrolling destinations strip.",
-        fields: [
-          text("badge", "Welcome badge"),
-          text("headlineLine1", "Headline — first line"),
-          text("headlineLine2", "Headline — second line (yellow)"),
-          text("headlinePrefix", "Hidden headline prefix", "Read by search engines and screen readers only."),
-          area("description", "Description"),
-          {
-            key: "videos",
-            label: "Background videos",
-            kind: "list",
-            itemLabel: "video",
-            hint: "Played one after another, then repeated. MP4 / WebM / MOV, up to 60 MB each. Remove all to show only the poster photo.",
-            defaultValue: [{ src: "/videos/hero-1.mp4" }, { src: "/videos/hero-2.mp4" }],
-            itemFields: [{ key: "src", label: "Video", kind: "video" }],
-          },
-          { ...img("poster", "Poster photo"), defaultValue: "/images/hero/hero-poster.jpg", hint: "Shown while the video loads and for visitors who prefer reduced motion." },
-          {
-            key: "categories",
-            label: "Category cards",
-            kind: "list",
-            itemLabel: "card",
-            itemFields: [
-              text("label", "Label"),
-              text("sub", "Subtitle", "Shown when the card has no package count."),
-              link("href", "Link"),
-              { key: "image", label: "Image", kind: "image", hint: "Leave empty for the tag icon." },
-              text("countSlug", "Count packages of category slug", "Optional, e.g. nepal-peak-climbing. Shows “N Packages”."),
-            ],
-          },
-          {
-            key: "places",
-            label: "Scrolling destinations",
-            kind: "list",
-            itemLabel: "destination",
-            itemFields: [text("name", "Name")],
-          },
-        ],
-      },
-      {
-        key: "bestSellers",
-        title: "Best Sellers",
-        description: "Coverflow of popular packages. Which trips appear is set with “Popular” on each package.",
-        fields: [...heading(), count("maxCards", "Number of trips", "How many popular trips to show.")],
-      },
-      {
-        key: "upcomingTrips",
-        title: "Upcoming Trips",
-        description: "Departures table. Rows come from the Departures data.",
-        fields: [
-          ...heading(),
-          count("maxRows", "Number of departures", "How many rows to show."),
-          text("noteTitle", "Note title"),
-          area("noteBody", "Note text"),
-        ],
-      },
-      {
-        key: "featuredTours",
-        title: "Featured Tours",
-        description: "“10 Best Tours” scatter of cards. Which trips appear is set with “Featured” on each package.",
-        fields: [
-          text("badge", "Badge"),
-          text("titleLine1", "Title — first line"),
-          text("titleLine2", "Title — second line (yellow)"),
-          area("description", "Description"),
-          text("buttonLabel", "Button text"),
-          link("buttonHref", "Button link"),
-          count("maxCards", "Number of trips", "Up to 10 fit the layout."),
-        ],
-      },
-      {
-        key: "exploreNepal",
-        title: "Explore Nepal / Why Choose Us",
-        description: "Company intro with the “Why Choose Us?” accordion.",
-        fields: [
-          text("eyebrow", "Small label"),
-          text("title", "Title"),
-          { key: "bodyHtml", label: "Intro text", kind: "html", hint: "Simple HTML: <p> paragraphs and <strong> for bold." },
-          text("buttonLabel", "Button text"),
-          link("buttonHref", "Button link"),
-          text("whyTitle", "Accordion title"),
-          {
-            key: "whyItems",
-            label: "Accordion items",
-            kind: "list",
-            itemLabel: "item",
-            itemFields: [text("title", "Title"), area("body", "Text")],
-          },
-          { key: "backgroundImage", label: "Background photo", kind: "image" },
-        ],
-      },
-      {
-        key: "clientReviews",
-        title: "Client Reviews",
-        description: "Review-platform ratings and the featured testimonials. Which reviews appear is set with “Featured” on each testimonial.",
-        fields: [
-          text("badge", "Badge"),
-          text("titleLine1", "Title — first line"),
-          text("titleLine2", "Title — second line (yellow)"),
-          {
-            key: "platforms",
-            label: "Review platforms",
-            kind: "list",
-            itemLabel: "platform",
-            itemFields: [text("name", "Name", "Tripadvisor, Google Reviews or Trustpilot get their brand colour."), text("meta", "Count text", "e.g. 287 reviews")],
-          },
-          text("buttonLabel", "Button text"),
-          link("buttonHref", "Button link"),
-          count("maxCards", "Number of reviews", "How many featured testimonials to show."),
-        ],
-      },
-      {
-        key: "webStories",
-        title: "Web Stories",
-        description: "Story tiles. The stories themselves are managed under Web Stories.",
-        fields: [...heading(), count("maxCards", "Number of stories", "How many tiles to show.")],
-      },
-      {
-        key: "faqGuided",
-        title: "FAQs & Guided Travel",
-        description: "Blue band: FAQ accordion on the left, “Why Guided Travel?” points on the right.",
-        fields: [
-          text("faqEyebrow", "FAQ — small label"),
-          text("faqTitle", "FAQ — title"),
-          {
-            key: "faqs",
-            label: "FAQs",
-            kind: "list",
-            itemLabel: "question",
-            itemFields: [text("q", "Question"), area("a", "Answer")],
-          },
-          text("faqButtonLabel", "FAQ button text"),
-          link("faqButtonHref", "FAQ button link"),
-          text("guidedEyebrow", "Guided travel — small label"),
-          text("guidedTitle", "Guided travel — title"),
-          {
-            key: "points",
-            label: "Guided travel points",
-            kind: "list",
-            itemLabel: "point",
-            itemFields: [text("title", "Title"), area("body", "Text")],
-          },
-        ],
-      },
-      {
-        key: "travelNews",
-        title: "Travel News",
-        description: "Latest blog posts. The posts themselves are managed under Blogs.",
-        fields: [...heading(), count("maxCards", "Number of posts", "How many posts to show.")],
-      },
-      {
-        key: "associatedWith",
-        title: "Associated With",
-        description: "Trade-body and government logos strip.",
-        fields: [
-          text("title", "Title"),
-          {
-            key: "partners",
-            label: "Partners",
-            kind: "list",
-            itemLabel: "partner",
-            itemFields: [text("name", "Name"), { key: "src", label: "Logo", kind: "image" }],
-          },
-        ],
-      },
-      {
-        key: "customSections",
-        title: "Extra sections",
-        description: "Your own blocks, shown just above the closing banner. Add as many as you like; they alternate photo left / right.",
-        fields: [
-          {
-            key: "items",
-            label: "Sections",
-            kind: "list",
-            itemLabel: "section",
-            itemFields: [
-              text("title", "Title"),
-              area("text", "Text"),
-              img("image", "Photo (optional)"),
-              text("imageAlt", "Photo description (alt text)"),
-              text("buttonLabel", "Button text", "Leave empty for no button."),
-              link("buttonHref", "Button link — e.g. /my-new-page for a page created under Pages"),
-            ],
-          },
-        ],
-      },
-      {
-        key: "cta",
-        title: "Call to Action",
-        description: "Yellow “Ready for the Himalaya Holidays?” banner above the footer.",
-        fields: [
-          text("title", "Title"),
-          area("description", "Description"),
-          text("buttonLabel", "Button text"),
-          link("buttonHref", "Button link"),
-        ],
-      },
-    ],
-  },
-  {
-    key: "contact",
-    title: "Contact Us page",
-    description: "Headings, opening hours, contact labels, map text and the closing banner of the Contact Us page.",
-    path: "/contact",
-    sections: [
-      {
-        key: "seo",
-        title: "Search & browser title",
-        description: "The page title and description shown in Google results and browser tabs.",
-        fields: [text("title", "Page title"), area("description", "Meta description")],
-      },
-      {
-        key: "intro",
-        title: "Intro & opening hours",
-        description: "Heading, subtitle and the “We are Opened” list at the top of the page.",
-        fields: [
-          text("title", "Page heading"),
-          text("subtitle", "Subtitle"),
-          text("openedTitle", "Opening hours heading"),
-          { key: "openedItems", label: "Opening hours lines", kind: "list", itemLabel: "line", itemFields: [text("text", "Text")] },
-          text("salesTitle", "Sales heading"),
-          text("salesNote", "Note after the mobile number", "e.g. (24/7)"),
-        ],
-      },
-      {
-        key: "details",
-        title: "Contact details card",
-        description: "Labels of the navy card. The phone numbers, email and address themselves are edited in Global Settings.",
-        fields: [
-          text("companyName", "Company name above the card", "Leave empty to use the company name from Global Settings."),
-          text("addressLabel", "Address label"),
-          text("phoneLabel", "Phone label"),
-          text("mobileLabel", "Mobile label"),
-          text("emailLabel", "Email label"),
-          text("hoursLabel", "Opening hours label"),
-          text("hoursText", "Opening hours text"),
-        ],
-      },
-      {
-        key: "map",
-        title: "Map",
-        description: "The “Our Location” map.",
-        fields: [
-          text("title", "Heading"),
-          text("buttonLabel", "“Open in Maps” text"),
-          text("searchText", "Map search text", "Leave empty to search for the office address."),
-        ],
-      },
-      {
-        key: "cta",
-        title: "Call to Action",
-        description: "Yellow banner at the bottom of the page.",
-        fields: [text("title", "Title"), area("description", "Description"), text("buttonLabel", "Button text"), link("buttonHref", "Button link")],
-      },
-    ],
-  },
-  {
-    key: "affiliate",
-    title: "Affiliate Program page",
-    description: "Headings, paragraphs, form text and the closing banner of the Affiliate Program page.",
-    path: "/affiliate-program",
-    sections: [
-      {
-        key: "seo",
-        title: "Search & browser title",
-        description: "The page title and description shown in Google results and browser tabs.",
-        fields: [text("title", "Page title"), area("description", "Meta description")],
-      },
-      {
-        key: "intro",
-        title: "Page text",
-        description: "The page heading and the whole text of the page, written in the text editor (headings, bold, lists, links).",
-        fields: [
-          text("title", "Page heading"),
-          { key: "body", label: "Page text", kind: "richtext", hint: "Shown above the application form." },
-        ],
-      },
-      {
-        key: "form",
-        title: "Application form",
-        description: "Form heading, button text and the message shown after a successful submission.",
-        fields: [text("title", "Form heading"), text("submitLabel", "Submit button text"), area("successMessage", "Success message")],
-      },
-    ],
-  },
-  {
-    key: "webstories",
-    title: "Travel Web Stories page",
-    description: "The top photo and heading of the Nepal Travel Web Stories page. The story cards themselves are managed under Travel → Web Stories.",
-    path: "/travel-web-stories",
-    sections: [
-      {
-        key: "seo",
-        title: "Search & browser title",
-        description: "The page title and description shown in Google results and browser tabs.",
-        fields: [text("title", "Page title"), area("description", "Meta description")],
-      },
-      {
-        key: "hero",
-        title: "Top photo & heading",
-        description: "The wide thumbnail image at the top of the page and the page heading.",
-        fields: [
-          text("title", "Page heading"),
-          { key: "image", label: "Top image", kind: "image", hint: "Wide photo (about 16:7). Pick one from the media library or upload a new one." },
-          text("imageAlt", "Image description (alt text)"),
-        ],
-      },
-    ],
-  },
-  {
-    key: "about",
-    title: "About Us",
-    description: "Hero, company story, statistics, photos and the history timeline of the About Us page.",
-    path: "/company/about-us",
-    sections: [
-      SEO,
-      {
-        key: "hero",
-        title: "Top banner",
-        description: "Heading, subtitle and photo at the top of the page.",
-        fields: [text("title", "Heading"), area("subtitle", "Subtitle"), img("image", "Photo"), text("imageAlt", "Photo description (alt text)")],
-      },
-      {
-        key: "story",
-        title: "Who we are",
-        description: "The story text, photo collage, statistics band and photo strip.",
-        fields: [
-          text("label", "Small label"),
-          text("heading", "Heading"),
-          text("headingAccent", "Highlighted word(s) in the heading", "Shown in yellow italics."),
-          rich("body", "Story text"),
-          { key: "collage", label: "Photo collage (first photo is the wide one)", kind: "list", itemLabel: "photo", itemFields: [img("image", "Photo"), text("imageAlt", "Description (alt text)")] },
-          { key: "stats", label: "Statistics", kind: "list", itemLabel: "statistic", itemFields: [text("value", "Number"), text("label", "Label")] },
-          { key: "strip", label: "Photo strip", kind: "list", itemLabel: "photo", itemFields: [img("image", "Photo"), text("imageAlt", "Description (alt text)")] },
-        ],
-      },
-      {
-        key: "history",
-        title: "Our History",
-        description: "The timeline rows, each with a photo and text.",
-        fields: [
-          text("title", "Heading"),
-          text("titleAccent", "Highlighted word(s)", "Shown in yellow italics."),
-          {
-            key: "milestones",
-            label: "Milestones",
-            kind: "list",
-            itemLabel: "milestone",
-            itemFields: [text("year", "Years"), text("title", "Title"), img("image", "Photo"), text("imageAlt", "Photo description (alt text)"), rich("body", "Text")],
-          },
-        ],
-      },
-    ],
-  },
-  {
-    key: "team",
-    title: "Our Team",
-    description: "Banner, intro text and headings of the Our Team page. The team members are managed under Team in the sidebar.",
-    path: "/company/team",
-    sections: [
-      SEO,
-      {
-        key: "hero",
-        title: "Top banner",
-        description: "Heading, subtitle and photo at the top of the page.",
-        fields: [text("title", "Heading"), area("subtitle", "Subtitle"), img("image", "Photo"), text("imageAlt", "Photo description (alt text)")],
-      },
-      {
-        key: "intro",
-        title: "Intro",
-        description: "Label, heading, text and photo beside it.",
-        fields: [
-          text("label", "Small label"),
-          text("heading", "Heading"),
-          text("headingAccent", "Highlighted word(s)", "Shown in yellow italics."),
-          rich("body", "Intro text"),
-          img("image", "Photo"),
-          text("imageAlt", "Photo description (alt text)"),
-        ],
-      },
-      {
-        key: "grid",
-        title: "Team grid heading",
-        description: "Heading above the team members.",
-        fields: [text("heading", "Start of heading"), text("headingAccent", "Highlighted word(s)", "Shown in yellow italics."), text("headingEnd", "End of heading")],
       },
     ],
   },
@@ -509,139 +397,9 @@ export const PAGE_DEFS: PageDef[] = [
       },
     ],
   },
-  {
-    key: "plan",
-    title: "Plan Your Trip",
-    description: "Heading, introduction text (text editor) and form headings of the Plan Your Nepal Trip page.",
-    path: "/plan-your-trip",
-    sections: [
-      SEO,
-      {
-        key: "content",
-        title: "Heading & introduction",
-        description: "Page heading and the intro text above the form, written in the text editor.",
-        fields: [text("title", "Page heading"), rich("body", "Introduction text")],
-      },
-      {
-        key: "form",
-        title: "Form text",
-        description: "Section headings of the form, the button text and the message shown after sending.",
-        fields: [text("personalTitle", "First section heading"), text("tripTitle", "Second section heading"), text("submitLabel", "Submit button text"), area("successMessage", "Success message")],
-      },
-    ],
-  },
-  {
-    key: "wishlist",
-    title: "Wishlist",
-    description: "Heading and the “No saved trips yet” message of the Wishlist page.",
-    path: "/wishlist",
-    sections: [
-      {
-        key: "content",
-        title: "Heading & empty message",
-        description: "The page heading and what visitors see before they have saved any trip.",
-        fields: [
-          text("title", "Page heading"),
-          text("emptyTitle", "Empty-wishlist title"),
-          text("emptyText", "Empty-wishlist text"),
-          text("buttonLabel", "Link text"),
-          link("buttonHref", "Link address"),
-        ],
-      },
-    ],
-  },
-  proseDef("guided", "Why Guided Travel?", "/company/why-guided-travel", true),
-  proseDef("responsible", "Responsible Travel", "/company/responsible-travel", true),
-  (() => {
-    const page = proseDef("partner", "Partner with Us", "/company/partner-with-us", false, "Which enquiry forms appear below the text is set under “Enquiry forms”.");
-    const formToggle = (key: string, label: string): FieldDef => ({
-      key,
-      label,
-      kind: "select",
-      options: ["Show", "Hide"],
-      hint: "Leave on “Choose…” to show it (the default).",
-    });
-    page.sections.push({
-      key: "forms",
-      title: "Enquiry forms",
-      description:
-        "Choose which tabs of the enquiry form appear on the website. Hide all three (or switch this section off) to remove the form completely.",
-      fields: [
-        formToggle("brand", "Brand / Sponsor form"),
-        formToggle("creator", "Creator form"),
-        formToggle("agency", "Agency / Reseller form"),
-      ],
-    });
-    return page;
-  })(),
-  proseDef("terms", "Terms and Conditions", "/company/terms-and-conditions", false),
-  proseDef("privacy", "Privacy Policy", "/company/privacy-policy", false),
-  {
-    key: "footer",
-    title: "Footer",
-    description: "The footer shown on every page: newsletter, headings, tagline, payments and legal line.",
-    path: "/",
-    sections: [
-      {
-        key: "newsletter",
-        title: "Newsletter",
-        description: "The “Get travel deals” box at the top of the footer.",
-        fields: [
-          text("title", "Title"),
-          area("text", "Text"),
-          text("namePlaceholder", "Name field placeholder"),
-          text("emailPlaceholder", "Email field placeholder"),
-          text("buttonLabel", "Button text"),
-        ],
-      },
-      {
-        key: "columns",
-        title: "Link column headings",
-        description: "Headings above the link lists. The links themselves are edited under Menus.",
-        fields: [text("companyHeading", "Company column heading"), text("usefulLinksHeading", "Useful Links heading")],
-      },
-      {
-        key: "brand",
-        title: "Brand & background",
-        description: "Tagline under the logo, opening hours line, big faded name and background photo. Address, phone and email come from Global Settings.",
-        fields: [
-          text("tagline", "Tagline under the logo"),
-          text("openingHours", "Opening hours line"),
-          text("watermark", "Big faded brand name", "Leave empty to use the company name."),
-          { key: "backgroundImage", label: "Background photo", kind: "image" },
-        ],
-      },
-      {
-        key: "social",
-        title: "Social links",
-        description: "Heading of the social icons. The profile URLs are edited in Global Settings.",
-        fields: [text("heading", "Heading")],
-      },
-      {
-        key: "payments",
-        title: "Payments",
-        description: "The “We accept” payment methods strip.",
-        fields: [
-          text("heading", "Heading"),
-          { key: "image", label: "Payment methods image", kind: "image" },
-          text("imageAlt", "Image description (alt text)"),
-          link("href", "Link"),
-        ],
-      },
-      {
-        key: "legal",
-        title: "Legal line",
-        description: "Copyright wording, developer credit and registration numbers.",
-        fields: [
-          text("rightsText", "Rights text", "Shown after “© year company name.”"),
-          text("developedByLabel", "Developer credit label"),
-          text("developerName", "Developer name"),
-          link("developerUrl", "Developer link"),
-          text("registration", "Registration numbers"),
-        ],
-      },
-    ],
-  },
+  proseDef("terms", "Terms and Conditions", "/company/terms-and-conditions"),
+  proseDef("privacy", "Privacy Policy", "/company/privacy-policy"),
+  proseDef("refund", "Refund Policy", "/company/refund-policy"),
 ];
 
 /** Pages shown together under one card on the Page Content screen. */
@@ -657,8 +415,8 @@ export const PAGE_GROUPS: PageGroup[] = [
   {
     key: "company",
     title: "Company",
-    description: "Pages in the website's Company menu: About Us, Our Team, Legal Documents, Why Guided Travel, Responsible Travel, Partner with Us, Affiliate Program, Terms and Privacy.",
-    pages: ["about", "team", "legal", "guided", "responsible", "partner", "affiliate", "terms", "privacy"],
+    description: "Legal Documents, Terms and Conditions, Privacy Policy and Refund Policy.",
+    pages: ["legal", "terms", "privacy", "refund"],
   },
 ];
 

@@ -7,7 +7,7 @@ export const STAR_BULLETS =
 /** Placeholder shown inside a section that has no content yet. */
 export function EmptyNote({ children }: { children: ReactNode }) {
   return (
-    <p className="rounded-md border border-dashed border-[#c9d3e0] bg-[#f8fafc] p-6 text-[15px] text-brand-neutral-700">
+    <p className="rounded-md border border-dashed border-[#e9d9bd] bg-[#f8fafc] p-6 text-[15px] text-brand-neutral-700">
       {children}
     </p>
   );
@@ -34,7 +34,7 @@ export function SectionRow({
     <section id={id} className="grid gap-4 py-6 md:grid-cols-[170px_minmax(0,1fr)] md:gap-10">
       {/* On desktop the label (title + icon) stays pinned under the tab bar while its section scrolls, then leaves with it. */}
       <div className="md:sticky md:top-[var(--trip-sticky-top,150px)] md:self-start">
-        <h2 className="border-l-4 border-[#f8c028] pl-3 text-[22px] leading-tight font-medium text-brand-neutral-900">
+        <h2 className="border-l-4 border-[#c8962e] pl-3 text-[22px] leading-tight font-medium text-brand-neutral-900">
           {label}
         </h2>
         {icon ? <div className="mt-4 hidden pl-3 text-brand-neutral-700 md:block">{icon}</div> : null}

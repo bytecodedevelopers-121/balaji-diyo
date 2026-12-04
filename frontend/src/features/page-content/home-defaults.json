@@ -58,7 +58,7 @@
     "title": "Explore Nepal with Balaji Diyo Pvt. Ltd.",
     "bodyHtml": "<p><strong>Balaji Diyo Pvt. Ltd.</strong>, known simply as <strong>Balaji Diyo</strong>, is an independent, Kathmandu-based trekking, tour and travel company with <strong>over 20 years of experience</strong> in Nepal's tourism and hospitality industry. We specialize in trekking, hiking, tours, holidays, jungle safaris and climbing adventures across the Nepal Himalayas, and extend our travel services to Bhutan and Tibet.</p><p>Our best-selling holiday packages include the <strong>Everest Base Camp, Annapurna Base Camp, Manaslu Circuit, Langtang Valley, Annapurna Circuit, Kathmandu Tour, Pokhara Tour, Spirit of Nepal, Chitwan Safari</strong> and the <strong>Nepal Bhutan Tour</strong>.</p>",
     "buttonLabel": "Know More",
-    "buttonHref": "/company/about-us",
+    "buttonHref": "/about-us",
     "whyTitle": "Why Choose Us?",
     "whyItems": [
       { "title": "20+ Years Experienced Team", "body": "Our guides and trip planners have spent over two decades on the trails and in the villages of Nepal, so every itinerary is built on first-hand knowledge." },

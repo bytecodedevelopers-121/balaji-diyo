@@ -4,10 +4,7 @@ import { buildSitemapIndex, buildUrlSet, xmlResponse, type SitemapEntry } from "
 import { tripHref } from "@/lib/trip-href";
 import { getAllPackageSlugs } from "@/features/trips/api/get-package-slugs";
 import { getAllCategorySlugsWithPackages } from "@/features/trips/api/get-category-by-slug";
-import { getTrekkingRegions } from "@/features/trekking-regions/api/get-trekking-regions";
 import { getTeamMembers } from "@/features/team/api/get-team-members";
-import { getAttractions } from "@/features/attractions/api/get-attractions";
-import { getTrekkingRoutes } from "@/features/trekking-routes/api/get-trekking-routes";
 
 /**
  * Grouped sitemap: `/sitemap.xml` is an index pointing at one sitemap
@@ -24,9 +21,7 @@ export type SitemapGroupName =
   | "page"
   | "package"
   | "category"
-  | "team"
-  | "attraction"
-  | "map";
+  | "team";
 
 interface SitemapGroup {
   name: SitemapGroupName;
@@ -40,23 +35,23 @@ interface SitemapGroup {
  */
 const STATIC_PAGES: Array<{ path: string; priority: number }> = [
   { path: "/", priority: 1 },
-  { path: "/company/about-us", priority: 0.7 },
-  { path: "/company/why-guided-travel", priority: 0.7 },
-  { path: "/company/team", priority: 0.7 },
-  { path: "/company/legal-documents", priority: 0.6 },
-  { path: "/company/responsible-travel", priority: 0.6 },
-  { path: "/company/terms-and-conditions", priority: 0.6 },
-  { path: "/company/privacy-policy", priority: 0.4 },
-  { path: "/last-minute-trip-deals", priority: 0.7 },
-  { path: "/customize-trip", priority: 0.8 },
-  { path: "/volunteering-in-nepal", priority: 0.7 },
-  { path: "/company/partner-with-us", priority: 0.6 },
-  { path: "/compare-itineraries", priority: 0.7 },
+  { path: "/packages", priority: 0.7 },
+  { path: "/tours", priority: 0.7 },
+  { path: "/trekking", priority: 0.7 },
+  { path: "/expedition", priority: 0.7 },
+  { path: "/destinations", priority: 0.7 },
+  { path: "/gallery", priority: 0.7 },
+  { path: "/blog", priority: 0.7 },
+  { path: "/faq", priority: 0.7 },
+  { path: "/inquiry", priority: 0.7 },
+  { path: "/contact", priority: 0.7 },
   { path: "/reviews", priority: 0.7 },
-  { path: "/contact", priority: 0.6 },
-  { path: "/map", priority: 0.7 },
-  { path: "/trekking-routes-in-nepal", priority: 0.8 },
-  { path: "/attractions", priority: 0.7 },
+  { path: "/about-us", priority: 0.7 },
+  { path: "/company/team", priority: 0.7 },
+  { path: "/company/legal-documents", priority: 0.7 },
+  { path: "/company/terms-and-conditions", priority: 0.7 },
+  { path: "/company/privacy-policy", priority: 0.7 },
+  { path: "/company/refund-policy", priority: 0.7 },
 ];
 
 const withSlug = <T extends { slug: string | null }>(item: T): item is T & { slug: string } => Boolean(item.slug);
@@ -77,45 +72,16 @@ const GROUPS: SitemapGroup[] = [
       })),
   },
   {
-    // Trekking regions + real category-browse pages — both are landing
-    // pages that resolve through the flat `/<slug>` route.
+    // Category-browse pages resolve through the flat `/<slug>` route.
     name: "category",
-    entries: async () => {
-      const [regions, categorySlugs] = await Promise.all([getTrekkingRegions(), getAllCategorySlugsWithPackages()]);
-      const slugs = new Set([...regions.filter(withSlug).map((r) => r.slug), ...categorySlugs]);
-      return [...slugs].map((slug) => ({ path: `/${slug}`, priority: 0.7, changeFrequency: "weekly" as const }));
-    },
+    entries: async () =>
+      (await getAllCategorySlugsWithPackages()).map((slug) => ({ path: `/${slug}`, priority: 0.7, changeFrequency: "weekly" as const })),
   },
   {
     name: "team",
     entries: async () =>
       (await getTeamMembers()).filter(withSlug).map((member) => ({
         path: `/company/team/${member.slug}`,
-        priority: 0.5,
-        changeFrequency: "monthly" as const,
-      })),
-  },
-  {
-    name: "attraction",
-    entries: async () => {
-      const { regions } = await getAttractions();
-      // A place can appear under several regions — list each once.
-      const places = new Map(regions.flatMap((region) => region.places).filter(withSlug).map((p) => [p.id, p]));
-      return [...places.values()].map((place) => ({
-        path: `/attractions/${place.slug}`,
-        priority: 0.5,
-        changeFrequency: "monthly" as const,
-      }));
-    },
-  },
-  {
-    // Per-trip trek route maps (`/map/<slug>`), all in one perPage=100
-    // call — 48 real maps, and their bodies are small enough to stay
-    // under the data-cache limit (unlike blog's).
-    name: "map",
-    entries: async () =>
-      (await getTrekkingRoutes(1, 100)).items.filter(withSlug).map((route) => ({
-        path: `/map/${route.slug}`,
         priority: 0.5,
         changeFrequency: "monthly" as const,
       })),

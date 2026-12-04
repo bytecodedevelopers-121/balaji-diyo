@@ -1,66 +1,49 @@
 import type { Metadata } from "next";
-import { PageHero } from "@/components/sections/PageHero";
-import { TeamSection } from "@/components/sections/TeamSection";
-import { CtaSection } from "@/components/sections/CtaSection";
+import { Cta, Empty, PageHero } from "@/design/components/ui";
+import { getTeamMembers } from "@/features/team/api/get-team-members";
 import { buildMetadata } from "@/lib/seo/metadata";
-import { getPageSections, resolveSection } from "@/features/page-content/api";
-import { TEAM_DEFAULTS } from "@/features/page-content/company-defaults";
+import { Reveal } from "@/design/components/Reveal";
 
-export async function generateMetadata(): Promise<Metadata> {
-  const { content } = resolveSection(await getPageSections("team"), "seo", TEAM_DEFAULTS.seo);
-  return buildMetadata({ title: content.title, description: content.description, path: "/company/team" });
-}
+export const metadata: Metadata = buildMetadata({ title: "Our Team", description: "The people who plan and guide every journey.", path: "/company/team" });
 
-/**
- * Transcribed from design-references/our-team.png and
- * design-references/ourteamcss/team.txt — see PageHero and TeamSection
- * for each section's own source region/spec. CtaSection is reused
- * verbatim from the homepage/about-us/why-boundless-adventure pages
- * (same "Let's Plan Your Trip Together" block, confirmed pixel-for-pixel
- * against the reference).
- *
- * "/company/team" confirmed real legacy URL (direct from the user, 2026-08-18) —
- * same confirmed-real-URL status as about-us/why-boundless-adventure
- * (see navigation.ts), not a guess like the initial "/our-team" this page
- * launched at.
- */
 export default async function TeamPage() {
-  // Hero, intro text and photo, and the grid heading are editable in the admin (Page Content → Our Team);
-  // the team members themselves come from Team in the admin sidebar.
-  const sections = await getPageSections("team");
-  const hero = resolveSection(sections, "hero", TEAM_DEFAULTS.hero).content;
-  const intro = resolveSection(sections, "intro", TEAM_DEFAULTS.intro).content;
-  const grid = resolveSection(sections, "grid", TEAM_DEFAULTS.grid).content;
+  const members = (await getTeamMembers().catch(() => [])).sort((a, b) => a.positionOrder - b.positionOrder);
   return (
     <>
-      <PageHero
-        compact
-        // "Nepal" and "About" have no confirmed route of their own —
-        // same plain-text breadcrumb treatment as the about-us and
-        // why-boundless-adventure pages (see those pages' own comments).
-        breadcrumbs={[
-          { label: "Home", href: "/" },
-          { label: "Nepal" },
-          { label: "About" },
-          { label: hero.title },
-        ]}
-        title={hero.title}
-        subtitle={hero.subtitle}
-        // The design reference (our-team.png) shows a dusk/sunset version
-        // of this shot, but only as a flattened screenshot with the
-        // headline/breadcrumb already baked into the pixels — no clean
-        // export exists for it the way about-us/why-boundless-adventure
-        // each got a real separate hero photo. Reuses the homepage's own
-        // clean hero-poster.jpg (same Himalayan-peak-through-clouds
-        // subject) rather than ship a heavily blurred/degraded version of
-        // the sunset shot just to erase the ghosted duplicate text. Swap
-        // in a real clean export of the sunset photo here if one becomes
-        // available.
-        image={hero.image}
-        imageAlt={hero.imageAlt}
-      />
-      <TeamSection content={{ intro, grid }} />
-      <CtaSection />
+      <PageHero title="Our Team" sub="The people who plan, guide and look after every journey." crumb="Team" />
+      <section className="sec">
+        <div className="wrap">
+          <div className="tgrid g4">
+            {members.length ? (
+              members.map((m) => {
+                const card = (
+                  <>
+                    <div className="av">
+                      {m.photoUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={m.photoUrl} alt={m.fullName} loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: "inherit" }} />
+                      ) : (
+                        <b>{m.fullName.split(" ").map((w) => w[0]).join("").slice(0, 2)}</b>
+                      )}
+                    </div>
+                    <h3>{m.fullName}</h3>
+                    <p style={{ color: "var(--red)", fontWeight: 700, fontSize: ".9rem" }}>{m.position}</p>
+                    {m.memberEmail ? <p style={{ fontSize: ".8rem", marginTop: 6 }}>{m.memberEmail}</p> : null}
+                  </>
+                );
+                return m.slug ? (
+                  <Reveal key={m.id} href={`/company/team/${m.slug}`} className="card team tilt">{card}</Reveal>
+                ) : (
+                  <Reveal key={m.id} className="card team tilt">{card}</Reveal>
+                );
+              })
+            ) : (
+              <Empty>Team profiles are coming soon.</Empty>
+            )}
+          </div>
+        </div>
+      </section>
+      <Cta />
     </>
   );
 }

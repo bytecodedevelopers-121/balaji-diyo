@@ -1,95 +1,108 @@
 {
   "seo": {
     "title": "About Us",
-    "description": ""
+    "description": "Nepal DMC and Kailash Mansarovar organizer with offices in Nepal and India."
   },
   "hero": {
-    "title": "Built by a community.",
-    "subtitle": "We plan trips the way we'd want to travel — unhurried, honest, and a little off the usual path.",
-    "image": "/images/hero/hero-3.jpeg",
-    "imageAlt": "Sunrise turning the Everest summits gold"
+    "title": "About Us",
+    "subtitle": "Pilgrimage travel that makes your mind and soul light.",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3e/ManasarovarKailashPrayerFlags.jpg/1280px-ManasarovarKailashPrayerFlags.jpg",
+    "imageAlt": "Prayer flags at Lake Mansarovar with Mount Kailash"
   },
-  "story": {
-    "label": "Who we are",
-    "heading": "Trekking the Himalayas,",
-    "headingAccent": "together.",
-    "body": "<p>Balaji Diyo Pvt. Ltd. is a leading outbound and inbound tour and trekking company based in Kathmandu. We organize outbound tours to Tibet and Bhutan, alongside trekking and expedition trips through the Mount Everest region, Sagarmatha National Park, the Annapurna and Langtang regions, and Nepal's restricted areas.</p><p>We also arrange cultural tours, paragliding, and pilgrimage trips to explore Nepal's ancient heritage, always with an eye on ecological and environmental preservation. Sustainable, responsible tourism is the objective behind every Nepal, Tibet, and Bhutan package we run.</p>",
-    "collage": [
+  "who": {
+    "eyebrow": "Who we are",
+    "title": "Where devotion goes,",
+    "titleAccent": "we go",
+    "text": "Balaji Diyo Tours and Travels is a Nepal destination management company (DMC) and Kailash Mansarovar organizer, helping pilgrims and travellers across Nepal, Tibet and India. Our name carries the meaning of the diya – a small flame that lights a path.",
+    "items": [
       {
-        "image": "/images/hero/hero-2.jpeg",
-        "imageAlt": "Trekkers walking below Himalayan peaks and blooming rhododendrons"
+        "icon": "target",
+        "title": "Our Mission",
+        "text": "To make sacred and adventure travel safe, accessible and deeply meaningful, with transparent service for guests and partners."
       },
       {
-        "image": "/images/journey/climb.jpg",
-        "imageAlt": "A climber on a snow slope under a deep blue sky"
+        "icon": "eye",
+        "title": "Our Vision",
+        "text": "To be the most trusted pilgrimage and Himalayan travel company in South Asia."
       },
       {
-        "image": "/images/gallery/everest-5.jpg",
-        "imageAlt": "The golden spire of Swayambhunath stupa with prayer flags"
+        "icon": "history",
+        "title": "Our History",
+        "text": "Started in Nepal with a focus on yatra and now serving travellers and trade partners from Nepal and India."
       }
     ],
-    "stats": [
+    "image": "/design/d-trek.jpg",
+    "imageAlt": "On the trail in the Himalaya"
+  },
+  "banner": {
+    "title": "Leave the city behind; it’s time for a sacred journey",
+    "text": "We design every itinerary to be unhurried, safe and spiritually meaningful, so you can focus on darshan and peace of mind.",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4f/Annapurna_Base_Camp_%289%29.JPG/1280px-Annapurna_Base_Camp_%289%29.JPG",
+    "imageAlt": "Annapurna from Base Camp",
+    "videoUrl": ""
+  },
+  "stats": {
+    "items": []
+  },
+  "why": {
+    "eyebrow": "Why choose us",
+    "title": "Faith is at the heart",
+    "titleAccent": "of our work",
+    "text": "A pilgrimage should feel like a blessing from the very first step. Our team plans around rituals, altitude and comfort for every guest.",
+    "items": [
       {
-        "value": "1992",
-        "label": "Guiding the Himalayas begins"
+        "icon": "mountain",
+        "title": "Kailash Mansarovar Specialists",
+        "text": "A dedicated organizer, with elder-friendly, ritual-aware planning."
       },
       {
-        "value": "2010",
-        "label": "Balaji Diyo founded"
+        "icon": "users",
+        "title": "Experienced Local Guides",
+        "text": "Offices in Nepal and India, close to you before, during and after the journey."
       },
       {
-        "value": "3",
-        "label": "Countries: Nepal, Tibet, Bhutan"
+        "icon": "shield",
+        "title": "Transparent Support",
+        "text": "Clear pricing and add-ons, a B2B partner program and 24/7 trip support."
       }
     ],
-    "strip": [
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2c/2023_January_night_aarti_at_Pashupatinath_Temple%2C_Kathmandu_02.jpg/1280px-2023_January_night_aarti_at_Pashupatinath_Temple%2C_Kathmandu_02.jpg",
+    "imageAlt": "Evening aarti at Pashupatinath"
+  },
+  "photos": {
+    "items": [
       {
-        "image": "/images/gallery/everest-1.jpg",
-        "imageAlt": "A trekker on a mountain path with snowy peaks behind"
+        "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/44/Boudha_Stupa_2018_04.jpg/1280px-Boudha_Stupa_2018_04.jpg",
+        "imageAlt": "Boudhanath Stupa"
       },
       {
-        "image": "/images/gallery/everest-2.jpg",
-        "imageAlt": "A trekker looking over a deep blue mountain lake"
+        "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fa/Muktinath_Temple_%281%29.jpg/1280px-Muktinath_Temple_%281%29.jpg",
+        "imageAlt": "Muktinath Temple"
       },
       {
-        "image": "/images/gallery/everest-3.jpg",
-        "imageAlt": "A group of trekkers walking toward the mountains"
+        "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1f/Pashupatinath_Temple-2020.jpg/1280px-Pashupatinath_Temple-2020.jpg",
+        "imageAlt": "Pashupatinath Temple, Kathmandu"
       },
       {
-        "image": "/images/journey/trek.jpg",
-        "imageAlt": "Himalayan peaks above a rocky stream with prayer flags"
+        "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/11/Pokhara%2C_Phewa_Lake%2C_Nepal.jpg/1280px-Pokhara%2C_Phewa_Lake%2C_Nepal.jpg",
+        "imageAlt": "Phewa Lake, Pokhara"
       },
       {
-        "image": "/images/trips/featured-annapurna-trek.jpg",
-        "imageAlt": "Annapurna peaks rising above the trail"
+        "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6f/Namche_Bazaar_from_above%2C_Nepal.jpg/1280px-Namche_Bazaar_from_above%2C_Nepal.jpg",
+        "imageAlt": "Namche Bazaar"
+      },
+      {
+        "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4f/Mayadevi_Temple_Lumbini_front_view.jpg/1280px-Mayadevi_Temple_Lumbini_front_view.jpg",
+        "imageAlt": "Mayadevi Temple, Lumbini"
       }
     ]
   },
-  "history": {
-    "title": "Our",
-    "titleAccent": "History",
-    "milestones": [
-      {
-        "year": "1992 – 2008",
-        "title": "Guiding the Himalayas",
-        "image": "/images/gallery/everest-4.jpg",
-        "imageAlt": "Two trekkers on a green mountain slope",
-        "body": "<p>Dambar Khadka, who would go on to found Balaji Diyo Pvt. Ltd., spent these years leading trekkers through the Himalayas as a guide for an established trekking company, building the on-the-ground experience in Nepal's trails, terrain, and local customs the company still runs on today.</p>"
-      },
-      {
-        "year": "2008 – 2010",
-        "title": "Working Independently",
-        "image": "/images/hero/hero-4.jpeg",
-        "imageAlt": "Ama Dablam rising above a ridge",
-        "body": "<p>He struck out on his own as a freelance guide, continuing to lead trips through Nepal while building the relationships and reputation that would soon become the foundation of his own company.</p>"
-      },
-      {
-        "year": "2010 – Present",
-        "title": "Founding Balaji Diyo Pvt. Ltd.",
-        "image": "/images/cta/gokyo-lake-yak-wide.jpg",
-        "imageAlt": "Gokyo lake and the Himalayas",
-        "body": "<p>Drawing on nearly two decades in the field, Dambar Khadka founded Balaji Diyo Pvt. Ltd. with a team of fellow field experts, turning that guiding and freelance experience into a company focused on the traveler's satisfaction.</p><p>The company built early partnerships with hotels including Yak &amp; Yeti, Annapurna, Shangri-La, and Malla, and grew its team of field staff and tour leaders. Starting from a small space with three countries as trip destinations, it has continued expanding its reach ever since.</p>"
-      }
-    ]
+  "cta": {
+    "title": "Plan your sacred journey with us",
+    "text": "Tell us your dates and group size – we reply with a tailored itinerary.",
+    "buttonLabel": "Send Inquiry",
+    "buttonHref": "/inquiry",
+    "secondButtonLabel": "Contact Us",
+    "secondButtonHref": "/contact"
   }
 }

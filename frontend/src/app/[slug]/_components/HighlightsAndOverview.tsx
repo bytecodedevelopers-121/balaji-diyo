@@ -76,13 +76,13 @@ export function HighlightsAndOverview({ trip }: { trip: PackageDetail }) {
   return (
     <div className="flex flex-col">
       <SectionRow id="trip-facts" label="Trip Facts" icon={<FileText aria-hidden="true" className="size-14" strokeWidth={1} />}>
-        <div className="rounded-md border border-[#4f98bf] bg-white p-6 sm:p-8">
+        <div className="rounded-md border border-[#c8962e] bg-white p-6 sm:p-8">
           <dl className="grid grid-cols-1 gap-x-4 gap-y-6 min-[420px]:grid-cols-2 sm:grid-cols-3 sm:gap-x-8 sm:gap-y-8">
             {headlineFacts(trip.quickFacts).map((fact) => {
               const Icon = FACT_ICONS[fact.icon];
               return (
                 <div key={fact.label} className="flex min-w-0 items-center gap-3 sm:gap-4">
-                  <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[#4f98bf] sm:size-12">
+                  <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[#c8962e] sm:size-12">
                     {Icon ? <Icon className="size-5 text-white sm:size-6" /> : null}
                   </span>
                   <div className="min-w-0">

@@ -1,18 +1,6 @@
 /**
- * Design-token foundation, sourced from the approved Figma foundation
- * boards and the component audit in docs/figma-design-audit.md (file
- * tClntpewa7VwaYU4sbo2cj).
- *
- * FIDELITY RULE: every value below is copied verbatim from an approved
- * foundation board or a sampled Figma node. Nothing here has been
- * merged, renamed away, or visually normalized without approval —
- * including deliberately-kept near duplicates and component-specific
- * recipes. Where a naming decision avoids a technical collision, that
- * is called out inline; it does not change any value.
- *
- * Homepage sections are NOT implemented yet (out of scope for this
- * pass) — nothing in src/components/sections consumes these tokens
- * yet. This file only establishes the foundation.
+ * Design tokens. Brand colours follow the design template (index.html):
+ * red #e21e26, gold #c8962e / #f0cd76, deep gold text #9a6f12.
  */
 
 @theme inline {
@@ -47,29 +35,29 @@
    * 500 were already present from the earlier component-sampling audit
    * and match exactly; the rest are new.
    */
-  --color-primary-100: #f5fcfe;
-  --color-primary-200: #c4edfd;
-  --color-primary-300: #75d5fa;
-  --color-primary-400: #09b4f6;
-  --color-primary-500: #078cbf;
-  --color-primary-600: #067ba7;
-  --color-primary-700: #056d94;
-  --color-primary-800: #045e80;
-  --color-primary-900: #034c68;
-  --color-primary-1000: #02364a;
+  --color-primary-100: #fff5f5;
+  --color-primary-200: #fcd5d7;
+  --color-primary-300: #f59a9e;
+  --color-primary-400: #ec4a51;
+  --color-primary-500: #e21e26;
+  --color-primary-600: #c4161e;
+  --color-primary-700: #a81219;
+  --color-primary-800: #8a0f15;
+  --color-primary-900: #6b0b10;
+  --color-primary-1000: #4a070b;
 
   /* Secondary / accent (Figma "Primary/secondary") */
-  --color-secondary-500: #f7841e;
+  --color-secondary-500: #f07c28;
 
   /* Logo emblem palette (sampled from public/images/brand/logo.png):
      deep sky/river blue (darkened from the emblem sky), sky blue, leaf green, sun yellow. */
-  --color-logo-navy: #0b6a99;
-  --color-logo-navy-dark: #064a70;
-  --color-logo-sky: #00b8e8;
+  --color-logo-navy: #c4161e;
+  --color-logo-navy-dark: #8a0f15;
+  --color-logo-sky: #e21e26;
   --color-logo-green: #38b050;
-  --color-logo-sun: #f8c028;
+  --color-logo-sun: #f0cd76;
   /* Page background: warm cream, matching the footer. */
-  --color-site-bg: #faf5ee;
+  --color-site-bg: #ffffff;
 
   /*
    * Neutral (Figma "Neutral/*"). Namespaced as brand-neutral-* rather
@@ -101,8 +89,8 @@
    * divide usage anywhere), so this is a safe single-token change
    * rather than a per-file sweep. Flag to whoever next re-syncs this
    * file from Figma, since the source board still says hex 383838. */
-  --color-brand-neutral-900: #1f1f1f;
-  --color-brand-neutral-1000: #050505;
+  --color-brand-neutral-900: #3d2f14;
+  --color-brand-neutral-1000: #1f1607;
 
   /*
    * Success / Error / Info / Disabled — full 100–1000 (100–200 for
@@ -321,5 +309,5 @@
   --border-card-testimonial: 1px solid #c4edfd; /* Primary/200 — testimonial card */
   --border-card-contact: 1px solid rgba(247, 132, 30, 0.4); /* Secondary @40% — contact form card */
   --border-badge-glass: 1px solid rgba(255, 255, 255, 0.8); /* glass photo-overlay tag */
-  --border-tab-active: 1px solid #078cbf; /* Primary/500, bottom-only — active gallery tab */
+  --border-tab-active: 1px solid #e21e26; /* Primary/500, bottom-only — active gallery tab */
 }

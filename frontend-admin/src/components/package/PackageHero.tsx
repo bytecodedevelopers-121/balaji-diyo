@@ -48,8 +48,7 @@ export function PackageHero({ pkg }: { pkg: Package }) {
             <h2 className="font-display text-2xl leading-tight font-bold sm:text-3xl">{pkg.title}</h2>
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <Badge label={pkg.isActive ? "Published" : "Hidden"} variant={pkg.isActive ? "green" : "gray"} />
-              {pkg.isPopular && <Badge label="Best Seller" variant="yellow" />}
-              {pkg.isFeatured && <Badge label="Featured" variant="blue" />}
+              {pkg.isPopular && <Badge label="Sacred Journey" variant="yellow" />}
             </div>
           </div>
 
