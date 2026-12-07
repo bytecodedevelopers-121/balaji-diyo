@@ -51,23 +51,13 @@ const CostCategoriesPage = lazy(() => import("@/pages/content/cost-categories/Co
 const CompanyDocumentsPage = lazy(() => import("@/pages/content/company-documents/CompanyDocumentsPage"));
 const CreateCompanyDocumentPage = lazy(() => import("@/pages/content/company-documents/CreateCompanyDocumentPage"));
 const CompanyDocumentDetailPage = lazy(() => import("@/pages/content/company-documents/CompanyDocumentDetailPage"));
-const ServicesPage = lazy(() => import("@/pages/content/services/ServicesPage"));
-const CreateServicePage = lazy(() => import("@/pages/content/services/CreateServicePage"));
-const ServiceDetailPage = lazy(() => import("@/pages/content/services/ServiceDetailPage"));
 const TestimonialsPage = lazy(() => import("@/pages/content/testimonials/TestimonialsPage"));
 const CreateTestimonialPage = lazy(() => import("@/pages/content/testimonials/CreateTestimonialPage"));
 const TestimonialDetailPage = lazy(() => import("@/pages/content/testimonials/TestimonialDetailPage"));
 const TripInfosPage = lazy(() => import("@/pages/content/trip-infos/TripInfosPage"));
-const StoryAuthorsPage = lazy(() => import("@/pages/content/story-authors/StoryAuthorsPage"));
-const StoriesPage = lazy(() => import("@/pages/content/stories/StoriesPage"));
-const DestinationsAdminPage = lazy(() => import("@/pages/content/site-content/SiteContentPage").then((m) => ({ default: m.DestinationsAdminPage })));
-const TravelGuidesAdminPage = lazy(() => import("@/pages/content/site-content/SiteContentPage").then((m) => ({ default: m.TravelGuidesAdminPage })));
-const TourTypesAdminPage = lazy(() => import("@/pages/content/tour-types/TourTypesPage").then((m) => ({ default: m.TourTypesAdminPage })));
-const RegionsAdminPage = lazy(() => import("@/pages/content/tour-types/TourTypesPage").then((m) => ({ default: m.RegionsAdminPage })));
-const WebStoriesAdminPage = lazy(() => import("@/pages/content/site-content/SiteContentPage").then((m) => ({ default: m.WebStoriesAdminPage })));
-const CreateStoryPage = lazy(() => import("@/pages/content/stories/CreateStoryPage"));
-const StoryDetailPage = lazy(() => import("@/pages/content/stories/StoryDetailPage"));
-const LastMinuteDealsPage = lazy(() => import("@/pages/content/last-minute/LastMinuteDealsPage"));
+const DestinationsPage = lazy(() => import("@/pages/content/destinations/DestinationsPage"));
+const DestinationDetailPage = lazy(() => import("@/pages/content/destinations/DestinationDetailPage"));
+const TourTypesPage = lazy(() => import("@/pages/content/tour-types/TourTypesPage"));
 const PackagesPage = lazy(() => import("@/pages/content/packages/PackagesPage"));
 const TripMapsPage = lazy(() => import("@/pages/content/trip-maps/TripMapsPage"));
 const CreateTripMapPage = lazy(() => import("@/pages/content/trip-maps/CreateTripMapPage"));
@@ -77,8 +67,6 @@ const PackageDetailPage = lazy(() => import("@/pages/content/packages/PackageDet
 const BookingsPage = lazy(() => import("@/pages/content/bookings/BookingsPage"));
 const CustomBookingsPage = lazy(() => import("@/pages/content/custom-bookings/CustomBookingsPage"));
 const PaymentsPage = lazy(() => import("@/pages/content/payments/PaymentsPage"));
-const MenuTypesPage = lazy(() => import("@/pages/content/menu-types/MenuTypesPage"));
-const MenuItemsPage = lazy(() => import("@/pages/content/menu-items/MenuItemsPage"));
 const PageContentPage = lazy(() => import("@/pages/content/page-content/PageContentPage"));
 const PageGroupPage = lazy(() => import("@/pages/content/page-content/PageGroupPage"));
 const PageSectionsPage = lazy(() => import("@/pages/content/page-content/PageSectionsPage"));
@@ -243,13 +231,10 @@ export const router = createBrowserRouter([
               {
                 element: <PermissionRoute permission="read:service" />,
                 children: [
-                  { path: "services", element: withSuspense(<ServicesPage />) },
-                  { path: "services/:id", element: withSuspense(<ServiceDetailPage />) },
                 ],
               },
               {
                 element: <PermissionRoute permission="create:service" />,
-                children: [{ path: "services/create", element: withSuspense(<CreateServicePage />) }],
               },
 
               {
@@ -269,16 +254,10 @@ export const router = createBrowserRouter([
                 children: [
                   { path: "trip-infos", element: withSuspense(<TripInfosPage />) },
                   { path: "cost-categories", element: withSuspense(<CostCategoriesPage />) },
-                  { path: "story-authors", element: withSuspense(<StoryAuthorsPage />) },
-                  { path: "stories", element: withSuspense(<StoriesPage />) },
-                  { path: "destinations", element: withSuspense(<DestinationsAdminPage />) },
-                  { path: "travel-guides", element: withSuspense(<TravelGuidesAdminPage />) },
-                  { path: "web-stories", element: withSuspense(<WebStoriesAdminPage />) },
-                  { path: "tour-types", element: withSuspense(<TourTypesAdminPage />) },
-                  { path: "regions", element: withSuspense(<RegionsAdminPage />) },
-                  { path: "stories/:id", element: withSuspense(<StoryDetailPage />) },
+                  { path: "destinations", element: withSuspense(<DestinationsPage />) },
+                  { path: "destinations/:id", element: withSuspense(<DestinationDetailPage />) },
+                  { path: "tour-types", element: withSuspense(<TourTypesPage />) },
                   { path: "packages", element: withSuspense(<PackagesPage />) },
-                  { path: "last-minute-deals", element: withSuspense(<LastMinuteDealsPage />) },
                   { path: "packages/:id", element: withSuspense(<PackageDetailPage />) },
                   { path: "trip-maps", element: withSuspense(<TripMapsPage />) },
                   { path: "trip-maps/:id", element: withSuspense(<TripMapDetailPage />) },
@@ -287,7 +266,6 @@ export const router = createBrowserRouter([
               {
                 element: <PermissionRoute permission="create:travel" />,
                 children: [
-                  { path: "stories/create", element: withSuspense(<CreateStoryPage />) },
                   { path: "packages/create", element: withSuspense(<CreatePackagePage />) },
                   { path: "trip-maps/create", element: withSuspense(<CreateTripMapPage />) },
                 ],
@@ -308,8 +286,6 @@ export const router = createBrowserRouter([
               {
                 element: <PermissionRoute permission="read:menu" />,
                 children: [
-                  { path: "menu-types", element: withSuspense(<MenuTypesPage />) },
-                  { path: "menu-items/:typeId", element: withSuspense(<MenuItemsPage />) },
                 ],
               },
               {

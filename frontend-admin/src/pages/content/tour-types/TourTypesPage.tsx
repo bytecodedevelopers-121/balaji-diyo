@@ -7,7 +7,6 @@ import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Drawer } from "@/components/ui/Drawer";
 import { Input } from "@/components/ui/Input";
-import { Select } from "@/components/ui/Select";
 import { Textarea } from "@/components/ui/Textarea";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -25,26 +24,21 @@ import { COMPANY_INFO } from "@/constants";
 import { TOUR_TYPE_MARKER, isBuiltInTourType, isTourType, slugify, tourTypeLabel } from "@/lib/tourTypes";
 import type { Category } from "@/types/category";
 
-type Mode = "tour-type" | "region";
-
 interface FormState {
   title: string;
   slug: string;
   description: string;
-  parentId: string;
   isActive: boolean;
 }
 
-const emptyForm = (parentId = ""): FormState => ({ title: "", slug: "", description: "", parentId, isActive: true });
+const emptyForm = (): FormState => ({ title: "", slug: "", description: "", isActive: true });
 
 /**
- * Admin page for tour types (the "1. Tour type" choices on a package) and for the regions
- * created under a tour type. Both are stored as destination categories, so they get a public
- * browse page at /<slug> like every other category.
+ * Admin page for tour types (the "Type" choices on a package). They are stored as destination
+ * categories, so each has a public browse page at /<slug> like every other category.
  */
-function TourTaxonomyPage({ mode }: { mode: Mode }) {
-  const isRegion = mode === "region";
-  const noun = isRegion ? "Region" : "Tour Type";
+export default function TourTypesPage() {
+  const noun = "Tour Type";
   const canCreate = usePermission("create:category");
   const canEdit = usePermission("update:category");
   const canDelete = usePermission("delete:category");
@@ -58,7 +52,7 @@ function TourTaxonomyPage({ mode }: { mode: Mode }) {
 
   useEffect(() => {
     document.title = `${noun}s | ${COMPANY_INFO.name} Admin`;
-  }, [noun]);
+  }, []);
 
   const { data: typesData } = useCategoryTypes({ perPage: 100 });
   const destinationTypeId = (typesData?.data.items ?? []).find((t) => t.key === "destination")?.id;
@@ -66,11 +60,7 @@ function TourTaxonomyPage({ mode }: { mode: Mode }) {
   const { data, isLoading, isError, isFetching, refetch } = useCategories({ typeId: destinationTypeId, perPage: 200 });
   const all = useMemo(() => data?.data.items ?? [], [data]);
   const tourTypes = useMemo(() => all.filter(isTourType), [all]);
-  const tourTypeIds = useMemo(() => new Set(tourTypes.map((t) => t.id)), [tourTypes]);
-  const rows = useMemo(
-    () => (isRegion ? all.filter((c) => c.parentId && tourTypeIds.has(c.parentId)) : tourTypes),
-    [all, isRegion, tourTypes, tourTypeIds],
-  );
+  const rows = tourTypes;
 
   const create = useCreateCategory();
   const update = useSafeMutation({
@@ -83,8 +73,8 @@ function TourTaxonomyPage({ mode }: { mode: Mode }) {
     setError(null);
     setForm(
       row
-        ? { title: row.title, slug: row.slug ?? "", description: row.description ?? "", parentId: row.parentId ?? "", isActive: row.isActive }
-        : emptyForm(isRegion ? (tourTypes[0]?.id ?? "") : ""),
+        ? { title: row.title, slug: row.slug ?? "", description: row.description ?? "", isActive: row.isActive }
+        : emptyForm(),
     );
     setSlugTouched(!!row);
     setTarget(row);
@@ -96,7 +86,6 @@ function TourTaxonomyPage({ mode }: { mode: Mode }) {
     setError(null);
     if (!form.title.trim()) return setError("Title is required.");
     if (!form.slug.trim()) return setError("Slug is required.");
-    if (isRegion && !form.parentId) return setError("Choose the tour type this region belongs to.");
     const onError = (err: unknown) => setError(getErrorMessage(err));
 
     if (target) {
@@ -108,7 +97,6 @@ function TourTaxonomyPage({ mode }: { mode: Mode }) {
             slug: form.slug.trim(),
             description: form.description,
             isActive: form.isActive,
-            ...(isRegion ? { parentId: form.parentId } : {}),
           },
         },
         { onSuccess: close, onError },
@@ -122,7 +110,7 @@ function TourTaxonomyPage({ mode }: { mode: Mode }) {
           description: form.description || undefined,
           isActive: form.isActive,
           typeId: destinationTypeId,
-          ...(isRegion ? { parentId: form.parentId } : { extraField1: TOUR_TYPE_MARKER }),
+          extraField1: TOUR_TYPE_MARKER,
         },
         { onSuccess: close, onError },
       );
@@ -130,16 +118,9 @@ function TourTaxonomyPage({ mode }: { mode: Mode }) {
   };
 
   const columns: DataTableColumn<Category>[] = [
-    { key: "title", header: noun, render: (c) => (isRegion ? c.title : tourTypeLabel(c)) },
-    ...(isRegion
-      ? [{ key: "tourType", header: "Tour type", render: (c: Category) => { const p = tourTypes.find((t) => t.id === c.parentId); return p ? tourTypeLabel(p) : "—"; } }]
-      : []),
+    { key: "title", header: noun, render: (c) => tourTypeLabel(c) },
     { key: "slug", header: "Slug", render: (c) => c.slug ?? "—" },
-    {
-      key: "regions",
-      header: isRegion ? "Packages" : "Regions",
-      render: (c) => String(isRegion ? (c.packageCount ?? 0) : all.filter((r) => r.parentId === c.id).length),
-    },
+    { key: "packages", header: "Packages", render: (c) => String(c.packageCount ?? 0) },
     {
       key: "isActive",
       header: "Status",
@@ -197,18 +178,8 @@ function TourTaxonomyPage({ mode }: { mode: Mode }) {
       >
         <div className="space-y-4">
           {error && <Alert variant="error" message={error} onClose={() => setError(null)} />}
-          {isRegion && (
-            <Select
-              label="Tour type"
-              required
-              value={form.parentId}
-              onChange={(e) => setForm((f) => ({ ...f, parentId: e.target.value }))}
-              placeholder="Choose a tour type"
-              options={tourTypes.map((t) => ({ value: t.id, label: tourTypeLabel(t) }))}
-            />
-          )}
           <Input
-            label={isRegion ? "Region name" : "Tour type name"}
+            label="Tour type name"
             required
             value={form.title}
             onChange={(e) => {
@@ -251,7 +222,3 @@ function TourTaxonomyPage({ mode }: { mode: Mode }) {
     </div>
   );
 }
-
-export const TourTypesAdminPage = () => <TourTaxonomyPage mode="tour-type" />;
-export const RegionsAdminPage = () => <TourTaxonomyPage mode="region" />;
-export default TourTypesAdminPage;

@@ -22,23 +22,30 @@ export interface PhotoItem {
   imageAlt: string;
 }
 
+export interface AboutFeature {
+  icon: string;
+  title: string;
+  text: string;
+}
+
+export interface AboutSplit extends PhotoItem {
+  eyebrow: string;
+  title: string;
+  titleAccent: string;
+  text: string;
+  items: AboutFeature[];
+}
+
 export interface AboutContent {
   seo: SeoContent;
-  hero: { title: string; subtitle: string; image: string; imageAlt: string };
-  story: {
-    label: string;
-    heading: string;
-    headingAccent: string;
-    body: string;
-    collage: PhotoItem[];
-    stats: { value: string; label: string }[];
-    strip: PhotoItem[];
-  };
-  history: {
-    title: string;
-    titleAccent: string;
-    milestones: { year: string; title: string; image: string; imageAlt: string; body: string }[];
-  };
+  hero: PhotoItem & { title: string; subtitle: string };
+  who: AboutSplit;
+  banner: PhotoItem & { title: string; text: string; videoUrl: string };
+  /** Empty shows the automatic numbers (packages, destinations, offices, support). */
+  stats: { items: { value: string; label: string }[] };
+  why: AboutSplit;
+  photos: { items: PhotoItem[] };
+  cta: { title: string; text: string; buttonLabel: string; buttonHref: string; secondButtonLabel: string; secondButtonHref: string };
 }
 
 export interface TeamContent {

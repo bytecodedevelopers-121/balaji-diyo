@@ -270,54 +270,6 @@ async function seedSuperAdminUser(roleId: string) {
   return user;
 }
 
-async function seedHomepageServices() {
-  await prisma.serviceSectionConfig.upsert({
-    where: { id: "homepage-services" },
-    update: {},
-    create: {
-      id: "homepage-services",
-      eyebrow: "Services",
-      heading: "Everything We Take Care of",
-      introduction:
-        "From the first email to the final descent, every part of your journey is planned, permitted, and personally guided.",
-    },
-  });
-
-  await prisma.service.upsert({
-    where: { id: "service-adventure-tourism" },
-    update: {},
-    create: {
-      id: "service-adventure-tourism",
-      title: "Adventure Tourism",
-      description:
-        "Spectacular trekking experiences to iconic destinations like Everest Base Camp and Annapurna Circuit, as well as off-the-beaten-path adventures. Expert guides, top-notch equipment, and meticulous planning ensure unforgettable and safe hiking experiences in the Himalayas.",
-      secondaryDescription:
-        "Spectacular trekking experiences to iconic destinations like Everest Base Camp and Annapurna Circuit, as well as off-the-beaten-path adventures. Expert guides, top-notch equipment, and meticulous planning ensure unforgettable and safe hiking experiences in the Himalayas.",
-      imageUrl: "/images/services/adventure-tourism.jpg",
-      ctaLabel: "Know More",
-      ctaUrl: "/about-us",
-      sortOrder: 1,
-      isActive: true,
-    },
-  });
-}
-
-// The two menus the public site reads by key (`GET /menu-items/tree/by-key/:key`). Without these rows
-// that endpoint answers 404 "Menu type not found"; the site then falls back to its built-in menus.
-async function seedMenuTypes() {
-  for (const menuType of [
-    { key: "main_menu", name: "Main Menu" },
-    { key: "footer_menu", name: "Footer Menu" },
-  ]) {
-    await prisma.menuType.upsert({
-      where: { key: menuType.key },
-      update: {},
-      create: menuType,
-    });
-  }
-  console.log("✅ Menu types: main_menu, footer_menu");
-}
-
 // ══════════════════════════════════════════════════════════════════════════════
 // MAIN
 // ══════════════════════════════════════════════════════════════════════════════
@@ -327,18 +279,10 @@ async function main() {
 
   await prisma.$connect();
 
-  // `--menu-types-only` creates just the two menu types, leaving every other table (users included) alone.
-  if (process.argv.includes("--menu-types-only")) {
-    await seedMenuTypes();
-    return;
-  }
-
   const permissions = await seedPermissions();
   const superAdminRole = await seedSuperAdminRole(permissions);
   await seedSuperAdminUser(superAdminRole.id);
   await seedB2BStaffRoles(permissions);
-  await seedHomepageServices();
-  await seedMenuTypes();
 
   console.log("\n--- Login Credentials ---");
   console.log("SuperAdmin → superadmin@example.local / SuperAdmin@1234");

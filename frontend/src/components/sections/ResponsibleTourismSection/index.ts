@@ -1,1 +1,0 @@
-export { ResponsibleTourismSection } from "./ResponsibleTourismSection";

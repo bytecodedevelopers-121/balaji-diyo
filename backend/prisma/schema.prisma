@@ -1488,26 +1488,6 @@ model ContactMessage {
   @@map("contact_messages")
 }
 
-// Birthday greeting emails (lead booker only). `email` is always stored
-// lowercased. The (email, year) unique key is what makes the daily job safe
-// to re-run (e.g. the startup catch-up) without double-sending.
-model BirthdayGreetingSent {
-  id     String   @id @default(cuid())
-  email  String
-  year   Int
-  sentAt DateTime @default(now())
-
-  @@unique([email, year])
-  @@map("birthday_greetings_sent")
-}
-
-model BirthdayOptOut {
-  email     String   @id
-  createdAt DateTime @default(now())
-
-  @@map("birthday_optouts")
-}
-
 // ==================== SITE CONTENT (formerly hardcoded in the frontend) ====================
 
 model Destination {

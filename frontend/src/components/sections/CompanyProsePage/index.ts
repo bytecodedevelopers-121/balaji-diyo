@@ -1,1 +1,0 @@
-export { CompanyProsePage } from "./CompanyProsePage";

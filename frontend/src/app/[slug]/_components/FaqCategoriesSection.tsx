@@ -28,13 +28,13 @@ export function FaqCategoriesSection({ trip }: { trip: PackageDetail }) {
         <div className="mt-6 flex flex-col gap-6">
           {trip.faqCategories.map((group) => (
             <div key={group.category}>
-              <h4 className="text-[24px] leading-tight font-medium text-[#0b6a99]">{group.category}</h4>
+              <h4 className="text-[24px] leading-tight font-medium text-[#c4161e]">{group.category}</h4>
               <div className="mt-4 flex flex-col gap-3">
                 {group.questions.map((item, index) => {
                   const key = `${group.category}:${item.question}`;
                   const isOpen = openQuestions.includes(key);
                   return (
-                    <div key={key} className="overflow-hidden rounded-[29px] bg-[#e1eef6]">
+                    <div key={key} className="overflow-hidden rounded-[29px] bg-[#fdf0dd]">
                       <button
                         type="button"
                         onClick={() => toggleQuestion(key)}

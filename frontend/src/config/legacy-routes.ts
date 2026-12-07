@@ -66,45 +66,27 @@ export interface LegacyRedirect {
   permanent: boolean;
 }
 
-/**
- * "/trekking-routes-map-of-nepal" → "/map" (2026-09-03, explicit user
- * direction — the URL itself, not the page content, was the ask: "the
- * url should be /map"). Not from the audit process above — this one's a
- * direct rename of a route this app itself owns, not a legacy-site URL
- * being reverse-engineered — but still redirected rather than dropped,
- * since "/trekking-routes-map-of-nepal" was itself a confirmed-real
- * legacy URL (found verbatim in boundless.sql) that external links/
- * search-engine indexing may already point at. Covers the listing page
- * and every one of its own "/[slug]" detail pages via `:slug*` (zero or
- * one segment — Next's `redirects()` needs the param named to use it in
- * `destination`, and `*` rather than a bare param keeps a trailing slash
- * on the base path itself from erroring on a missing capture).
- */
 export const legacyRedirects: LegacyRedirect[] = [
-  { source: "/trekking-routes-map-of-nepal", destination: "/map", permanent: true },
-  {
-    source: "/trekking-routes-map-of-nepal/:slug*",
-    destination: "/map/:slug*",
-    permanent: true,
-  },
+  // Pages removed with the 2026-12 redesign point at their closest replacement.
+  { source: "/trekking-routes-map-of-nepal/:slug*", destination: "/trekking", permanent: false },
+  { source: "/map/:slug*", destination: "/trekking", permanent: false },
+  { source: "/trekking-routes-in-nepal", destination: "/trekking", permanent: false },
+  { source: "/destination/:slug", destination: "/destinations", permanent: false },
+  { source: "/customize-trip", destination: "/inquiry", permanent: false },
+  { source: "/plan-your-trip", destination: "/inquiry", permanent: false },
+  { source: "/plan-with-us", destination: "/inquiry", permanent: false },
 ];
 
-/** Company pages moved under "/company/" (2026-11, direct request: "/company/about-us"); the old top-level URLs keep working. */
+/** Company pages moved under "/company/"; the old top-level URLs keep working. About Us stays at "/about-us". */
 const COMPANY_PAGES = [
-  "about-us",
   "team",
 ];
 
 legacyRedirects.push(
+  { source: "/company/about-us", destination: "/about-us", permanent: false },
   { source: "/privacy-policy", destination: "/company/privacy-policy", permanent: true },
   { source: "/booking-terms-and-conditions", destination: "/company/terms-and-conditions", permanent: true },
   { source: "/company/booking-terms-and-conditions", destination: "/company/terms-and-conditions", permanent: true },
-  { source: "/become-a-partner", destination: "/company/partner-with-us", permanent: true },
-  { source: "/company/become-a-partner", destination: "/company/partner-with-us", permanent: true },
-  { source: "/responsible-tourism", destination: "/company/responsible-travel", permanent: true },
-  { source: "/company/responsible-tourism", destination: "/company/responsible-travel", permanent: true },
-  { source: "/why-boundless-adventure", destination: "/company/why-guided-travel", permanent: true },
-  { source: "/company/why-boundless-adventure", destination: "/company/why-guided-travel", permanent: true },
   { source: "/company-documents", destination: "/company/legal-documents", permanent: true },
   { source: "/company/company-documents", destination: "/company/legal-documents", permanent: true },
   ...COMPANY_PAGES.flatMap((page) => [

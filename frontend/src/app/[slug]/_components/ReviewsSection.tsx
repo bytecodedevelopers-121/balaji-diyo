@@ -24,7 +24,7 @@ function ReviewCard({ review }: { review: PackageDetail["reviews"][number] }) {
           <BadgeCheck aria-hidden="true" className="absolute -top-1 -right-1 size-4 fill-[#12805c] text-white" />
         </span>
         <div className="text-right text-[11px] text-brand-neutral-700">
-          <span className="flex justify-end gap-0.5 text-[#f8c028]" role="img" aria-label={`Rated ${review.rating} out of 5`}>
+          <span className="flex justify-end gap-0.5 text-[#c8962e]" role="img" aria-label={`Rated ${review.rating} out of 5`}>
             {Array.from({ length: review.rating }).map((_, index) => (
               <StarIcon key={index} className="size-3.5" />
             ))}
@@ -51,8 +51,7 @@ function ReviewCard({ review }: { review: PackageDetail["reviews"][number] }) {
 /**
  * "<Trip> Review" — heading with the Travelers' Choice badge, a pale panel
  * of review cards (four at a time, "Load More" for the rest), and the
- * review-platform badges underneath. Video reviews follow in their own
- * section (see `VideoReviewsSection`).
+ * review-platform badges underneath.
  */
 export function ReviewsSection({ trip }: { trip: PackageDetail }) {
   const [visible, setVisible] = useState(PAGE_SIZE);
@@ -77,7 +76,7 @@ export function ReviewsSection({ trip }: { trip: PackageDetail }) {
         are genuine feedback from our previous customers.
       </p>
 
-      <div className="mt-5 rounded-sm bg-[#dcebf3] p-6 sm:p-8">
+      <div className="mt-5 rounded-sm bg-[#fbeedb] p-6 sm:p-8">
         {trip.reviews.length === 0 ? (
           <EmptyNote>Reviews for this trip will be added soon.</EmptyNote>
         ) : (
@@ -91,7 +90,7 @@ export function ReviewsSection({ trip }: { trip: PackageDetail }) {
           <button
             type="button"
             onClick={() => setVisible((count) => count + PAGE_SIZE)}
-            className="mt-6 rounded-pill border border-[#f8c028] bg-white px-5 py-2 text-[12px] font-medium text-brand-neutral-900 transition-colors hover:bg-[#fdf3d6]"
+            className="mt-6 rounded-pill border border-[#c8962e] bg-white px-5 py-2 text-[12px] font-medium text-brand-neutral-900 transition-colors hover:bg-[#fdf3d6]"
           >
             Load More →
           </button>

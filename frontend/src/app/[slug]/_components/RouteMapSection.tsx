@@ -50,7 +50,7 @@ export function RouteMapSection({ trip }: { trip: PackageDetail }) {
   const directionsUrl = stops.length > 0 ? `https://www.google.com/maps/dir/${stops.map((stop) => `${stop.lat},${stop.lng}`).join("/")}` : undefined;
 
   return (
-    <div id="map" className="grid gap-8 rounded-md bg-[#dcebf3] p-6 sm:p-8 min-[1280px]:grid-cols-[minmax(0,1fr)_minmax(0,440px)]">
+    <div id="map" className="grid gap-8 rounded-md bg-[#fbeedb] p-6 sm:p-8 min-[1280px]:grid-cols-[minmax(0,1fr)_minmax(0,440px)]">
       <div className="min-w-0">
         <h3 className="text-[26px] leading-tight font-medium text-brand-neutral-900">{trip.title} Outline Itinerary and Map</h3>
         <ul className="mt-4 flex flex-col gap-2.5 text-[16px] leading-snug text-brand-neutral-900">
@@ -70,7 +70,7 @@ export function RouteMapSection({ trip }: { trip: PackageDetail }) {
           <div className="mt-4 flex flex-wrap gap-3">
             <Link
               href="/customize-trip"
-              className="inline-flex items-center gap-2 rounded-pill bg-[#f8c028] px-5 py-2.5 text-[14px] font-medium text-logo-navy-dark transition-opacity hover:opacity-90"
+              className="inline-flex items-center gap-2 rounded-pill bg-[#c8962e] px-5 py-2.5 text-[14px] font-medium text-logo-navy-dark transition-opacity hover:opacity-90"
             >
               <FilePenLine aria-hidden="true" className="size-4" />
               Customize My Trip
@@ -89,7 +89,7 @@ export function RouteMapSection({ trip }: { trip: PackageDetail }) {
       </div>
 
       <div className="min-w-0 self-start rounded-md bg-white px-5 shadow-card-soft">
-          <details name="route-panel" open className="group border-b border-[#e3e8ee] last:border-b-0">
+          <details name="route-panel" open className="group border-b border-[#f3e8d6] last:border-b-0">
               <summary className={SUMMARY_CLASS}>
                 <MapPin aria-hidden="true" className="size-6 text-brand-neutral-600" strokeWidth={1.5} />
                 Route Map

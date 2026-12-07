@@ -55,21 +55,6 @@ export class MediaService {
       });
     }
 
-    // Animated WebP for video reviews (folder "videos"): keep the file byte-for-byte so it still animates.
-    if (mimetype === 'image/webp' && folderPath === 'videos') {
-      const diskFilename = `${randomUUID()}.webp`;
-      const { path: savedPath } = await this.filesService.savePublicRaw(buffer, `${folderPath}/${diskFilename}`);
-      return this.repository.create({
-        fullName: originalFilename || diskFilename,
-        fullPath: savedPath,
-        altText: altText ?? null,
-        mime: 'image/webp',
-        extension: 'webp',
-        width: null,
-        height: null,
-      });
-    }
-
     const diskFilename = `${randomUUID()}.webp`;
     const storagePath = `${folderPath}/${diskFilename}`;
 

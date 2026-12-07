@@ -1,105 +1,258 @@
-import { Reveal } from "@/components/animation/Reveal";
-import { HeroSection } from "@/components/sections/HeroSection";
-import { BestSellersSection } from "@/components/sections/BestSellersSection";
-import { UpcomingTripsSection } from "@/components/sections/UpcomingTripsSection";
-import { FeaturedToursSection } from "@/components/sections/FeaturedToursSection";
-import { ExploreNepalSection } from "@/components/sections/ExploreNepalSection";
-import { ClientReviewsSection } from "@/components/sections/ClientReviewsSection";
-import { WebStoriesSection } from "@/components/sections/WebStoriesSection";
-import { FaqGuidedSection } from "@/components/sections/FaqGuidedSection";
-import { TravelNewsSection } from "@/components/sections/TravelNewsSection";
-import { AssociatedWithSection } from "@/components/sections/AssociatedWithSection";
-import { CustomSections } from "@/components/sections/CustomSections";
-import { CtaSection } from "@/components/sections/CtaSection";
+import Link from "next/link";
+import { getCatalog, getDestinations, packagesFor } from "@/design/catalog";
+import { COMPANY } from "@/design/company";
+import { DESIGN_DESTINATIONS } from "@/design/destinations";
+import { BlogCard } from "@/design/components/BlogCard";
+import { DestinationSlider } from "@/design/components/DestinationSlider";
+import { SacredJourney } from "@/design/components/SacredJourney";
+import { HeroSearch } from "@/design/components/HeroSearch";
+import { HeroSlides } from "@/design/components/HeroSlides";
+import { PackageCard } from "@/design/components/PackageCard";
+import { ReviewCards } from "@/design/components/ReviewCards";
+import { Icon, SectionTitle } from "@/design/components/ui";
+import {
+  BLESSING_DEFAULTS,
+  BLOG_DEFAULTS,
+  DESTINATIONS_DEFAULTS,
+  FEATURED_DEFAULTS,
+  HERO_DEFAULTS,
+  MARQUEE_DEFAULTS,
+  PARTNERS_DEFAULTS,
+  REVIEWS_DEFAULTS,
+  SACRED_DEFAULTS,
+  WHY_DEFAULTS,
+  iconName,
+} from "@/design/home-content";
 import { getPageSections, resolveSection } from "@/features/page-content/api";
-import { HOME_DEFAULTS } from "@/features/page-content/home-defaults";
+import { getBlogs } from "@/features/blogs/api/get-blogs";
+import { getTestimonials } from "@/features/testimonials/api/get-testimonials";
+import { tripHref } from "@/lib/trip-href";
+import { Reveal } from "@/design/components/Reveal";
 
-/**
- * Temporary homepage. No page-level metadata export — it inherits the
- * root layout's default title/description/OG for "/". Section order
- * mirrors the Figma section boundaries; each section is currently a
- * neutral placeholder pending the real design pass.
- *
- * (2026-09-22: "Most Popular Journeys" (`PopularTripsSection` below)
- * shows the *featured* pool and "Trips"/"The 2026/27 Lineup"
- * a typo. A same-day pass first tried giving "Most Popular Journeys"
- * its own `isPopular` data plus a brand-new "Featured Trips" section
- * above it, but that added a section that was never asked for;
- * corrected per direct feedback to instead just swap which existing
- * section reads which pool, keeping both titles/positions as they
- * own comments for the data-source reasoning on each side.)
- */
 export default async function HomePage() {
-  // Every section's copy, images and links are editable in the admin (Page Content → Home);
-  // a section the admin switched off is skipped, and missing fields fall back to the built-in defaults.
+  // Every section is edited in the admin: Page Content → Home Page. An emptied optional field hides that part.
   const sections = await getPageSections("home");
-  const hero = resolveSection(sections, "hero", HOME_DEFAULTS.hero);
-  const bestSellers = resolveSection(sections, "bestSellers", HOME_DEFAULTS.bestSellers);
-  const upcomingTrips = resolveSection(sections, "upcomingTrips", HOME_DEFAULTS.upcomingTrips, ["noteTitle", "noteBody"]);
-  const featuredTours = resolveSection(sections, "featuredTours", HOME_DEFAULTS.featuredTours);
-  const exploreNepal = resolveSection(sections, "exploreNepal", HOME_DEFAULTS.exploreNepal);
-  const clientReviews = resolveSection(sections, "clientReviews", HOME_DEFAULTS.clientReviews);
-  const webStories = resolveSection(sections, "webStories", HOME_DEFAULTS.webStories);
-  const faqGuided = resolveSection(sections, "faqGuided", HOME_DEFAULTS.faqGuided);
-  const travelNews = resolveSection(sections, "travelNews", HOME_DEFAULTS.travelNews);
-  const associatedWith = resolveSection(sections, "associatedWith", HOME_DEFAULTS.associatedWith);
-  const customSections = resolveSection(sections, "customSections", HOME_DEFAULTS.customSections);
-  const cta = resolveSection(sections, "cta", HOME_DEFAULTS.cta);
+  const hero = resolveSection(sections, "hero", HERO_DEFAULTS, ["badge", "headlineLine2", "description", "popularLabel"]);
+  const marquee = resolveSection(sections, "marquee", MARQUEE_DEFAULTS);
+  const sacredSection = resolveSection(sections, "sacred", SACRED_DEFAULTS, ["eyebrow"]);
+  const featuredSection = resolveSection(sections, "featured", FEATURED_DEFAULTS, ["eyebrow", "titleAccent", "text", "buttonLabel"]);
+  const places = resolveSection(sections, "destinations", DESTINATIONS_DEFAULTS, ["eyebrow", "titleAccent", "text", "buttonLabel"]);
+  const voices = resolveSection(sections, "reviews", REVIEWS_DEFAULTS, ["eyebrow", "titleAccent"]);
+  const blog = resolveSection(sections, "blog", BLOG_DEFAULTS, ["eyebrow", "titleAccent"]);
+
+  const [packages, blogs, testimonials] = await Promise.all([
+    getCatalog(),
+    getBlogs({ perPage: blog.content.count }).then((r) => r.items).catch(() => []),
+    getTestimonials().then((r) => r.items).catch(() => []),
+  ]);
+  // The slider shows the design's destinations; getDestinations returns those first, in the same order.
+  const destinations = (await getDestinations(packages)).slice(0, DESIGN_DESTINATIONS.length);
+  const featured = [...packages].sort((a, b) => Number(b.isFeatured) - Number(a.isFeatured)).slice(0, featuredSection.content.count);
+  const kailash = packages.find((p) => p.slug.startsWith("kailash"));
+  const kailashHref = kailash ? tripHref(kailash.slug) : "/inquiry";
+  // The packages ticked for the "Sacred Journey" slider; with none ticked, the Kailash yatra alone.
+  const ticked = packages.filter((p) => p.isSacred).sort((a, b) => a.sacredOrder - b.sacredOrder);
+  const sacred = ticked.length ? ticked : kailash ? [kailash] : [];
+  const reviews = [...testimonials].sort((a, b) => Number(Boolean(b.isFeatured)) - Number(Boolean(a.isFeatured))).slice(0, voices.content.count);
+
+  const why = resolveSection(sections, "why", WHY_DEFAULTS, ["titleAccent", "captionSmall", "captionTitle"]);
+  const blessing = resolveSection(sections, "blessing", BLESSING_DEFAULTS, ["titleAccent", "buttonLabel"]);
+  const partners = resolveSection(sections, "partners", PARTNERS_DEFAULTS, ["titleAccent", "buttonLabel", "secondButtonLabel"]);
+  const words = marquee.content.items.filter((x) => x.text);
+  const ownStats = why.content.stats.filter((x) => x.value);
+  const stats = ownStats.length
+    ? ownStats
+    : [
+        ...(packages.length ? [{ value: String(packages.length), label: "Travel packages" }] : []),
+        { value: String(DESIGN_DESTINATIONS.length), label: "Destinations" },
+        { value: String(COMPANY.offices.length), label: "Offices" },
+        { value: "24/7", label: "Support" },
+      ];
 
   return (
     <>
-      {hero.isActive && (
-        <Reveal variant="hero">
-          <HeroSection content={hero.content} />
-        </Reveal>
-      )}
-      {bestSellers.isActive && <BestSellersSection content={bestSellers.content} />}
-      {upcomingTrips.isActive && (
-        <Reveal variant="rows" targets="tbody tr">
-          <UpcomingTripsSection content={upcomingTrips.content} />
-        </Reveal>
-      )}
-      {featuredTours.isActive && (
-        <Reveal variant="stagger-soft" targets="ul > li">
-          <FeaturedToursSection content={featuredTours.content} />
-        </Reveal>
-      )}
-      {exploreNepal.isActive && (
-        <Reveal variant="auto">
-          <ExploreNepalSection content={exploreNepal.content} />
-        </Reveal>
-      )}
-      {clientReviews.isActive && (
-        <Reveal variant="stagger-up" targets="ul > li">
-          <ClientReviewsSection content={clientReviews.content} />
-        </Reveal>
-      )}
-      {webStories.isActive && (
-        <Reveal variant="stagger-up" targets="ul > li">
-          <WebStoriesSection content={webStories.content} />
-        </Reveal>
-      )}
-      {faqGuided.isActive && (
-        <Reveal variant="auto">
-          <FaqGuidedSection content={faqGuided.content} />
-        </Reveal>
-      )}
-      {travelNews.isActive && (
-        <Reveal variant="stagger-left" targets="ul > li">
-          <TravelNewsSection content={travelNews.content} />
-        </Reveal>
-      )}
-      {associatedWith.isActive && (
-        <Reveal variant="zoom">
-          <AssociatedWithSection content={associatedWith.content} />
-        </Reveal>
-      )}
-      {customSections.isActive && <CustomSections content={customSections.content} />}
-      {cta.isActive && (
-        <Reveal variant="auto">
-          <CtaSection content={cta.content} />
-        </Reveal>
-      )}
+      {hero.isActive ? (
+        <section id="hero">
+          <HeroSlides images={hero.content.images.map((x) => x.image).filter(Boolean)} />
+          <div className="hx-wrap wrap">
+            <div className="hero-copy hx-copy">
+              {hero.content.badge ? <div className="hero-deva hx-tag">{hero.content.badge}</div> : null}
+              <h1>
+                <span className="l"><span>{hero.content.headlineLine1}</span></span>
+                <span className="l"><span className="g">{hero.content.headlineLine2}</span></span>
+              </h1>
+              <p className="hero-sub">{hero.content.description}</p>
+              <HeroSearch
+                packages={packages.map(({ id, slug, title, region, summary, image, days, durationType, price, categories }) => ({
+                  id, slug, title, region, summary, image, days, durationType, price, categories,
+                }))}
+              />
+              <div className="hx-quick">
+                <span>{hero.content.popularLabel}</span>
+                {hero.content.links.filter((x) => x.label).map((x, i) => <Link key={i} href={x.href || kailashHref}>{x.label}</Link>)}
+              </div>
+            </div>
+            <div className="bell2">
+              <svg width="0" height="0" style={{ position: "absolute" }} aria-hidden="true">
+                <defs>
+                  <clipPath id="bellclip" clipPathUnits="objectBoundingBox">
+                    <path d="M0 1 C.07 1 .1 .96 .12 .86 C.14 .62 .13 .4 .21 .22 C.28 .08 .39 .02 .5 .02 C.61 .02 .72 .08 .79 .22 C.87 .4 .86 .62 .88 .86 C.9 .96 .93 1 1 1Z" />
+                  </clipPath>
+                </defs>
+              </svg>
+              <div className="bell-glass" />
+              <svg className="bell-line" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                <path d="M0 100 C7 100 10 94 12 84 C14 62 17 36 26 18 C33 6 41 2 50 2 C59 2 67 6 74 18 C83 36 86 62 88 84 C90 94 93 100 100 100Z" fill="none" stroke="#e9bc5a" strokeWidth="2.5" vectorEffect="non-scaling-stroke" />
+              </svg>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={hero.content.logo} alt="Balaji Diyo Tours and Travels – Nepal DMC | B2B Deal" />
+            </div>
+          </div>
+        </section>
+      ) : null}
+
+      {marquee.isActive && words.length ? (
+        <div className="marq">
+          <div>{[0, 1].flatMap((n) => words.map((w, i) => <span key={`${n}-${i}`}>{w.text}</span>))}</div>
+        </div>
+      ) : null}
+
+      {sacredSection.isActive && sacred.length ? (
+        <section className="sec dark" id="kfeat">
+          <div className="wrap">
+            <Reveal>
+              <SacredJourney packages={sacred} eyebrow={sacredSection.content.eyebrow} />
+            </Reveal>
+          </div>
+        </section>
+      ) : null}
+
+      {featuredSection.isActive && featured.length ? (
+        <section className="sec">
+          <div className="wrap">
+            <SectionTitle eyebrow={featuredSection.content.eyebrow} lead={featuredSection.content.text}>
+              {featuredSection.content.title} <em>{featuredSection.content.titleAccent}</em>
+            </SectionTitle>
+            <div className="tgrid g3" style={{ marginTop: 44, perspective: 1200 }}>
+              {featured.map((p) => <PackageCard key={p.id} pkg={p} />)}
+            </div>
+            <div className="center" style={{ marginTop: 40 }}>
+              {featuredSection.content.buttonLabel ? <Link className="btn red" href={featuredSection.content.buttonHref}>{featuredSection.content.buttonLabel}</Link> : null}
+            </div>
+          </div>
+        </section>
+      ) : null}
+
+      {places.isActive ? (
+        <section className="sec dark">
+          <div className="wrap">
+            <SectionTitle eyebrow={places.content.eyebrow} lead={places.content.text}>
+              {places.content.title} <em>{places.content.titleAccent}</em>
+            </SectionTitle>
+            <DestinationSlider counts={destinations.map((d) => packagesFor(packages, d).length)} />
+            {places.content.buttonLabel ? (
+              <div className="center"><Link className="btn ghost" href={places.content.buttonHref}>{places.content.buttonLabel}</Link></div>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
+
+      {why.isActive ? (
+        <section className="sec whyx2">
+          <div className="wrap">
+            <div className="wx">
+              <Reveal className="wxl">
+                <div className="wxcard">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={why.content.image} alt={why.content.imageAlt} loading="lazy" />
+                  <div className="wxcap"><small>{why.content.captionSmall}</small><h4>{why.content.captionTitle}</h4></div>
+                </div>
+                <div className="wxst">
+                  {stats.map((x, i) => <div key={i}><b>{x.value}</b><span>{x.label}</span></div>)}
+                </div>
+              </Reveal>
+              <Reveal className="wxr d1">
+                <div className="eyebrow">{why.content.eyebrow}</div>
+                <h2 className="title">{why.content.title} <em>{why.content.titleAccent}</em></h2>
+                <p className="wxlead" style={{ whiteSpace: "pre-line" }}>{why.content.text}</p>
+                <div className="wxlist">
+                  {why.content.items.filter((x) => x.title).map((x, i) => (
+                    <Reveal key={i} className={`wxi d${Math.min(i, 3)}`}>
+                      <div className="wxic"><Icon name={iconName(x.icon)} /></div>
+                      <div><h3>{x.title}</h3><p>{x.text}</p></div>
+                    </Reveal>
+                  ))}
+                </div>
+              </Reveal>
+            </div>
+          </div>
+        </section>
+      ) : null}
+
+      {voices.isActive && reviews.length ? (
+        <section className="sec voices pcx">
+          <div className="wrap">
+            <SectionTitle eyebrow={voices.content.eyebrow}>{voices.content.title} <em>{voices.content.titleAccent}</em></SectionTitle>
+            <ReviewCards reviews={reviews} />
+          </div>
+        </section>
+      ) : null}
+
+      {blog.isActive && blogs.length ? (
+        <section className="sec">
+          <div className="wrap">
+            <SectionTitle eyebrow={blog.content.eyebrow}>{blog.content.title} <em>{blog.content.titleAccent}</em></SectionTitle>
+            <div className="tgrid g3" style={{ marginTop: 36 }}>{blogs.map((b) => <BlogCard key={b.id} post={b} />)}</div>
+          </div>
+        </section>
+      ) : null}
+
+      {blessing.isActive ? (
+        <section className="sec" style={{ background: "var(--cream2)" }}>
+          <div className="wrap split">
+            <Reveal className="">
+              <div className="photo-frame tilt">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={blessing.content.image} alt={blessing.content.imageAlt} loading="lazy" />
+              </div>
+            </Reveal>
+            <Reveal className="d1">
+              <div className="eyebrow">{blessing.content.eyebrow}</div>
+              <h2 className="title">{blessing.content.title} <em>{blessing.content.titleAccent}</em></h2>
+              <p className="lead">{blessing.content.text}</p>
+              <ul className="hl" style={{ margin: "22px 0" }}>
+                {blessing.content.points.filter((x) => x.text).map((x, i) => <li key={i}>{x.text}</li>)}
+              </ul>
+              {blessing.content.buttonLabel ? <Link className="btn red" href={blessing.content.buttonHref}>{blessing.content.buttonLabel}</Link> : null}
+            </Reveal>
+          </div>
+        </section>
+      ) : null}
+
+      {partners.isActive ? (
+        <section className="sec">
+          <div className="wrap split rev">
+            <Reveal className="">
+              <div className="eyebrow">{partners.content.eyebrow}</div>
+              <h2 className="title">{partners.content.title} <em>{partners.content.titleAccent}</em></h2>
+              <p className="lead">{partners.content.text}</p>
+              <ul className="hl" style={{ margin: "22px 0" }}>
+                {partners.content.points.filter((x) => x.text).map((x, i) => <li key={i}>{x.text}</li>)}
+              </ul>
+              <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+                {partners.content.buttonLabel ? <Link className="btn red" href={partners.content.buttonHref}>{partners.content.buttonLabel}</Link> : null}
+                {partners.content.secondButtonLabel ? <Link className="btn ghost" href={partners.content.secondButtonHref}>{partners.content.secondButtonLabel}</Link> : null}
+              </div>
+            </Reveal>
+            <Reveal className="d1">
+              <div className="photo-frame tilt">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={partners.content.image} alt={partners.content.imageAlt} loading="lazy" />
+              </div>
+            </Reveal>
+          </div>
+        </section>
+      ) : null}
     </>
   );
 }

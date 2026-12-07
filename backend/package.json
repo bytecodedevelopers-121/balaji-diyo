@@ -4,6 +4,7 @@
   "description": "Backend API for the Boundless travel platform",
   "main": "index.js",
   "scripts": {
+    "db:transfer": "node scripts/migrate-database.js",
     "dev": "ts-node-dev --respawn --transpile-only src/server.ts",
     "build": "prisma generate && tsc",
     "start": "node dist/server.js",
@@ -12,6 +13,7 @@
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:studio": "prisma studio",
+    "seed:design": "ts-node -O \"{\\\"module\\\":\\\"CommonJS\\\"}\" prisma/seed-design.ts",
     "seed:content": "ts-node -O \"{\\\"module\\\":\\\"CommonJS\\\"}\" prisma/seed-content.ts",
     "seed:page-sections": "ts-node -O \"{\\\"module\\\":\\\"CommonJS\\\"}\" prisma/seed-page-sections.ts",
     "seed:trips": "ts-node -O \"{\\\"module\\\":\\\"CommonJS\\\"}\" prisma/seed-trips.ts",

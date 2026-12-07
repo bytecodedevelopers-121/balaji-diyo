@@ -3,7 +3,10 @@
 // Public files are served as plain static files at /files/public/*.
 // Private files are fetched via the authenticated API at /api/files/private/*.
 
-const FILE_BASE_URL = import.meta.env.VITE_FILE_BASE_URL as string;
+// Without VITE_FILE_BASE_URL the files are on the API server: the API address without its /api suffix.
+const FILE_BASE_URL =
+  (import.meta.env.VITE_FILE_BASE_URL as string | undefined) ||
+  ((import.meta.env.VITE_API_URL as string | undefined) ?? "").replace(/\/api\/?$/, "");
 
 // Storage path builders (no extension — the server appends .webp for images
 // after sharp compression).

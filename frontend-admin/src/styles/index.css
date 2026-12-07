@@ -1,11 +1,11 @@
 @import "tailwindcss";
 
 @theme {
-  /* Same Merriweather lettering as the public site. */
-  --font-sans: "Merriweather", "Plus Jakarta Sans", Georgia, serif;
-  --font-display: "Merriweather", Georgia, serif;
+  /* Same Inter lettering as the public site. */
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
 
-  /* Balaji Diyo brand palette: lotus red, temple gold, deep night (from balaji-diyo-website.html). */
+  /* Balaji Diyo brand palette: lotus red, temple gold, deep night (from the website design template, index.html). */
   --color-brand-navy: #170406;
   --color-brand-surface: #2a0a0d;
   --color-brand-teal: #c8962e;

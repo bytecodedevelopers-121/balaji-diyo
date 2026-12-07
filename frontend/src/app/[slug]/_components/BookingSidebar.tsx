@@ -89,12 +89,12 @@ export function BookingSidebar({ trip }: { trip: PackageDetail }) {
         }
       />
       <aside style={{ top: stickyTop }} className="md:sticky">
-        <div className="overflow-hidden rounded-md bg-[#064a70] text-white shadow-card-strong">
+        <div className="overflow-hidden rounded-md bg-[#8a0f15] text-white shadow-card-strong">
           <div className="px-6 pt-6 pb-5">
             <p className="text-[19px]">Price from</p>
             <p className="mt-1 text-[28px] leading-none font-semibold">US${trip.priceFrom.toLocaleString()}</p>
             <a href="#departures" className="mt-3 inline-flex items-center gap-2 text-[15px] underline underline-offset-4">
-              <span aria-hidden="true" className="grid size-5 place-items-center rounded-full bg-[#f8c028] text-[12px] font-bold text-logo-navy-dark italic">
+              <span aria-hidden="true" className="grid size-5 place-items-center rounded-full bg-[#c8962e] text-[12px] font-bold text-logo-navy-dark italic">
                 i
               </span>
               Join Upcoming Trips
@@ -107,9 +107,9 @@ export function BookingSidebar({ trip }: { trip: PackageDetail }) {
                 Group Discount Price
                 <span aria-hidden="true">−</span>
               </div>
-              <ul className="border-t border-[#cfe3ef]">
+              <ul className="border-t border-[#f6e2c4]">
                 {trip.costTiers.map((tier) => (
-                  <li key={tier.groupSize} className="flex items-center justify-between border-b border-[#cfe3ef] py-3 text-[16px] last:border-b-0">
+                  <li key={tier.groupSize} className="flex items-center justify-between border-b border-[#f6e2c4] py-3 text-[16px] last:border-b-0">
                     <span>{tier.groupSize}</span>
                     <span>US${tier.pricePerPerson.toLocaleString()}</span>
                   </li>
@@ -122,21 +122,21 @@ export function BookingSidebar({ trip }: { trip: PackageDetail }) {
         <div className="mt-6 flex flex-col gap-3">
           <a
             href="#departures"
-            className="rounded-sm bg-[#f8c028] px-6 py-4 text-center text-[19px] font-medium text-logo-navy-dark transition-opacity hover:opacity-90"
+            className="rounded-sm bg-[#c8962e] px-6 py-4 text-center text-[19px] font-medium text-logo-navy-dark transition-opacity hover:opacity-90"
           >
             Join Upcoming Departure
           </a>
           <button
             type="button"
             onClick={goToBookingPage}
-            className="rounded-sm bg-[#064a70] px-6 py-4 text-[19px] font-medium text-white transition-opacity hover:opacity-90"
+            className="rounded-sm bg-[#8a0f15] px-6 py-4 text-[19px] font-medium text-white transition-opacity hover:opacity-90"
           >
             Check Availability
           </button>
           <button
             type="button"
             onClick={openEnquiry}
-            className="rounded-sm bg-[#4f98bf] px-6 py-4 text-[19px] font-medium text-white transition-opacity hover:opacity-90"
+            className="rounded-sm bg-[#c8962e] px-6 py-4 text-[19px] font-medium text-white transition-opacity hover:opacity-90"
           >
             Send Inquiry
           </button>
