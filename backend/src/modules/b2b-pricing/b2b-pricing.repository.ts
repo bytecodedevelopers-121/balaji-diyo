@@ -14,7 +14,7 @@ export class B2BPricingRepository {
   findPackage(id: string) {
     return this.prisma.package.findFirst({
       where: { id, isActive: true, deletedAt: null },
-      select: { id: true, title: true, price: true, discount: true },
+      select: { id: true, title: true, price: true, discount: true, b2bNetPrice: true },
     });
   }
 

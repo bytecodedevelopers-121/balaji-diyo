@@ -1,8 +1,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/queryKeys";
 import { useSafeMutation } from "@/hooks/useSafeMutation";
-import { b2bAdminService, b2bPartnerFinanceService, type PartnerListParams } from "@/services/b2b.service";
-import type { B2BTier, PartnerDecisionInput } from "@/types/b2b";
+import { b2bAdminService, b2bContractService, b2bPartnerFinanceService, type PartnerListParams } from "@/services/b2b.service";
+import type { B2BTier, ContractInput, PartnerDecisionInput } from "@/types/b2b";
 
 export const useAdminPartners = (params?: PartnerListParams) =>
   useQuery({ queryKey: queryKeys.b2b.partners(params), queryFn: () => b2bAdminService.partners(params) });
@@ -59,3 +59,22 @@ export const usePartnerWallet = (partnerId: string) =>
 
 export const usePartnerLedger = (partnerId: string, params?: { page?: number; perPage?: number }) =>
   useQuery({ queryKey: queryKeys.b2b.partnerLedger(partnerId, params), queryFn: () => b2bPartnerFinanceService.ledger(partnerId, params), enabled: !!partnerId });
+
+export const usePackageContracts = (packageId: string) =>
+  useQuery({ queryKey: queryKeys.b2b.contracts({ packageId }), queryFn: () => b2bContractService.forPackage(packageId), enabled: !!packageId });
+
+export const usePartnerContracts = (partnerId: string) =>
+  useQuery({ queryKey: queryKeys.b2b.contracts({ partnerId, active: true }), queryFn: () => b2bContractService.forPartner(partnerId), enabled: !!partnerId });
+
+export const useCreateContract = () => {
+  const qc = useQueryClient();
+  return useSafeMutation({ mutationFn: b2bContractService.create, onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.b2b.all }) });
+};
+
+export const useUpdateContract = () => {
+  const qc = useQueryClient();
+  return useSafeMutation({
+    mutationFn: ({ id, ...data }: { id: string } & Partial<ContractInput>) => b2bContractService.update(id, data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.b2b.all }),
+  });
+};

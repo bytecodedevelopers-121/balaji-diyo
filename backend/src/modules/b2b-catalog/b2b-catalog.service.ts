@@ -78,7 +78,7 @@ export class B2BCatalogService {
         tier, pkg: p, priceGroups: p.priceGroups, contracts, departure: next ? toDepartureData(next) : null, travelDate,
         paxCount: Math.max(1, contract?.minPax ?? 1), agentMarkup: null, now,
       });
-      const { priceGroups: _pg, departures: _d, _count, discount: _disc, ...summary } = p;
+      const { priceGroups: _pg, departures: _d, _count, discount: _disc, b2bNetPrice: _net, ...summary } = p;
       return {
         ...summary,
         hasContract: contracts.length > 0,
@@ -100,7 +100,7 @@ export class B2BCatalogService {
       this.pricing.findActiveContracts(partnerId, [pkg.id]),
     ]);
     const contracts = contractRows.map((c) => c.contract);
-    const { discount: _disc, ...publicFields } = pkg;
+    const { discount: _disc, b2bNetPrice: _net, ...publicFields } = pkg;
     return {
       ...publicFields,
       // The partner's OWN contracts only (query is scoped by partnerId).

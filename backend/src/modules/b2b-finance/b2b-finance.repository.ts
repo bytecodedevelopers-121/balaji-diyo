@@ -116,7 +116,7 @@ export class FinanceTx extends InventoryTx {
   async findPricingInputs(partnerId: string, packageId: string) {
     const [partner, pkg, priceGroups, contracts] = await Promise.all([
       this.tx.b2BPartner.findFirst({ where: { id: partnerId, deletedAt: null }, select: { tier: { select: { defaultRateType: true, defaultCommissionPct: true, holdDurationMinutes: true, slaResponseHours: true, advancePct: true, balanceDueDays: true, advanceWindowHours: true } } } }),
-      this.tx.package.findFirst({ where: { id: packageId, isActive: true, deletedAt: null }, select: { id: true, title: true, price: true, discount: true, duration: true, durationType: true } }),
+      this.tx.package.findFirst({ where: { id: packageId, isActive: true, deletedAt: null }, select: { id: true, title: true, price: true, discount: true, b2bNetPrice: true, duration: true, durationType: true } }),
       this.tx.priceGroup.findMany({ where: { packageId }, select: { minPeople: true, maxPeople: true, unitPrice: true, offerUnitPrice: true, isDefault: true } }),
       this.tx.b2BPartnerContract.findMany({ where: { partnerId, packageId, isActive: true } }),
     ]);

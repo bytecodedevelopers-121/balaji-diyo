@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/Textarea";
 import { PageModal as Modal } from "@/components/ui/PageModal";
 import { Spinner } from "@/components/ui/Spinner";
 import { PartnerFinancePanel } from "@/components/b2b/PartnerFinancePanel";
+import { PartnerPackagePrices } from "@/components/b2b/PartnerPackagePrices";
 import { PartnerStatusBadge, RoleBadge } from "@/components/b2b/b2b-ui";
 import { docTypeLabel, formatMoney } from "@/components/b2b/b2b-helpers";
 import { useAdminPartner, useAdminTiers, useIssuePasswordReset, usePartnerDecision, useReviewKycDocument } from "@/hooks/queries/useB2B";
@@ -169,6 +170,8 @@ export default function B2BPartnerDetailPage() {
           </div>
         </PageCard>
       )}
+
+      <PartnerPackagePrices partnerId={p.id} currency={p.currency} />
 
       {(p.status === "ACTIVE" || p.status === "SUSPENDED") && <PartnerFinancePanel partnerId={p.id} />}
 

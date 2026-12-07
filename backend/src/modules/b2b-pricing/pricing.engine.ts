@@ -71,7 +71,7 @@ const pickPriceGroup = (groups: PriceGroupData[], pax: number): PriceGroupData |
     // narrowest slab first (most specific), default flag breaks ties
     .sort((a, b) => a.maxPeople - a.minPeople - (b.maxPeople - b.minPeople) || Number(b.isDefault) - Number(a.isDefault))[0] ?? null;
 
-const resolveBase = (i: RateInput): { unit: Dec; source: Exclude<RateSource, 'CONTRACT'> } => {
+const resolveBase = (i: RateInput): { unit: Dec; source: Exclude<RateSource, 'CONTRACT' | 'PACKAGE_B2B_NET'> } => {
   const group = pickPriceGroup(i.priceGroups, i.paxCount);
   if (group) {
     const offer = group.offerUnitPrice && group.offerUnitPrice.greaterThan(0) ? group.offerUnitPrice : null;
@@ -94,7 +94,10 @@ export const resolveRate = (i: RateInput): RateResult => {
   const base = resolveBase(i);
   const pax = new Dec(Math.max(1, i.paxCount));
 
-  const rateType = contract?.rateType ?? i.tier.defaultRateType;
+  // No own contract: the package's all-agents NET price (set by admin) applies before any tier default.
+  const packageNet = !contract && i.pkg.b2bNetPrice && i.pkg.b2bNetPrice.greaterThan(0) ? i.pkg.b2bNetPrice : null;
+
+  const rateType = contract?.rateType ?? (packageNet ? 'NET' : i.tier.defaultRateType);
   const commissionPct =
     rateType === 'COMMISSIONABLE' ? (contract?.commissionPct ?? i.tier.defaultCommissionPct) : null;
 
@@ -106,6 +109,8 @@ export const resolveRate = (i: RateInput): RateResult => {
   if (rateType === 'NET') {
     if (contract) {
       unitPrice = round2(contract.netUnitPrice ?? base.unit);
+    } else if (packageNet) {
+      unitPrice = round2(packageNet);
     } else {
       // No contract: tier NET = list price less the tier's discount %.
       unitPrice = round2(base.unit.times(new Dec(100).minus(i.tier.defaultCommissionPct)).dividedBy(100));
@@ -126,14 +131,14 @@ export const resolveRate = (i: RateInput): RateResult => {
     : ZERO;
   const clientDisplayAmount = grossAmount.plus(markupTotal);
 
-  if (!contract) warnings.push({ code: 'NO_CONTRACT', message: 'No contract applies on this date; tier pricing used' });
+  if (!contract && !packageNet) warnings.push({ code: 'NO_CONTRACT', message: 'No contract applies on this date; tier pricing used' });
   if (base.unit.isZero()) warnings.push({ code: 'ZERO_PRICE', message: 'Resolved list price is zero — check package pricing' });
 
   return {
     eligible: policy.reasons.length === 0,
     reasons: policy.reasons,
     warnings,
-    rateSource: contract ? 'CONTRACT' : base.source,
+    rateSource: contract ? 'CONTRACT' : packageNet ? 'PACKAGE_B2B_NET' : base.source,
     baseRateSource: base.source,
     contractId: contract?.id ?? null,
     rateType,

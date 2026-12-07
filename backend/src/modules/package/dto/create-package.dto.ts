@@ -87,6 +87,8 @@ export const CreatePackageDto = z.object({
   durationType: z.string().min(1).max(20),
   groupSize: z.string().max(20).optional(),
   discount: z.number().min(0).optional(),
+  // B2B all-agents NET price per person; null clears it.
+  b2bNetPrice: z.number().min(0).nullable().optional(),
   maxAltitude: z.string().max(20).optional(),
   geoLongitude: z.string().optional(),
   geoLatitude: z.string().optional(),

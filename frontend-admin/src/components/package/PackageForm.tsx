@@ -5,6 +5,7 @@ import { z } from "zod";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { TripPlacement } from "@/components/package/TripPlacement";
+import { PackageAgentPrices } from "@/components/package/PackageAgentPrices";
 import { PackageWrittenReviews } from "@/components/package/PackageWrittenReviews";
 import { VideoReviewsEditor } from "@/components/package/VideoReviewsEditor";
 import { Textarea } from "@/components/ui/Textarea";
@@ -138,6 +139,7 @@ const schema = z.object({
   durationType: z.string().min(1, "Duration type is required"),
   groupSize: z.string().optional(),
   discount: optionalNumber(),
+  b2bNetPrice: optionalNumber(),
   maxAltitude: z.string().optional(),
   geoLongitude: z.string().optional(),
   geoLatitude: z.string().optional(),
@@ -288,6 +290,7 @@ export function PackageForm({ defaultValues, onSubmit, isLoading, submitLabel, a
       durationType: defaultValues?.durationType ?? "",
       groupSize: defaultValues?.groupSize ?? "",
       discount: toNumber(defaultValues?.discount),
+      b2bNetPrice: toNumber(defaultValues?.b2bNetPrice),
       maxAltitude: defaultValues?.maxAltitude ?? "",
       geoLongitude: defaultValues?.geoLongitude ?? "",
       geoLatitude: defaultValues?.geoLatitude ?? "",
@@ -428,6 +431,8 @@ export function PackageForm({ defaultValues, onSubmit, isLoading, submitLabel, a
       durationType: values.durationType,
       groupSize: values.groupSize || undefined,
       discount: values.discount,
+      // null (not undefined) so a blanked field actually clears the saved price on update.
+      b2bNetPrice: values.b2bNetPrice ?? null,
       maxAltitude: values.maxAltitude || undefined,
       geoLongitude: values.geoLongitude || undefined,
       geoLatitude: values.geoLatitude || undefined,
@@ -763,7 +768,16 @@ export function PackageForm({ defaultValues, onSubmit, isLoading, submitLabel, a
               <FormSection title="Pricing" description="Headline price — group-size tiers live under Group Price" columns={2}>
                 <Input label="Price" type="number" step="0.01" required error={errors.price?.message} {...register("price", { valueAsNumber: true })} />
                 <Input label="Discount" type="number" step="0.01" error={errors.discount?.message} {...register("discount", { valueAsNumber: true })} />
+                <Input
+                  label="Agent price (all agents)"
+                  type="number"
+                  step="0.01"
+                  hint="NET price per person that every B2B agent pays. An agent with their own price overrides this. Leave blank for no default agent price."
+                  error={errors.b2bNetPrice?.message}
+                  {...register("b2bNetPrice", { valueAsNumber: true })}
+                />
               </FormSection>
+              {defaultValues?.id && <PackageAgentPrices packageId={defaultValues.id} />}
             </SectionAnchor>
 
             <SectionAnchor id="meta-details">

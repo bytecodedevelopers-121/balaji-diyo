@@ -1,7 +1,7 @@
 import type { B2BRateType } from '@prisma/client';
 import type { Dec } from '../b2b-common/b2b-money';
 
-export type RateSource = 'CONTRACT' | 'TIER_PRICE_GROUP' | 'DEPARTURE_DEFAULT' | 'PACKAGE_DEFAULT';
+export type RateSource = 'CONTRACT' | 'TIER_PRICE_GROUP' | 'DEPARTURE_DEFAULT' | 'PACKAGE_DEFAULT' | 'PACKAGE_B2B_NET';
 export type MarkupMode = 'PER_PAX' | 'TOTAL';
 
 export type DateRange = { start: string; end: string }; // YYYY-MM-DD, inclusive
@@ -28,7 +28,7 @@ export interface PriceGroupData {
 }
 
 export interface TierData { defaultRateType: B2BRateType; defaultCommissionPct: Dec }
-export interface PackageData { price: Dec; discount: Dec | null }
+export interface PackageData { price: Dec; discount: Dec | null; b2bNetPrice?: Dec | null }
 export interface DepartureData { departureDate: Date; departureCost: Dec; cutoffHours: number; departureStatus: string }
 
 export interface PolicyIssue { code: string; message: string }
@@ -50,7 +50,7 @@ export interface RateResult {
   reasons: PolicyIssue[]; // hard blockers
   warnings: PolicyIssue[]; // soft notices
   rateSource: RateSource;
-  baseRateSource: Exclude<RateSource, 'CONTRACT'>;
+  baseRateSource: Exclude<RateSource, 'CONTRACT' | 'PACKAGE_B2B_NET'>;
   contractId: string | null;
   rateType: B2BRateType;
   currency: string;

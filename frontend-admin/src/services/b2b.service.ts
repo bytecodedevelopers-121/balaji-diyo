@@ -1,6 +1,8 @@
 import api from "@/lib/axios";
 import type { ApiResponse, PaginatedResponse } from "@/types/api.types";
 import type {
+  AdminContract,
+  ContractInput,
   AdminPartnerDetail,
   AdminPartnerRow,
   B2BPartnerStatus,
@@ -76,4 +78,14 @@ export const b2bPartnerFinanceService = {
   wallet: (partnerId: string) => api.get<ApiResponse<WalletSummary>>(`/admin/b2b/partners/${partnerId}/wallet`).then((r) => r.data),
   ledger: (partnerId: string, params?: { page?: number; perPage?: number }) =>
     api.get<ApiResponse<PaginatedResponse<LedgerEntry>>>(`/admin/b2b/partners/${partnerId}/ledger`, { params }).then((r) => r.data),
+};
+
+/** Per-agent NET prices for a package (the agent's own contract overrides the package's all-agents price). */
+export const b2bContractService = {
+  forPackage: (packageId: string) =>
+    api.get<ApiResponse<PaginatedResponse<AdminContract>>>("/admin/b2b/contracts", { params: { packageId, perPage: 100 } }).then((r) => r.data),
+  forPartner: (partnerId: string) =>
+    api.get<ApiResponse<PaginatedResponse<AdminContract>>>("/admin/b2b/contracts", { params: { partnerId, isActive: true, perPage: 100 } }).then((r) => r.data),
+  create: (data: ContractInput) => api.post<ApiResponse<AdminContract>>("/admin/b2b/contracts", data).then((r) => r.data),
+  update: (id: string, data: Partial<ContractInput>) => api.patch<ApiResponse<AdminContract>>(`/admin/b2b/contracts/${id}`, data).then((r) => r.data),
 };

@@ -774,6 +774,9 @@ model Package {
   durationType     String
   groupSize        String?
   discount         Decimal? @db.Decimal(12, 2)
+  // B2B default NET price per person, applied to every active agent that has no
+  // own B2BPartnerContract for this package. null = no default agent price.
+  b2bNetPrice      Decimal? @db.Decimal(12, 2)
   maxAltitude      String?
   geoLongitude     String?
   geoLatitude      String?
