@@ -128,6 +128,9 @@ export const RejectBookingDto = z.object({ reason: z.string().trim().min(3).max(
 export const RequestChangesDto = z.object({ message: z.string().trim().min(3, 'Tell the agency what to change').max(1000) });
 export type RequestChangesDtoType = z.infer<typeof RequestChangesDto>;
 
+export const UpdateBookingDto = z.object({ pickupDetails: z.string().trim().max(2000) });
+export type UpdateBookingDtoType = z.infer<typeof UpdateBookingDto>;
+
 export const ResubmitBookingDto = z.object({ message: text(1000).optional() });
 export type ResubmitBookingDtoType = z.infer<typeof ResubmitBookingDto>;
 

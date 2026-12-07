@@ -23,10 +23,9 @@ const eventData = (t: TicketRow, status: SlaTicketStatus): Prisma.InputJsonObjec
 export class B2BSlaService {
   constructor(
     private repository: B2BFinanceRepository,
-    private webhooks: { kick(): void },
   ) {}
 
-  /** Moves an overdue ticket to ESCALATED/BREACHED, auditing it and queuing the partner webhook — one transaction. */
+  /** Moves an overdue ticket to ESCALATED/BREACHED, auditing it — one transaction. */
   private async transition(tx: FinanceTx, t: TicketRow, to: 'ESCALATED' | 'BREACHED', now: Date, actor: { type: 'system' | 'admin'; id: string }): Promise<boolean> {
     if (!(await tx.transitionSlaTicket(t.id, t.status, { status: to, escalatedAt: t.escalatedAt ?? now }))) return false;
     const action = to === 'ESCALATED' ? 'sla.escalated' : 'sla.breached';
@@ -34,7 +33,6 @@ export class B2BSlaService {
       actorType: actor.type, actorId: actor.id, action, title: to === 'ESCALATED' ? 'SLA ticket escalated' : 'SLA ticket breached', category: 'b2b_sla', categoryId: t.id,
       data: { partnerId: t.partnerId, subject: t.subject, from: t.status, dueAt: t.dueAt.toISOString() },
     }));
-    await tx.enqueueWebhookEvent(t.partnerId, action, eventData(t, to));
     return true;
   }
 
@@ -55,7 +53,6 @@ export class B2BSlaService {
       changed.push({ subject: c.subject, to, partnerId: c.partnerId });
     }
     if (changed.length > 0) {
-      this.webhooks.kick();
       if (mailConfig.adminEmail) {
         const rows = changed.map((c) => `<li>${c.to}: ${c.subject}</li>`).join('');
         void sendMail({ to: mailConfig.adminEmail, subject: `B2B SLA: ${changed.length} ticket(s) need attention`, html: `<ul>${rows}</ul>` });
@@ -87,6 +84,13 @@ export class B2BSlaService {
     // `notes` are internal to the operations team and never shown to partners.
     const visible = items.map(({ notes: _notes, partner: _partner, ...t }) => t);
     return PaginationDto.create({ items: await this.withReferences(visible), page: pagination.page, perPage: pagination.perPage, total });
+  }
+
+  async getForPartner(partnerId: string, id: string) {
+    const t = await this.repository.findSlaTicketForPartner(id, partnerId);
+    if (!t) throw new ApiError(404, 'Request not found');
+    const { notes: _notes, ...visible } = t;
+    return (await this.withReferences([visible]))[0];
   }
 
   async listForAdmin(dto: ListSlaQueryDtoType) {
@@ -131,7 +135,6 @@ export class B2BSlaService {
         data: { partnerId: t.partnerId, from: t.status, changed: Object.keys(dto).join(','), ...(dto.status ? { to: dto.status } : {}) },
       }));
     });
-    this.webhooks.kick();
     const { items } = await this.repository.listSlaTickets({ id }, 0, 1);
     const [ticket] = await this.withReferences(items);
     return ticket;

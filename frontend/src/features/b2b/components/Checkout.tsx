@@ -63,7 +63,7 @@ export function Checkout() {
     TRANSFER: true, // nothing is charged at booking; the advance is paid afterwards
   };
 
-  if (!holdId && !(departureId && packageId && pax >= 1)) return <Alert variant="warning">Nothing to check out. Pick a departure from the <Link href="/b2b/catalog" className="underline">catalog</Link> first.</Alert>;
+  if (!holdId && !(departureId && packageId && pax >= 1)) return <Alert variant="warning">Nothing to check out. Pick a departure from the <Link href="/b2b/packages" className="underline">packages</Link> first.</Alert>;
   if (holdId && holdQ.loading) return <Centered><Spinner /></Centered>;
   if (holdId && (holdQ.error || !hold)) return <Alert variant="error">This hold could not be found.</Alert>;
 
@@ -102,7 +102,7 @@ export function Checkout() {
               ? "Our operations team will review this request. Your wallet and credit are not charged until it is approved; any seats that could be reserved are held while we review."
               : isBooking ? `${formatMoney(result.netPayable ?? 0)} was settled from your ${result.paymentOptions === "B2B_CREDIT" ? "credit line" : result.paymentOptions === "B2B_SPLIT" ? "wallet and credit line" : "wallet"}.` : ""}
           </p>
-          <div className="mt-4 flex gap-2"><Btn onClick={() => router.push(`/b2b/bookings/${result.id}`)}>View booking</Btn><Btn variant="outline" onClick={() => router.push("/b2b/catalog")}>Back to catalog</Btn></div>
+          <div className="mt-4 flex gap-2"><Btn onClick={() => router.push(`/b2b/bookings/${result.id}`)}>View booking</Btn><Btn variant="outline" onClick={() => router.push("/b2b/packages")}>Back to packages</Btn></div>
         </Card>
       </div>
     );
@@ -110,7 +110,7 @@ export function Checkout() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Checkout" back={{ href: packageId ? `/b2b/catalog/${packageId}` : "/b2b/catalog", label: "Package" }} crumbs={[{ label: "Catalog", href: "/b2b/catalog" }, ...(packageId ? [{ label: "Package", href: `/b2b/catalog/${packageId}` }] : []), { label: "Checkout" }]} />
+      <PageHeader title="Checkout" back={{ href: packageId ? `/b2b/packages/${packageId}` : "/b2b/packages", label: "Package" }} crumbs={[{ label: "Packages", href: "/b2b/packages" }, ...(packageId ? [{ label: "Package", href: `/b2b/packages/${packageId}` }] : []), { label: "Checkout" }]} />
       {(formError ?? instantA.error ?? requestA.error ?? quoteA.error) && <Alert variant="error" onClose={() => { setFormError(null); instantA.clearError(); requestA.clearError(); quoteA.clearError(); }}>{formError ?? instantA.error ?? requestA.error ?? quoteA.error}</Alert>}
 
       <Card>
@@ -146,7 +146,7 @@ export function Checkout() {
             </label>
           ))}
         </div>
-        {wallet && <p className="mt-3 text-xs text-neutral-500">Wallet {formatMoney(wallet.walletBalance, wallet.currency)} · Credit available {formatMoney(wallet.creditAvailable, wallet.currency)} · <Link href="/b2b/wallet" className="text-(--b2b-accent) hover:underline">Top up</Link></p>}
+        {wallet && <p className="mt-3 text-xs text-neutral-500">Wallet {formatMoney(wallet.walletBalance, wallet.currency)} · Credit available {formatMoney(wallet.creditAvailable, wallet.currency)} · <Link href="/b2b/wallet" className="text-(--b2b-accent) hover:underline">Add funds</Link></p>}
         {funding === "TRANSFER" && quote && (
           <div className="mt-3 rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
             {quote.paymentPlan.fullUpfront ? (

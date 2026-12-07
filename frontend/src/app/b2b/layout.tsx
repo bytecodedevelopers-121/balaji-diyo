@@ -8,5 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function B2BLayout({ children }: { children: ReactNode }) {
-  return <div className="flex min-h-screen flex-col bg-slate-50">{children}</div>;
+  return <div className="flex min-h-screen flex-col bg-(--b2b-canvas)">{children}</div>;
 }

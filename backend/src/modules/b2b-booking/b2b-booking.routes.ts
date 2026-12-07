@@ -7,15 +7,16 @@ import asyncHandler from '../../common/utils/asyncHandler';
 
 // Partner routes — mounted at /api/b2b (per-route guards: the prefix also hosts the public registration route).
 export const partnerBookingRoutes = Router();
-partnerBookingRoutes.post('/bookings/instant', ...partnerOperational('AGENCY_ADMIN', 'BOOKING_AGENT'), asyncHandler(b2bBookingController.instant));
-partnerBookingRoutes.post('/bookings/on-request', ...partnerOperational('AGENCY_ADMIN', 'BOOKING_AGENT'), asyncHandler(b2bBookingController.onRequest));
+partnerBookingRoutes.post('/bookings/instant', ...partnerOperational('create:portal_booking'), asyncHandler(b2bBookingController.instant));
+partnerBookingRoutes.post('/bookings/on-request', ...partnerOperational('create:portal_booking'), asyncHandler(b2bBookingController.onRequest));
 partnerBookingRoutes.get('/payments/due', ...partnerOperational(), asyncHandler(b2bBookingController.paymentsDue));
 partnerBookingRoutes.get('/bookings', ...partnerOperational(), asyncHandler(b2bBookingController.list));
 partnerBookingRoutes.get('/bookings/:id', ...partnerOperational(), asyncHandler(b2bBookingController.get));
-partnerBookingRoutes.post('/bookings/:id/cancel', ...partnerOperational('AGENCY_ADMIN', 'BOOKING_AGENT'), asyncHandler(b2bBookingController.cancel));
-partnerBookingRoutes.post('/bookings/:id/pay', ...partnerOperational('AGENCY_ADMIN', 'FINANCE_MANAGER'), asyncHandler(b2bBookingController.pay));
-partnerBookingRoutes.post('/bookings/:id/resubmit', ...partnerOperational('AGENCY_ADMIN', 'BOOKING_AGENT'), asyncHandler(b2bBookingController.resubmit));
-partnerBookingRoutes.post('/bookings/:id/amend', ...partnerOperational('AGENCY_ADMIN', 'BOOKING_AGENT'), asyncHandler(b2bBookingController.amend));
+partnerBookingRoutes.patch('/bookings/:id', ...partnerOperational('update:portal_booking'), asyncHandler(b2bBookingController.update));
+partnerBookingRoutes.post('/bookings/:id/cancel', ...partnerOperational('update:portal_booking'), asyncHandler(b2bBookingController.cancel));
+partnerBookingRoutes.post('/bookings/:id/pay', ...partnerOperational('update:portal_finance'), asyncHandler(b2bBookingController.pay));
+partnerBookingRoutes.post('/bookings/:id/resubmit', ...partnerOperational('update:portal_booking'), asyncHandler(b2bBookingController.resubmit));
+partnerBookingRoutes.post('/bookings/:id/amend', ...partnerOperational('update:portal_booking'), asyncHandler(b2bBookingController.amend));
 
 // Internal routes — mounted at /api/admin/b2b
 export const adminBookingRoutes = Router();

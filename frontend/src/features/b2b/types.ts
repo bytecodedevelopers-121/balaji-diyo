@@ -1,6 +1,6 @@
 // Copied from frontend-admin/src/types/b2b.ts — keep in sync (shared package is a later cleanup).
 export type B2BPartnerStatus = "PENDING_KYC" | "ACTIVE" | "SUSPENDED" | "REJECTED";
-export type B2BUserRole = "AGENCY_ADMIN" | "BOOKING_AGENT" | "FINANCE_MANAGER";
+export type B2BUserRole = "AGENCY_ADMIN" | "BOOKING_AGENT" | "FINANCE_MANAGER" | "SALES_MARKETING" | "TOUR_OPERATOR";
 export type B2BRateType = "NET" | "COMMISSIONABLE";
 
 export const KYC_DOC_TYPES = [
@@ -50,6 +50,8 @@ export interface TeamUser {
   isActive: boolean;
   lastLoginAt: string | null;
   createdAt: string;
+  roleId?: string;
+  role?: { id: string; name: string; b2bPartnerId: string | null };
 }
 
 export interface PartnerWallet {
@@ -108,22 +110,6 @@ export interface AdminPartnerRow {
   tier: Pick<B2BTier, "id" | "code" | "name">;
   kyc: { total: number; verified: number };
   _count: { users: number };
-}
-
-export interface RegisterPartnerInput {
-  legalName: string;
-  tradeName?: string;
-  email: string;
-  phone?: string;
-  country: string;
-  city?: string;
-  address?: string;
-  website?: string;
-  taxOrRegNumber?: string;
-  adminFirstName: string;
-  adminLastName: string;
-  adminEmail: string;
-  adminPassword: string;
 }
 
 export interface KycUpload {
@@ -391,6 +377,26 @@ export interface SavedClient {
   lastTrip: { title: string | null; startDate: string };
 }
 
+export interface ClientDetail {
+  id: string;
+  status: "ACTIVE" | "ARCHIVED";
+  fullName: string;
+  gender: string | null;
+  email: string;
+  dateOfBirth: string | null;
+  nationality: string;
+  countryCode: string;
+  mobileNumber: string | null;
+  passportNo: string | null;
+  passportExpiry: string | null;
+  idType: IdType | null;
+  emergencyContact: string | null;
+  dietary: string | null;
+  trips: { bookingId: string; reference: string; packageTitle: string | null; startDate: string; status: BookingStatus | null }[];
+  /** False while the client is on an open booking. */
+  canArchive: boolean;
+}
+
 export interface BookingAmendment {
   id: string;
   status: "PENDING" | "APPROVED" | "REJECTED";
@@ -412,6 +418,7 @@ export interface BookingSettlement {
 
 export interface B2BBooking {
   kind: "BOOKING";
+  pickupDetails?: string | null;
   id: string;
   bookingNumber: number;
   reference: string;
@@ -653,3 +660,23 @@ export interface PaymentsDue {
   dueWithin7Days: number;
   upcoming: { id: string; reference: string; packageTitle: string | null; status: BookingStatus; startDate: string; dueAt: string | null; amountDue: string; outstanding: string; overdue: boolean }[];
 }
+
+// ── Staff operations (internal users working in the portal) ────────────────
+export interface ReportOverview {
+  period: { from: string; to: string };
+  partners: Partial<Record<B2BPartnerStatus, number>>;
+  bookings: { status: BookingStatus | null; count: number; travellers: number; netPayable: string }[];
+  money: { collected: string; receivable: string; overdue: string; overdueBookings: number; awaitingVerification: { count: number; amount: string } };
+  topPartners: { partnerId: string | null; legalName: string; partnerCode: string; bookings: number; travellers: number; netPayable: string; paid: string; outstanding: string }[];
+  departureFill: { id: string; packageTitle: string; departureDate: string; totalSeats: number | null; booked: number; held: number }[];
+}
+
+export interface DepartureReportRow {
+  id: string; packageTitle: string; departureDate: string; totalSeats: number | null; booked: number; held: number;
+  b2bBookings: number; pilgrims: number; pilgrimsReady: number; outstanding: string;
+}
+
+export interface LookupDeparture { id: string; departureDate: string; totalSeats: number | null; bookedSeats?: number; heldSeats?: number; cutoffHours?: number | null; departureStatus?: string }
+
+export interface AgencyRole { id: string; name: string; description: string | null; builtIn: boolean; permissions: string[]; members: number }
+export interface AgencyRoles { roles: AgencyRole[]; catalogue: string[] }

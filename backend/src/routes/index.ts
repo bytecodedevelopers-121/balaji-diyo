@@ -61,7 +61,6 @@ import { partnerTravellerRoutes, adminTravellerRoutes } from "../modules/b2b-tra
 import { partnerPaymentProofRoutes, adminPaymentProofRoutes } from "../modules/b2b-payment-proof/b2b-payment-proof.routes";
 import { partnerBookingRoutes, adminBookingRoutes } from "../modules/b2b-booking/b2b-booking.routes";
 
-import { developerRoutes, apiV1Routes } from "../modules/b2b-integration/b2b-integration.routes";
 import { partnerSlaRoutes, adminSlaRoutes } from "../modules/b2b-sla/b2b-sla.routes";
 import { partnerSettlementRoutes, adminSettlementRoutes } from "../modules/b2b-settlement/b2b-settlement.routes";
 
@@ -123,10 +122,8 @@ router.use("/b2b", partnerWalletRoutes);
 router.use("/b2b", partnerPaymentProofRoutes);
 router.use("/b2b", partnerBookingRoutes);
 router.use("/b2b", partnerTravellerRoutes);
-router.use("/b2b", developerRoutes);
 router.use("/b2b", partnerSlaRoutes);
 router.use("/b2b", partnerSettlementRoutes);
-router.use("/v1/b2b", apiV1Routes);
 router.use("/admin/b2b", adminSlaRoutes);
 router.use("/admin/b2b", adminSettlementRoutes);
 router.use("/admin/b2b", adminLedgerRoutes);

@@ -7,6 +7,7 @@ import fs from "fs";
 import path from "path";
 import bcrypt from "bcrypt";
 import { PrismaClient, B2BUserRole, Prisma } from "@prisma/client";
+import { ensurePartnerRole } from "../src/modules/b2b-common/b2b-permissions";
 import { PrismaPg } from "@prisma/adapter-pg";
 
 const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }) });
@@ -113,7 +114,7 @@ async function seedPartner(p: DemoPartner, roleId: string, passwordHash: string)
       },
     });
     for (const u of p.users) {
-      await tx.user.create({ data: { email: u.email, password: passwordHash, firstName: u.first, lastName: u.last, roleId, isSuperAdmin: false, isActive: true, b2bPartnerId: partner.id, b2bRole: u.role } });
+      await tx.user.create({ data: { email: u.email, password: passwordHash, firstName: u.first, lastName: u.last, roleId: (await ensurePartnerRole(tx, u.role)).id, isSuperAdmin: false, isActive: true, b2bPartnerId: partner.id, b2bRole: u.role } });
     }
     // Opening wallet balance goes through the ledger so the statement reconciles from day one.
     if (new Prisma.Decimal(p.wallet).gt(0)) {

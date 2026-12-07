@@ -111,19 +111,31 @@ export class B2BTravellerService {
   }
 
   // ── clients: the pilgrims an agency has booked before, reusable on new bookings ──────────────
+  // Clients are derived from booking travellers (grouped by name + passport/email). Archive / restore / permanent
+  // delete only change whether a client shows in the agency's list; booking records are never altered.
+
+  private clientRowsFor = async (partnerId: string, travellerId: string, owner?: string) => {
+    const t = await this.repository.findClient(partnerId, travellerId, owner);
+    if (!t) throw new ApiError(404, 'Client not found');
+    const key = clientKey(t);
+    const rows = (await this.repository.findRowsByName(partnerId, t.fullName, owner)).filter((r) => clientKey(r) === key);
+    return { key, rows: rows.length > 0 ? rows : [], head: t };
+  };
 
   async listClients(partnerId: string, query: ClientsQueryDtoType, owner?: string) {
     const pagination = new PaginationQueryDto({ page: query.page, perPage: query.perPage });
-    const rows = await this.repository.findClientRows(partnerId, query.q?.trim() || undefined, owner);
-    const byKey = new Map<string, { latest: (typeof rows)[number]; trips: number; last: Date }>();
+    const [rows, states] = await Promise.all([this.repository.findClientRows(partnerId, query.q?.trim() || undefined, owner), this.repository.clientStates(partnerId)]);
+    const state = new Map(states.map((s) => [s.clientKey, s.status]));
+    const byKey = new Map<string, { latest: (typeof rows)[number]; trips: number; last: Date; key: string }>();
     for (const r of rows) {
-      const key = `${r.fullName.trim().toLowerCase()}|${(r.passportNo ?? r.email).trim().toLowerCase()}`;
+      const key = clientKey(r);
       const hit = byKey.get(key);
-      if (!hit) byKey.set(key, { latest: r, trips: 1, last: r.booking.startDate });
+      if (!hit) byKey.set(key, { latest: r, trips: 1, last: r.booking.startDate, key });
       else { hit.trips += 1; if (r.booking.startDate > hit.last) hit.last = r.booking.startDate; }
     }
     const soon = Date.now() + 183 * 86_400_000;
     const all = [...byKey.values()]
+      .filter((c) => (query.status === 'ARCHIVED' ? state.get(c.key) === 'ARCHIVED' : !state.has(c.key)))
       .map(({ latest: t, trips, last }) => ({
         id: t.id, fullName: t.fullName, email: t.email, mobileNumber: t.mobileNumber, nationality: t.nationality, idType: t.idType,
         idMasked: maskId(t.passportNo), passportExpiry: t.passportExpiry, passportExpiringSoon: !!t.passportExpiry && t.passportExpiry.getTime() < soon,
@@ -134,13 +146,59 @@ export class B2BTravellerService {
     return PaginationDto.create({ items, page: pagination.page, perPage: pagination.perPage, total: all.length });
   }
 
-  /** Full details of one saved pilgrim, to pre-fill a new booking. Another agency's id is indistinguishable from a missing one. */
+  /** Full details of one saved pilgrim (pre-fills a new booking; also feeds the client page). Another agency's id is indistinguishable from a missing one. */
   async getClient(partnerId: string, travellerId: string, owner?: string) {
-    const t = await this.repository.findClient(partnerId, travellerId, owner);
-    if (!t) throw new ApiError(404, 'Client not found');
+    const { key, rows, head: t } = await this.clientRowsFor(partnerId, travellerId, owner);
+    const state = await this.repository.clientState(partnerId, key);
+    if (state?.status === 'DELETED') throw new ApiError(404, 'Client not found');
     return {
+      id: t.id, status: state?.status === 'ARCHIVED' ? 'ARCHIVED' : 'ACTIVE',
       fullName: t.fullName, gender: t.gender, email: t.email, dateOfBirth: t.dateOfBirth, nationality: t.nationality, countryCode: t.countryCode, mobileNumber: t.mobileNumber,
       passportNo: t.passportNo, passportExpiry: t.passportExpiry, idType: t.idType, emergencyContact: t.emergencyContact, dietary: t.dietary,
+      trips: rows.map((r) => ({ bookingId: r.booking.id, reference: `BA-${r.booking.bookingNumber}`, packageTitle: r.booking.package?.title ?? null, startDate: r.booking.startDate, status: r.booking.b2bStatus })),
+      canArchive: !rows.some((r) => this.isOpen(r.booking)),
     };
   }
+
+  private isOpen = (b: { b2bStatus: string | null; startDate: Date }) => EDITABLE.has(b.b2bStatus ?? '') && b.startDate.getTime() >= Date.now() - 86_400_000;
+
+  /** Applies the change to this pilgrim's rows on bookings that are still open; closed bookings keep what was booked. */
+  async updateClient(partnerId: string, userId: string, travellerId: string, dto: UpdateTravellerDtoType, owner?: string) {
+    const { rows } = await this.clientRowsFor(partnerId, travellerId, owner);
+    const open = rows.filter((r) => this.isOpen(r.booking));
+    if (open.length === 0) throw new ApiError(409, 'This client has no open booking. Details on past bookings are kept as booked.');
+    for (const r of open) await this.updateTraveller(partnerId, userId, r.booking.id, r.id, dto, owner);
+    return { updated: open.length };
+  }
+
+  async archiveClient(partnerId: string, userId: string, travellerId: string, owner?: string) {
+    const { key, rows } = await this.clientRowsFor(partnerId, travellerId, owner);
+    if ((await this.repository.clientState(partnerId, key))?.status === 'DELETED') throw new ApiError(404, 'Client not found');
+    if (rows.some((r) => this.isOpen(r.booking))) throw new ApiError(409, 'This client is on an open booking and cannot be archived yet');
+    await this.repository.setClientState(partnerId, key, 'ARCHIVED', userId);
+    await this.audit(userId, 'client.archived', 'Client archived', partnerId, travellerId);
+    return { id: travellerId, status: 'ARCHIVED' };
+  }
+
+  async restoreClient(partnerId: string, userId: string, travellerId: string, owner?: string) {
+    const { key } = await this.clientRowsFor(partnerId, travellerId, owner);
+    if ((await this.repository.clientState(partnerId, key))?.status !== 'ARCHIVED') throw new ApiError(409, 'This client is not archived');
+    await this.repository.clearClientState(partnerId, key);
+    await this.audit(userId, 'client.restored', 'Client restored', partnerId, travellerId);
+    return { id: travellerId, status: 'ACTIVE' };
+  }
+
+  /** Only an archived client can be deleted; they disappear from every list for good. Past bookings are untouched. */
+  async deleteClient(partnerId: string, userId: string, travellerId: string, owner?: string) {
+    const { key } = await this.clientRowsFor(partnerId, travellerId, owner);
+    if ((await this.repository.clientState(partnerId, key))?.status !== 'ARCHIVED') throw new ApiError(409, 'Archive the client first, then delete');
+    await this.repository.setClientState(partnerId, key, 'DELETED', userId);
+    await this.audit(userId, 'client.deleted', 'Client permanently deleted', partnerId, travellerId);
+  }
+
+  private audit(userId: string, action: 'client.archived' | 'client.restored' | 'client.deleted', title: string, partnerId: string, travellerId: string) {
+    return this.finance.writeAudit(buildAuditEntry({ actorType: 'user', actorId: userId, action, title, category: 'b2b_client', categoryId: travellerId, data: { partnerId } }));
+  }
 }
+
+const clientKey = (t: { fullName: string; passportNo: string | null; email: string }): string => `${t.fullName.trim().toLowerCase()}|${(t.passportNo ?? t.email).trim().toLowerCase()}`;

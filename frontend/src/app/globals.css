@@ -176,4 +176,8 @@ body {
 :root {
   --b2b-accent: #e21e26;
   --b2b-accent-strong: #c4161e;
+  /* Portal surfaces: a soft canvas with white panels floating on it, separated by hairlines. */
+  --b2b-canvas: #f1f1f3;
+  --b2b-hairline: #e7e7ea;
+  --b2b-shadow: 0 1px 2px rgb(16 24 40 / 0.04), 0 1px 3px rgb(16 24 40 / 0.06);
 }

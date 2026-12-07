@@ -6,8 +6,9 @@ import { docTypeLabel, formatDate, formatDateTime, formatMoney } from "../lib/fo
 import { PartnerStatusBadge, RoleBadge } from "./badges";
 import { KycFilePicker, newKycRow, validateKycRows, type KycRow } from "./KycFilePicker";
 import Link from "next/link";
-import { AlertTriangle, CreditCard, Gauge, Hourglass, Wallet } from "lucide-react";
-import { Alert, Badge, Btn, Card, Centered, PageHeader, Spinner, StatCard } from "./ui";
+import { AlertTriangle, Building2, CreditCard, Gauge, Hourglass, Wallet } from "lucide-react";
+import { Alert, Badge, Btn, Card, Centered, EntityHeader, Meter, Panel, Spinner, StatCard } from "./ui";
+import { BarsChart } from "./charts";
 import { useIsPartnerAdmin } from "./session";
 import type { MyPartner, PaymentsDue } from "../types";
 
@@ -18,6 +19,13 @@ function StatusBanner({ p }: { p: MyPartner }) {
     case "SUSPENDED": return <Alert variant="warning" title="Account suspended">{p.rejectionReason ?? "Your agency account is suspended."} Please contact us to restore access.</Alert>;
     default: return <Alert variant="success" title="Account active">Welcome, {p.tradeName ?? p.legalName}. Your {p.tier.name} tier is active.</Alert>;
   }
+}
+
+/** Sum amounts due per pay-by day, in date order, for the dues chart. */
+function dueChart(rows: PaymentsDue["upcoming"]) {
+  const byDay = new Map<string, number>();
+  for (const d of rows) if (d.dueAt) byDay.set(d.dueAt.slice(0, 10), (byDay.get(d.dueAt.slice(0, 10)) ?? 0) + Number(d.amountDue));
+  return [...byDay.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([day, amount]) => ({ day: formatDate(day), amount }));
 }
 
 export function PartnerDashboard() {
@@ -46,15 +54,16 @@ export function PartnerDashboard() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title={p.tradeName ?? p.legalName} action={<PartnerStatusBadge status={p.status} />} />
+      <EntityHeader
+        title={p.tradeName ?? p.legalName}
+        icon={Building2}
+        pills={<><PartnerStatusBadge status={p.status} /><Badge label={`${p.tier.name} tier`} color="indigo" /><RoleBadge role={p.myRole} /></>}
+        meta={<span className="font-mono">{p.partnerCode}</span>}
+        meters={p.status === "ACTIVE" && Number(w.creditLimit) > 0 ? <Meter label="Credit used" tone={Number(w.creditUsed) / Number(w.creditLimit) > 0.8 ? "red" : "blue"} value={Number(w.creditUsed)} max={Number(w.creditLimit)} display={`${Math.round((Number(w.creditUsed) / Number(w.creditLimit)) * 100)}%`} /> : undefined}
+      />
       <StatusBanner p={p} />
 
       <Card>
-        <div className="mb-4 flex flex-wrap items-center gap-3 text-sm text-neutral-600">
-          <span className="font-mono text-neutral-900">{p.partnerCode}</span>
-          <Badge label={`${p.tier.name} tier`} color="indigo" />
-          <span>Your role:</span><RoleBadge role={p.myRole} />
-        </div>
         {p.status === "ACTIVE" ? (
           <div className="grid gap-3 sm:grid-cols-3">
             <StatCard label="Wallet balance" tone="blue" icon={Wallet} value={formatMoney(w.walletBalance, w.currency)} />
@@ -65,8 +74,7 @@ export function PartnerDashboard() {
       </Card>
 
       {p.status === "ACTIVE" && dues.data && (
-        <Card>
-          <h2 className="mb-3 font-semibold text-neutral-900">Payments due</h2>
+        <Panel title="Payments due" description="Balances by pay-by date">
           <div className="grid gap-3 sm:grid-cols-3">
             <StatCard label="Outstanding" tone="amber" icon={Hourglass} value={formatMoney(dues.data.outstandingTotal, w.currency)} note={`${dues.data.bookingsOwing} booking${dues.data.bookingsOwing === 1 ? "" : "s"} with a balance`} />
             <StatCard label="Due in 7 days" tone="blue" icon={CreditCard} value={String(dues.data.dueWithin7Days)} />
@@ -74,6 +82,7 @@ export function PartnerDashboard() {
           </div>
           {dues.data.upcoming.length > 0 ? (
             <div className="mt-4 overflow-x-auto">
+              <div className="mb-4"><BarsChart xKey="day" height={180} format={(v) => formatMoney(String(v), w.currency)} series={[{ key: "amount", label: "Amount due", color: "#e21e26" }]} data={dueChart(dues.data.upcoming)} /></div>
               <table className="w-full text-left text-sm">
                 <thead><tr className="text-xs uppercase tracking-wide text-neutral-500"><th className="py-1.5 pr-3">Booking</th><th className="pr-3">Trip</th><th className="pr-3">Pay by</th><th className="pr-3 text-right">Amount</th><th /></tr></thead>
                 <tbody className="divide-y divide-neutral-100">
@@ -90,7 +99,7 @@ export function PartnerDashboard() {
               </table>
             </div>
           ) : <p className="mt-3 text-sm text-neutral-500">Nothing is owed — you&apos;re all paid up.</p>}
-        </Card>
+        </Panel>
       )}
 
       <Card>

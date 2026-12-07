@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { portal, useAction, useQuery, type Page } from "../lib/api";
+import { portal, useQuery, type Page } from "../lib/api";
 import { LEDGER_TYPE_LABEL, formatDate, formatMoney } from "../lib/format";
 import { cn } from "@/lib/utils";
 import { CreditCard, Gauge, Wallet as WalletIcon } from "lucide-react";
-import { Alert, Badge, Btn, Card, Centered, DataTable, Input, Modal, PageHeader, Pager, Select, Spinner, StatCard, type BadgeColor, type Column } from "./ui";
-import { usePortalUser } from "./session";
+import { Alert, Badge, Btn, Card, Centered, DataTable, PageHeader, Pager, Select, Spinner, StatCard, type BadgeColor, type Column } from "./ui";
+import { useCan } from "./session";
 import { ProofHistory, SubmitProofModal } from "./PaymentProofs";
 import type { LedgerEntry, LedgerEntryType, WalletSummary } from "../types";
 
@@ -23,19 +23,15 @@ function CreditBar({ pct, threshold }: { pct: number; threshold: number }) {
 }
 
 export function WalletView() {
-  const role = usePortalUser().b2bRole;
-  const canFinance = role === "AGENCY_ADMIN" || role === "FINANCE_MANAGER";
+  const canFinance = useCan("read:portal_finance");
   const { data: w, loading } = useQuery<WalletSummary>("wallet", () => portal.get("wallet/summary"), { refetchMs: 60_000 });
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(10);
   const [entryType, setEntryType] = useState<LedgerEntryType | "">("");
   const [account, setAccount] = useState<"WALLET" | "CREDIT" | "">("");
   const ledger = useQuery<Page<LedgerEntry>>(canFinance ? `ledger:${page}:${perPage}:${entryType}:${account}` : null, () => portal.get("ledger", { page, perPage, entryType, account }));
-  const topUp = useAction((amount: number) => portal.send<{ paymentUrl: string }>("POST", "wallet/topup/initiate", { amount }));
-  const [open, setOpen] = useState(false);
   const [proofOpen, setProofOpen] = useState(false);
   const [proofRefresh, setProofRefresh] = useState(0);
-  const [amount, setAmount] = useState("");
 
   if (loading || !w) return <Centered><Spinner /></Centered>;
   const pct = Number(w.utilizationPct);
@@ -50,14 +46,9 @@ export function WalletView() {
     { key: "used", header: "Credit used after", render: (e) => formatMoney(e.creditUsedAfter, e.currency) },
   ];
 
-  const startTopUp = async () => {
-    const r = await topUp.run(Number(amount));
-    if (r) window.location.assign(r.paymentUrl);
-  };
-
   return (
     <div className="space-y-6">
-      <PageHeader title="Wallet & credit" action={canFinance ? <><Btn variant="outline" onClick={() => setProofOpen(true)}>I paid by transfer</Btn><Btn onClick={() => { topUp.clearError(); setOpen(true); }}>Top up wallet</Btn></> : undefined} />
+      <PageHeader title="Wallet & credit" action={canFinance ? <Btn onClick={() => setProofOpen(true)}>I paid by transfer</Btn> : undefined} />
       {w.alert.atOrAboveThreshold && <Alert variant="warning" title="Credit limit almost reached">You&apos;ve used {pct}% of your credit line ({formatMoney(w.creditUsed, w.currency)} of {formatMoney(w.creditLimit, w.currency)}). Arrange a repayment to keep booking on credit.</Alert>}
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard label="Wallet balance" tone="blue" icon={WalletIcon} value={formatMoney(w.walletBalance, w.currency)} />
@@ -82,12 +73,6 @@ export function WalletView() {
 
       <SubmitProofModal open={proofOpen} onClose={() => setProofOpen(false)} onDone={() => setProofRefresh((n) => n + 1)} />
 
-      <Modal open={open} onClose={() => setOpen(false)} title="Top up wallet" footer={<div className="flex justify-end gap-2"><Btn variant="secondary" onClick={() => setOpen(false)}>Cancel</Btn><Btn onClick={startTopUp} loading={topUp.pending} disabled={!(Number(amount) > 0)}>Continue to payment</Btn></div>}>
-        <div className="space-y-3">
-          {topUp.error && <Alert variant="error">{topUp.error}</Alert>}
-          <Input label={`Amount (${w.currency})`} type="number" min={1} step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} hint="You'll be redirected to the secure payment page. The wallet is credited as soon as the payment is confirmed." />
-        </div>
-      </Modal>
     </div>
   );
 }

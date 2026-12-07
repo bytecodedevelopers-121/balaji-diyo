@@ -7,8 +7,8 @@ import asyncHandler from '../../common/utils/asyncHandler';
 
 // Partner — mounted at /api/b2b. Finance data: agency admins and finance managers only.
 export const partnerSettlementRoutes = Router();
-partnerSettlementRoutes.get('/settlements/summary', ...partnerOperational('AGENCY_ADMIN', 'FINANCE_MANAGER'), asyncHandler(b2bSettlementController.summary));
-partnerSettlementRoutes.get('/settlements/export', ...partnerOperational('AGENCY_ADMIN', 'FINANCE_MANAGER'), asyncHandler(b2bSettlementController.export));
+partnerSettlementRoutes.get('/settlements/summary', ...partnerOperational('read:portal_finance'), asyncHandler(b2bSettlementController.summary));
+partnerSettlementRoutes.get('/settlements/export', ...partnerOperational('read:portal_finance'), asyncHandler(b2bSettlementController.export));
 
 // Internal — mounted at /api/admin/b2b
 export const adminSettlementRoutes = Router();

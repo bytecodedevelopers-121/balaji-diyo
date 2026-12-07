@@ -1,4 +1,5 @@
-import { Prisma, PrismaClient, B2BPartnerStatus } from '@prisma/client';
+import { ensurePartnerRole } from '../b2b-common/b2b-permissions';
+import { Prisma, PrismaClient, B2BPartnerStatus, B2BUserRole } from '@prisma/client';
 import { buildAuditEntry } from '../b2b-common/b2b-audit';
 import { kycDocumentSelect, partnerDetailInclude, teamUserSelect } from '../b2b-common/b2b-partner.mapper';
 
@@ -27,11 +28,8 @@ export class B2BAdminRepository {
     return this.prisma.b2BPartner.findFirst({ where: { taxOrRegNumber: n, deletedAt: null }, select: { id: true } });
   }
 
-  ensurePartnerRole() {
-    return this.prisma.role.upsert({
-      where: { name: 'B2B Partner' }, update: {},
-      create: { name: 'B2B Partner', description: 'B2B agency user (no internal permissions)', isSystem: true },
-    });
+  ensurePartnerRole(b2bRole: B2BUserRole = 'AGENCY_ADMIN') {
+    return ensurePartnerRole(this.prisma, b2bRole);
   }
 
   /** Staff-created agency: already approved (ACTIVE) with its first admin user and a one-time password-setup link. */

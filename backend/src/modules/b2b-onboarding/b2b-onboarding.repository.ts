@@ -1,5 +1,5 @@
-import { Prisma, PrismaClient, B2BPartnerStatus } from '@prisma/client';
-import { PARTNER_ROLE_NAME } from '../b2b-common/b2b.constants';
+import { Prisma, PrismaClient, B2BPartnerStatus, B2BUserRole } from '@prisma/client';
+import { ensurePartnerRole } from '../b2b-common/b2b-permissions';
 import { buildAuditEntry } from '../b2b-common/b2b-audit';
 import { kycDocumentSelect, partnerDetailInclude } from '../b2b-common/b2b-partner.mapper';
 
@@ -26,12 +26,8 @@ export class B2BOnboardingRepository {
     return this.prisma.b2BPartnerTier.findFirst({ where: { isActive: true }, orderBy: [{ priorityOrder: 'asc' }, { createdAt: 'asc' }] });
   }
 
-  ensurePartnerRole() {
-    return this.prisma.role.upsert({
-      where: { name: PARTNER_ROLE_NAME },
-      update: {},
-      create: { name: PARTNER_ROLE_NAME, description: 'B2B agency user (no internal permissions)', isSystem: true },
-    });
+  ensurePartnerRole(b2bRole: B2BUserRole = 'AGENCY_ADMIN') {
+    return ensurePartnerRole(this.prisma, b2bRole);
   }
 
   // Includes soft-deleted users: the unique constraint on email still applies to them.

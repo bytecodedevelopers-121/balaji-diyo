@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { B2B_OPS_URL } from "@/lib/partnerPortal";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -117,7 +118,7 @@ export default function B2BPartnersPage() {
 
   return (
     <div>
-      <PageHeader title="B2B Partners" action={<div className="flex items-center gap-2">{canCreate && <Button size="sm" onClick={() => setCreating(true)}>Create agency</Button>}<RefreshButton isFetching={isFetching} onRefresh={refetch} /></div>} />
+      <PageHeader title="B2B Partners" action={<div className="flex items-center gap-2"><a href={B2B_OPS_URL} target="_blank" rel="noreferrer" className="text-sm font-medium text-blue-700 hover:underline">Bookings, finance &amp; operations → B2B portal</a>{canCreate && <Button size="sm" onClick={() => setCreating(true)}>Create agency</Button>}<RefreshButton isFetching={isFetching} onRefresh={refetch} /></div>} />
       {creating && <CreateDialog onClose={() => setCreating(false)} onCreated={(id) => navigate(`/b2b/partners/${id}`)} />}
       <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_200px_200px]">
         <SearchInput value={q} onChange={(v) => { setQ(v); setPage(1); }} placeholder="Search name, code, email, tax no…" />

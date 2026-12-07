@@ -1,5 +1,5 @@
-import { PartnerDashboard } from "@/features/b2b/components/PartnerDashboard";
+import { HomeRouter } from "@/features/b2b/components/HomeRouter";
 
 export default function B2BDashboardPage() {
-  return <PartnerDashboard />;
+  return <HomeRouter />;
 }

@@ -18,8 +18,8 @@ export async function GET() {
     if (refreshed) res = await call(refreshed);
   }
   if (!res.ok) return unauth();
-  const body = (await res.json()) as { data?: { b2bPartnerId?: string | null } };
-  if (!body.data?.b2bPartnerId) return NextResponse.json({ status: "error", statusCode: 403, message: "Not a partner account" }, { status: 403 });
+  const body = (await res.json()) as { data?: unknown };
+  if (!body.data) return unauth();
   const out = NextResponse.json(body);
   if (refreshed) out.cookies.set(ACCESS_COOKIE, refreshed, accessCookieOptions());
   return out;

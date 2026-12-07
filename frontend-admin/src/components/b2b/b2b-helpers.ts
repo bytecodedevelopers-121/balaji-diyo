@@ -4,6 +4,8 @@ export const ROLE_LABELS: Record<B2BUserRole, string> = {
   AGENCY_ADMIN: "Agency Admin",
   BOOKING_AGENT: "Booking Agent",
   FINANCE_MANAGER: "Finance Manager",
+  SALES_MARKETING: "Sales & Marketing",
+  TOUR_OPERATOR: "Tour Operator",
 };
 
 export const ROLE_OPTIONS = (Object.keys(ROLE_LABELS) as B2BUserRole[]).map((value) => ({ value, label: ROLE_LABELS[value] }));

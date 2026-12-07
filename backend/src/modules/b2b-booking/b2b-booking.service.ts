@@ -18,7 +18,7 @@ import { travellerIssues, requiredDocTypes, missingDocTypes, type TravellerIssue
 import { allocateRefund, daysUntil, derivePaymentStatus, isOverdue, penaltyPctFor, planPayments, summariseSettlement, type PaymentPlan, type PlanTier, type Settlement } from './booking.policy';
 import {
   AdminCancelDtoType, AmendBookingDtoType, ApproveBookingDtoType, CancelBookingDtoType, InstantBookingDtoType, ListBookingsQueryDtoType,
-  OnRequestBookingDtoType, PayBookingDtoType, RejectBookingDtoType, RequestChangesDtoType, ResubmitBookingDtoType, ResolveAmendmentDtoType, TravellerDto, type TravellerDtoType,
+  OnRequestBookingDtoType, PayBookingDtoType, RejectBookingDtoType, RequestChangesDtoType, ResubmitBookingDtoType, UpdateBookingDtoType, ResolveAmendmentDtoType, TravellerDto, type TravellerDtoType,
 } from './dto';
 
 export type Actor = { kind: 'partner'; partnerId: string; userId: string; ownOnly?: boolean } | { kind: 'admin'; userId: string };
@@ -85,8 +85,6 @@ export class B2BBookingService {
   constructor(
     private repository: B2BFinanceRepository,
     private ledger: B2BLedgerService,
-    // Webhook deliveries are written to the outbox inside each transaction; this just wakes the sender after commit.
-    private webhooks: { kick(): void },
     // Pilgrim document files; removed when an approved amendment replaces the traveller list.
     private travellerFiles: { removeQuietly(keys: string[]): Promise<void> },
   ) {}
@@ -291,8 +289,6 @@ export class B2BBookingService {
     if (confirmedNow && b.invoice) {
       await tx.upsertInvoice(bookingId, { invoiceAmount: net, invoicePayType: b.invoice.invoicePayType, invoiceStatus: 1, transactionCode: b.invoice.transactionCode, invoiceNote: `Advance received (${via})` });
     }
-    await tx.enqueueWebhookEvent(b.b2bPartnerId, 'booking.payment_received', this.eventData(updated, updated.b2bStatus ?? 'CONFIRMED', { amount: amount.toString(), paid: held.toString(), outstanding: net.minus(held).toString(), via }));
-    if (confirmedNow) await tx.enqueueWebhookEvent(b.b2bPartnerId, 'booking.confirmed', this.eventData(updated, 'CONFIRMED'));
     return { confirmedNow, reference: bookingRef(b.bookingNumber), partnerId: b.b2bPartnerId };
   }
 
@@ -356,7 +352,6 @@ export class B2BBookingService {
       });
       return { alerts };
     });
-    this.webhooks.kick();
     await this.ledger.deliverCreditAlerts(out.alerts);
     return this.getPartnerBooking(partnerId, id);
   }
@@ -449,7 +444,6 @@ export class B2BBookingService {
           partnerId, reference: bookingRef(booking.bookingNumber), departureId: dep.id, pax, netPayable: rate.netPayable.toString(),
           wallet: funding.wallet.toString(), credit: funding.credit.toString(), holdId: hold?.id ?? null, ledgerEntryIds: s.entryIds,
         });
-        await tx.enqueueWebhookEvent(partnerId, 'booking.confirmed', this.eventData(booking, 'CONFIRMED'));
         return { bookingId: booking.id, alerts: s.alerts, replay: false };
       }
       if (!payPlan) throw ApiError.internal('Missing payment plan');
@@ -463,8 +457,6 @@ export class B2BBookingService {
       });
       return { bookingId: booking.id, alerts: [] as CreditAlertEvent[], replay: false };
     });
-
-    this.webhooks.kick();
     await this.ledger.deliverCreditAlerts(out.alerts);
     const view = await this.getPartnerBooking(partnerId, out.bookingId);
     return out.replay ? { ...view, replayed: true } : view;
@@ -551,7 +543,6 @@ export class B2BBookingService {
   async approve(adminId: string, id: string, dto: ApproveBookingDtoType) {
     const pre = await this.repository.findBooking(id);
     const out = pre ? await this.approveBooking(adminId, pre, dto) : await this.approveCustom(adminId, id, dto);
-    this.webhooks.kick();
     await this.ledger.deliverCreditAlerts(out.alerts);
     return this.getAdminBooking(id);
   }
@@ -594,7 +585,6 @@ export class B2BBookingService {
         });
         await tx.upsertInvoice(booking.id, { invoiceAmount: net, invoicePayType: paymentOptionsCode('TRANSFER'), invoiceStatus: 0, invoiceNote: `Approved. Awaiting advance of ${payPlan.advanceRequired.toString()}`, transactionCode: `B2B-${booking.id}` });
         await this.closeSla(tx, { bookingId: booking.id }, now, { kind: 'admin', userId: adminId });
-        await tx.enqueueWebhookEvent(partnerId, 'booking.approved', this.eventData(waiting, 'PENDING_PAYMENT', { note: dto.note ?? null }));
         await this.audit(tx, { kind: 'admin', userId: adminId }, 'booking.approved', 'On-request booking approved (awaiting advance)', booking.id, {
           partnerId, reference: bookingRef(booking.bookingNumber), netPayable: net.toString(), advanceRequired: payPlan.advanceRequired.toString(), advanceDueAt: payPlan.advanceDueAt.toISOString(),
         });
@@ -610,8 +600,6 @@ export class B2BBookingService {
       const confirmed = await tx.updateBooking(booking.id, { b2bStatus: 'CONFIRMED', paymentOptions: paymentOptionsCode(method), b2bStatusReason: dto.note ?? null });
       await this.closeSla(tx, { bookingId: booking.id }, now, { kind: 'admin', userId: adminId });
       // An approved on-request booking is both "approved" (ops decision) and "confirmed" (final state).
-      await tx.enqueueWebhookEvent(partnerId, 'booking.approved', this.eventData(confirmed, 'CONFIRMED', { note: dto.note ?? null }));
-      await tx.enqueueWebhookEvent(partnerId, 'booking.confirmed', this.eventData(confirmed, 'CONFIRMED'));
       await this.audit(tx, { kind: 'admin', userId: adminId }, 'booking.approved', 'On-request booking approved', booking.id, {
         partnerId, reference: bookingRef(booking.bookingNumber), netPayable: net.toString(), wallet: plan.wallet.toString(), credit: plan.credit.toString(), ledgerEntryIds: s.entryIds,
       });
@@ -638,8 +626,6 @@ export class B2BBookingService {
       await tx.updateCustomBooking(id, { b2bStatus: 'CONFIRMED', netPayable: net, fundingMethod: paymentOptionsCode(method), b2bStatusReason: dto.note ?? null });
       await this.closeSla(tx, { customBookingId: id }, new Date(), { kind: 'admin', userId: adminId });
       const evt: Prisma.InputJsonObject = { customBookingId: id, kind: 'CUSTOM', status: 'CONFIRMED', netPayable: net.toString(), travellers: custom.numberOfTraveller };
-      await tx.enqueueWebhookEvent(partnerId, 'booking.approved', evt);
-      await tx.enqueueWebhookEvent(partnerId, 'booking.confirmed', evt);
       await this.audit(tx, { kind: 'admin', userId: adminId }, 'booking.approved', 'Custom booking approved', id, {
         partnerId, kind: 'CUSTOM', netPayable: net.toString(), wallet: plan.wallet.toString(), credit: plan.credit.toString(), ledgerEntryIds: s.entryIds,
       });
@@ -660,12 +646,24 @@ export class B2BBookingService {
       const updated = await tx.updateBooking(id, { b2bStatus: 'CHANGES_REQUESTED', b2bStatusReason: dto.message });
       await this.closeSla(tx, { bookingId: id }, now, { kind: 'admin', userId: adminId });
       await this.audit(tx, { kind: 'admin', userId: adminId }, 'booking.changes_requested', 'Changes requested on booking', id, { partnerId, reference: bookingRef(b.bookingNumber), message: dto.message });
-      await tx.enqueueWebhookEvent(partnerId, 'booking.changes_requested', this.eventData(updated, 'CHANGES_REQUESTED', { message: dto.message }));
     });
-    this.webhooks.kick();
     await this.notifyPartner(partnerId, `Changes needed on ${bookingRef(pre.bookingNumber)}`,
       `<p>We reviewed booking <strong>${bookingRef(pre.bookingNumber)}</strong> and need a change before we can approve it:</p><blockquote>${dto.message.replace(/[<>&]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' })[c] as string)}</blockquote><p>Update the booking in the partner portal and resubmit it.</p>`);
     return this.getAdminBooking(id);
+  }
+
+  /** Pickup / extra requirements can be edited while the booking is still open; everything priced goes through an amendment. */
+  async updateDetails(partnerId: string, userId: string, id: string, dto: UpdateBookingDtoType, owner?: string) {
+    const pre = await this.repository.findBooking(id);
+    if (!pre || pre.channel !== 'B2B' || pre.b2bPartnerId !== partnerId) throw new ApiError(404, 'Booking not found');
+    this.assertVisible(pre, owner);
+    if (!['PENDING_APPROVAL', 'CHANGES_REQUESTED', 'PENDING_PAYMENT', 'CONFIRMED', 'AMENDMENT_REQUESTED'].includes(pre.b2bStatus ?? '')) throw new ApiError(409, 'This booking is closed and can no longer be edited');
+    await this.repository.withTransaction(async (tx) => {
+      await tx.lockBooking(id);
+      await tx.updateBooking(id, { pickupDetails: dto.pickupDetails || null });
+      await this.audit(tx, { kind: 'partner', partnerId, userId }, 'booking.updated', 'Booking details updated', id, { partnerId, reference: bookingRef(pre.bookingNumber), fields: ['pickupDetails'] });
+    });
+    return this.getPartnerBooking(partnerId, id);
   }
 
   /** The agency has made the changes: back into the approval queue, with a fresh response clock. */
@@ -701,7 +699,6 @@ export class B2BBookingService {
         const rejected = await tx.updateBooking(id, { b2bStatus: 'CANCELLED', b2bStatusReason: dto.reason });
         await this.closeSla(tx, { bookingId: id }, now, { kind: 'admin', userId: adminId });
         await this.audit(tx, { kind: 'admin', userId: adminId }, 'booking.rejected', 'On-request booking rejected', id, { partnerId: pre.b2bPartnerId, reason: dto.reason });
-        if (pre.b2bPartnerId) await tx.enqueueWebhookEvent(pre.b2bPartnerId, 'booking.rejected', this.eventData(rejected, 'CANCELLED', { reason: dto.reason }));
         return;
       }
       await tx.lockCustomBooking(id);
@@ -711,9 +708,7 @@ export class B2BBookingService {
       await tx.updateCustomBooking(id, { b2bStatus: 'CANCELLED', b2bStatusReason: dto.reason });
       await this.closeSla(tx, { customBookingId: id }, now, { kind: 'admin', userId: adminId });
       await this.audit(tx, { kind: 'admin', userId: adminId }, 'booking.rejected', 'Custom booking rejected', id, { partnerId: c.b2bPartnerId, kind: 'CUSTOM', reason: dto.reason });
-      if (c.b2bPartnerId) await tx.enqueueWebhookEvent(c.b2bPartnerId, 'booking.rejected', { customBookingId: id, kind: 'CUSTOM', status: 'CANCELLED', reason: dto.reason });
     });
-    this.webhooks.kick();
     return this.getAdminBooking(id);
   }
 
@@ -776,16 +771,12 @@ export class B2BBookingService {
 
       const cancelled = await tx.updateBooking(id, { b2bStatus: 'CANCELLED', b2bStatusReason: reason, ...moneyUpdate });
       await this.closeSla(tx, { bookingId: id }, now, actor);
-      await tx.enqueueWebhookEvent(partnerId, 'booking.cancelled', this.eventData(cancelled, 'CANCELLED', {
-        reason, cancelledBy: actor.kind, penalty: refundInfo.penalty.toString(), refund: refundInfo.refund.toString(),
-      }));
       await this.audit(tx, actor, 'booking.cancelled', 'B2B booking cancelled', id, {
         partnerId, reference: bookingRef(b.bookingNumber), reason, paid: refundInfo.base.toString(), penalty: refundInfo.penalty.toString(), refund: refundInfo.refund.toString(),
         refundToWallet: refundInfo.wallet.toString(), refundToCredit: refundInfo.credit.toString(),
       });
       return { alerts, refundInfo };
     });
-    this.webhooks.kick();
     await this.ledger.deliverCreditAlerts(out.alerts);
     const view = actor.kind === 'partner' ? await this.getPartnerBooking(actor.partnerId, id) : await this.getAdminBooking(id);
     return {
@@ -810,9 +801,7 @@ export class B2BBookingService {
       await tx.updateCustomBooking(id, { b2bStatus: 'CANCELLED', b2bStatusReason: reason ?? 'Cancelled' });
       await this.closeSla(tx, { customBookingId: id }, new Date(), actor);
       await this.audit(tx, actor, 'booking.cancelled', 'Custom booking cancelled', id, { partnerId: c.b2bPartnerId, kind: 'CUSTOM', reason: reason ?? null });
-      if (c.b2bPartnerId) await tx.enqueueWebhookEvent(c.b2bPartnerId, 'booking.cancelled', { customBookingId: id, kind: 'CUSTOM', status: 'CANCELLED', reason: reason ?? null, cancelledBy: actor.kind });
     });
-    this.webhooks.kick();
     return actor.kind === 'partner' ? this.getPartnerBooking(actor.partnerId, id) : this.getAdminBooking(id);
   }
 
@@ -1026,14 +1015,12 @@ export class B2BBookingService {
       const expired = await tx.updateBooking(id, {
         b2bStatus: 'EXPIRED', b2bStatusReason: 'The advance payment was not received in time', amountPaid: 0, paymentStatus: held.gt(0) ? 'REFUNDED' : 'UNPAID',
       });
-      await tx.enqueueWebhookEvent(partnerId, 'booking.expired', this.eventData(expired, 'EXPIRED', { reason: 'advance_not_received', refunded: held.toString() }));
       await this.audit(tx, { kind: 'system', userId: 'payment-sweeper' }, 'booking.expired_unpaid', 'Booking released: advance not received', id, {
         partnerId, reference: bookingRef(b.bookingNumber), refunded: held.toString(),
       });
       return { alerts, ref: bookingRef(b.bookingNumber), refunded: held.toString() };
     });
     if (!done) return false;
-    this.webhooks.kick();
     await this.ledger.deliverCreditAlerts(done.alerts);
     await this.notifyPartner(partnerId, `Booking ${done.ref} was released`,
       `<p>Booking <strong>${done.ref}</strong> was released because the advance payment was not received in time.</p>${done.refunded !== '0' ? `<p>${done.refunded} USD already received was returned to your wallet.</p>` : ''}<p>You can book again from the catalog.</p>`);

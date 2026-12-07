@@ -12,6 +12,8 @@ const ROLE: Record<B2BUserRole, { label: string; variant: BadgeVariant }> = {
   AGENCY_ADMIN: { label: "Agency Admin", variant: "purple" },
   BOOKING_AGENT: { label: "Booking Agent", variant: "blue" },
   FINANCE_MANAGER: { label: "Finance Manager", variant: "teal" },
+  SALES_MARKETING: { label: "Sales & Marketing", variant: "orange" },
+  TOUR_OPERATOR: { label: "Tour Operator", variant: "gray" },
 };
 
 export function PartnerStatusBadge({ status }: { status: B2BPartnerStatus }) {

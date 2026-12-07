@@ -13,6 +13,8 @@ export type B2BAuditAction =
   | 'partner.credit_updated'
   | 'team.member_invited'
   | 'team.member_updated'
+  | 'team.role_created'
+  | 'team.role_updated'
   | 'tier.created'
   | 'tier.updated'
   | 'contract.created'
@@ -30,6 +32,10 @@ export type B2BAuditAction =
   | 'booking.resubmitted'
   | 'booking.cancelled'
   | 'traveller.updated'
+  | 'booking.updated'
+  | 'client.archived'
+  | 'client.restored'
+  | 'client.deleted'
   | 'traveller.document_uploaded'
   | 'traveller.document_deleted'
   | 'booking.pending_payment'
@@ -69,7 +75,7 @@ interface AuditInput {
   action: B2BAuditAction;
   title: string;
   categoryId: string; // partner / tier id the entry is about
-  category: 'b2b_partner' | 'b2b_tier' | 'b2b_contract' | 'b2b_allotment' | 'b2b_departure' | 'b2b_booking' | 'b2b_ledger' | 'b2b_payment' | 'b2b_sla' | 'b2b_integration';
+  category: 'b2b_partner' | 'b2b_tier' | 'b2b_contract' | 'b2b_allotment' | 'b2b_departure' | 'b2b_booking' | 'b2b_ledger' | 'b2b_payment' | 'b2b_sla' | 'b2b_integration' | 'b2b_client';
   data?: Prisma.InputJsonValue;
 }
 

@@ -33,24 +33,28 @@ export const requireActivePartner = (req: Request, _res: Response, next: NextFun
   next();
 };
 
-export const requireB2BRole = (...roles: B2BUserRole[]) => (req: Request, _res: Response, next: NextFunction): void => {
-  const role = req.user?.b2bRole;
-  if (!role || !roles.includes(role)) {
-    return next(new ApiError(403, `Requires agency role: ${roles.join(' or ')}`));
+/**
+ * Permission gate for agency users (`action:subject` strings from the user's DB
+ * role, see b2b-permissions.ts). Passes when the user holds ANY of the given ones.
+ */
+export const requirePartnerPermission = (...required: string[]) => (req: Request, _res: Response, next: NextFunction): void => {
+  const have = req.user?.permissions ?? [];
+  if (!required.some((p) => have.includes(p))) {
+    return next(new ApiError(403, `Access denied. Required: ${required.join(' or ')}`));
   }
   next();
 };
 
 /**
  * Standard chain for operational partner endpoints: authenticated partner user,
- * ACTIVE agency, and (optionally) one of the given agency roles. Spread into a
- * route: `router.get(path, ...partnerOperational('AGENCY_ADMIN'), handler)`.
+ * ACTIVE agency, and (optionally) one of the given permissions. Spread into a
+ * route: `router.get(path, ...partnerOperational('read:portal_finance'), handler)`.
  */
-export const partnerOperational = (...roles: B2BUserRole[]) => [
+export const partnerOperational = (...permissions: string[]) => [
   authenticate,
   requirePartnerUser,
   requireActivePartner,
-  ...(roles.length > 0 ? [requireB2BRole(...roles)] : []),
+  ...(permissions.length > 0 ? [requirePartnerPermission(...permissions)] : []),
 ];
 
 /** Narrowing helper for services/controllers behind requirePartnerUser. */

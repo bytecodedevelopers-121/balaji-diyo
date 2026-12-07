@@ -1,5 +1,4 @@
 import { Prisma, PrismaClient, SlaTicketStatus } from '@prisma/client';
-import { randomUUID } from 'crypto';
 import { InventoryTx } from '../b2b-inventory/b2b-inventory.repository';
 import { toContractData } from '../b2b-common/b2b-inputs';
 import { Dec } from '../b2b-common/b2b-money';
@@ -226,24 +225,6 @@ export class FinanceTx extends InventoryTx {
     return this.tx.b2BBookingAmendment.update({ where: { id }, data });
   }
 
-  // ── webhook outbox (written in the SAME transaction as the change it announces) ─────────────
-  /** One PENDING delivery per active endpoint subscribed to `type`; the dispatcher sends them after commit. */
-  async enqueueWebhookEvent(partnerId: string, type: string, data: Prisma.InputJsonObject): Promise<number> {
-    const endpoints = await this.tx.b2BWebhookEndpoint.findMany({
-      where: { partnerId, isActive: true, events: { array_contains: type } },
-      select: { id: true },
-    });
-    if (endpoints.length === 0) return 0;
-    const createdAt = new Date().toISOString();
-    await this.tx.b2BWebhookDelivery.createMany({
-      data: endpoints.map((e) => {
-        const id = randomUUID();
-        return { id, endpointId: e.id, partnerId, eventType: type, payload: { id, type, createdAt, data } };
-      }),
-    });
-    return endpoints.length;
-  }
-
   // ── SLA tickets ─────────────────────────────────────────────────────────
   createSlaTicket(data: { partnerId: string; bookingId?: string; customBookingId?: string; subject: string; priority?: string; dueAt: Date }) {
     return this.tx.b2BSlaTicket.create({ data: { ...data, status: 'OPEN' }, select: { id: true } });
@@ -317,6 +298,10 @@ export class B2BFinanceRepository {
       orderBy: { dueAt: 'asc' },
       take: limit,
     });
+  }
+
+  findSlaTicketForPartner(id: string, partnerId: string) {
+    return this.prisma.b2BSlaTicket.findFirst({ where: { id, partnerId } });
   }
 
   async listSlaTickets(where: Prisma.B2BSlaTicketWhereInput, skip: number, take: number) {

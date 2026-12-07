@@ -64,6 +64,11 @@ model User {
   @@map("users")
 }
 
+enum RoleScope {
+  STAFF
+  PARTNER
+}
+
 model Role {
   id          String       @id @default(cuid())
   name        String       @unique
@@ -71,10 +76,16 @@ model Role {
   permissions Permission[] @relation("RolePermissions")
   users       User[]
   isSystem    Boolean      @default(false)
+  // STAFF roles are for internal users; PARTNER roles are for agency (B2B) users.
+  scope       RoleScope    @default(STAFF)
+  // Set for agency-defined custom roles (scope PARTNER); null for built-in/system roles.
+  b2bPartnerId String?
+  b2bPartner   B2BPartner?  @relation(fields: [b2bPartnerId], references: [id])
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@index([b2bPartnerId])
   @@map("roles")
 }
 
@@ -1605,6 +1616,8 @@ enum B2BUserRole {
   AGENCY_ADMIN
   BOOKING_AGENT
   FINANCE_MANAGER
+  SALES_MARKETING
+  TOUR_OPERATOR
 }
 
 enum B2BRateType {
@@ -1697,6 +1710,7 @@ model B2BPartner {
   creditAlertSentAt DateTime?
 
   users          User[]
+  roles          Role[]
   kycDocuments   B2BKycDocument[]
   bookings       Booking[]
   customBookings CustomBooking[]
@@ -1708,6 +1722,7 @@ model B2BPartner {
   apiKeys        B2BApiKey[]
   webhooks       B2BWebhookEndpoint[]
   slaTickets     B2BSlaTicket[]
+  clientStates   B2BClientState[]
 
   createdAt     DateTime          @default(now())
   updatedAt     DateTime          @updatedAt
@@ -2080,4 +2095,20 @@ model B2BPasswordResetToken {
 
   @@index([userId, createdAt])
   @@map("b2b_password_reset_tokens")
+}
+
+/// Archive / permanent-delete state of a saved client (clients are derived from booking travellers, so this
+/// only hides them from the agency's list — booking records are never altered).
+model B2BClientState {
+  id          String     @id @default(cuid())
+  partnerId   String
+  partner     B2BPartner @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+  clientKey   String     @db.VarChar(300)
+  status      String     @db.VarChar(12) // ARCHIVED | DELETED
+  changedById String?
+  changedAt   DateTime   @default(now())
+
+  @@unique([partnerId, clientKey])
+  @@index([partnerId, status])
+  @@map("b2b_client_states")
 }

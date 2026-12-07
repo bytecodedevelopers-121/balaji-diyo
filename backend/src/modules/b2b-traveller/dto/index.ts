@@ -33,5 +33,6 @@ export const ClientsQueryDto = z.object({
   page: z.coerce.number().int().min(1).default(1),
   perPage: z.coerce.number().int().min(1).max(100).default(20),
   q: text(100).optional(),
+  status: z.enum(['ACTIVE', 'ARCHIVED']).default('ACTIVE'),
 });
 export type ClientsQueryDtoType = z.infer<typeof ClientsQueryDto>;
