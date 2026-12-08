@@ -11,7 +11,7 @@ export function startBookingPaymentScheduler(service: B2BBookingService, onError
     if (running) return;
     running = true;
     try {
-      await service.sweepPayments();
+      await service.sweepBookings();
     } catch (err) {
       onError(err);
     } finally {

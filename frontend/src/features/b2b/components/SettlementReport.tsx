@@ -15,36 +15,32 @@ export function SettlementReport({ s }: { s: SettlementSummary }) {
     <div className="space-y-6">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Bookings" value={String(s.bookings.totals.count)} hint={`Active net ${m(s.bookings.totals.netPayable)}`} />
-        <Stat label="Commission (net)" value={m(s.commission.net)} hint={`Earned ${m(s.commission.earned)} · reversed ${m(s.commission.reversed)}`} />
-        <Stat label="Your markup" value={m(s.agentMarkup)} hint="On active bookings" />
-        <Stat label="Net debits / refunds" value={`${m(s.ledger.bookingDebits)} / ${m(s.ledger.refunds)}`} hint={`Penalties retained ${m(s.ledger.cancellationPenaltiesRetained)}`} />
+        <Stat label="Paid for bookings" value={m(s.ledger.bookingDebits)} />
+        <Stat label="Refunds" value={m(s.ledger.refunds)} hint={Number(s.ledger.cancellationPenaltiesRetained) > 0 ? `Penalties retained ${m(s.ledger.cancellationPenaltiesRetained)}` : undefined} />
+        <Stat label="Wallet balance" value={m(p.current.wallet)} hint={`Top-ups ${m(s.ledger.topUps)}`} />
       </div>
       <Card>
         <h2 className="mb-3 font-semibold text-neutral-900">Bookings by status</h2>
         <table className="w-full text-left text-sm">
-          <thead><tr className="text-xs uppercase tracking-wide text-neutral-500"><th className="py-2">Status</th><th>Count</th><th>Net payable</th><th>Commission</th><th>Markup</th></tr></thead>
+          <thead><tr className="text-xs uppercase tracking-wide text-neutral-500"><th className="py-2">Status</th><th>Count</th><th>Net payable</th></tr></thead>
           <tbody className="divide-y divide-neutral-100">
-            {["CONFIRMED", "AMENDMENT_REQUESTED", "PENDING_APPROVAL", "CANCELLED"].map((k) => { const r = s.bookings.byStatus[k]; return <tr key={k}><td className="py-2">{pretty(k)}</td><td>{r?.count ?? 0}</td><td>{m(r?.netPayable ?? "0")}</td><td>{m(r?.commission ?? "0")}</td><td>{m(r?.agentMarkup ?? "0")}</td></tr>; })}
+            {["CONFIRMED", "AMENDMENT_REQUESTED", "PENDING_APPROVAL", "CANCELLED"].map((k) => { const r = s.bookings.byStatus[k]; return <tr key={k}><td className="py-2">{pretty(k)}</td><td>{r?.count ?? 0}</td><td>{m(r?.netPayable ?? "0")}</td></tr>; })}
           </tbody>
         </table>
       </Card>
       <Card>
-        <div className="mb-3 flex items-center justify-between"><h2 className="font-semibold text-neutral-900">Wallet &amp; credit position</h2><Badge label={p.reconciles ? "Reconciled" : "Does not reconcile"} color={p.reconciles ? "green" : "red"} /></div>
+        <div className="mb-3 flex items-center justify-between"><h2 className="font-semibold text-neutral-900">Wallet</h2><Badge label={p.reconciles ? "Reconciled" : "Does not reconcile"} color={p.reconciles ? "green" : "red"} /></div>
         <table className="w-full text-left text-sm">
-          <thead><tr className="text-xs uppercase tracking-wide text-neutral-500"><th className="py-2" /><th>Opening</th><th>Movement</th><th>Closing</th></tr></thead>
-          <tbody className="divide-y divide-neutral-100">
-            <tr><td className="py-2 font-medium">Wallet</td><td>{m(p.opening.wallet)}</td><td>{m(p.movement.wallet)}</td><td>{m(p.closing.wallet)}</td></tr>
-            <tr><td className="py-2 font-medium">Credit used</td><td>{m(p.opening.creditUsed)}</td><td>{m(p.movement.creditUsed)}</td><td>{m(p.closing.creditUsed)}</td></tr>
-          </tbody>
+          <thead><tr className="text-xs uppercase tracking-wide text-neutral-500"><th className="py-2">Opening</th><th>Movement</th><th>Closing</th></tr></thead>
+          <tbody><tr><td className="py-2">{m(p.opening.wallet)}</td><td>{m(p.movement.wallet)}</td><td className="font-medium">{m(p.closing.wallet)}</td></tr></tbody>
         </table>
-        <p className="mt-3 text-xs text-neutral-500">Now: wallet {m(p.current.wallet)} · credit used {m(p.current.creditUsed)} of {m(p.current.creditLimit)} (available {m(p.current.creditAvailable)}). Top-ups {m(s.ledger.topUps)} · repayments {m(s.ledger.repayments)} · commission payouts {m(s.ledger.commissionPayouts)}.</p>
       </Card>
       <Card>
-        <h2 className="mb-3 font-semibold text-neutral-900">Ledger activity</h2>
-        {s.ledger.byType.length === 0 ? <p className="text-sm text-neutral-500">No ledger movements in this period.</p> : (
+        <h2 className="mb-3 font-semibold text-neutral-900">Wallet activity</h2>
+        {s.ledger.byType.filter((r) => r.account === "WALLET").length === 0 ? <p className="text-sm text-neutral-500">No wallet movements in this period.</p> : (
           <table className="w-full text-left text-sm">
-            <thead><tr className="text-xs uppercase tracking-wide text-neutral-500"><th className="py-2">Type</th><th>Account</th><th>Direction</th><th>Entries</th><th>Total</th></tr></thead>
-            <tbody className="divide-y divide-neutral-100">{s.ledger.byType.map((r, i) => <tr key={i}><td className="py-2">{pretty(r.entryType)}</td><td>{r.account.toLowerCase()}</td><td>{r.direction.toLowerCase()}</td><td>{r.count}</td><td>{m(r.amount)}</td></tr>)}</tbody>
+            <thead><tr className="text-xs uppercase tracking-wide text-neutral-500"><th className="py-2">Type</th><th>Entries</th><th>Total</th></tr></thead>
+            <tbody className="divide-y divide-neutral-100">{s.ledger.byType.filter((r) => r.account === "WALLET").map((r, i) => <tr key={i}><td className="py-2">{pretty(r.entryType)} <span className="text-neutral-400">({r.direction === "CREDIT" ? "in" : "out"})</span></td><td>{r.count}</td><td>{m(r.amount)}</td></tr>)}</tbody>
           </table>
         )}
       </Card>

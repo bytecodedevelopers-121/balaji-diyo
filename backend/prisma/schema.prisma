@@ -50,9 +50,6 @@ model User {
   b2bPartnerId      String?
   b2bPartner        B2BPartner?  @relation(fields: [b2bPartnerId], references: [id])
   b2bRole           B2BUserRole?
-  // Booking visibility inside the agency. null = role default (booking agents see only the bookings they created;
-  // admins and finance managers see all). true/false lets an agency admin override per user.
-  b2bSeeAllBookings Boolean?
 
   isActive    Boolean   @default(true)
   lastLoginAt DateTime?
@@ -233,9 +230,14 @@ model ActivityLog {
   actionTitle       String?
   actionKey         String?
 
+  // B2B: the agency the entry belongs to (null for staff-only / non-B2B entries).
+  partnerId String?
+  ipAddress String?
+
   createdAt DateTime @default(now())
 
   @@index([loggerType, loggerId])
+  @@index([partnerId, createdAt])
   @@map("activity_logs")
 }
 
@@ -1234,11 +1236,6 @@ model Booking {
   // Payment tracking (B2B only; null for B2C). amountPaid = verified money currently held for this booking.
   paymentStatus    B2BPaymentStatus?
   amountPaid       Decimal               @default(0) @db.Decimal(12, 2)
-  advanceRequired  Decimal?              @db.Decimal(12, 2)
-  advanceDueAt     DateTime?
-  balanceDueAt     DateTime?
-  // Smallest reminder threshold (days before departure) already emailed, so each reminder goes out once.
-  lastReminderDays Int?
   b2bPayments      B2BBookingPayment[]
   paymentProofs    B2BPaymentProof[]
   // The departure a B2B booking is for (null for B2C). Restrict: a departure with B2B bookings can't be deleted.
@@ -1614,55 +1611,23 @@ enum B2BBookingChannel {
 }
 
 enum B2BBookingStatus {
-  DRAFT
-  HELD
   PENDING_APPROVAL
   // Staff asked the agency to change something (note in b2bStatusReason); the agency updates and resubmits.
   CHANGES_REQUESTED
-  // Seats are booked but the advance has not been paid/verified yet (pay-by-transfer bookings).
-  PENDING_PAYMENT
   CONFIRMED
   AMENDMENT_REQUESTED
   CANCELLED
-  EXPIRED
   // Departure date has passed on a confirmed booking.
   COMPLETED
 }
 
-// Money status, kept apart from the booking status: a booking can be CONFIRMED while a balance is still due.
-// "Overdue" is derived (balanceDueAt in the past while not PAID), not stored.
+// Money status, kept apart from the booking status.
 enum B2BPaymentStatus {
   UNPAID
   PARTIALLY_PAID
   PAID
   PARTIALLY_REFUNDED
   REFUNDED
-}
-
-model B2BPartnerTier {
-  id                   String      @id @default(cuid())
-  name                 String      @unique
-  code                 String      @unique
-  priorityOrder        Int         @default(0)
-  defaultRateType      B2BRateType @default(COMMISSIONABLE)
-  defaultCommissionPct Decimal     @default(10.0) @db.Decimal(5, 2)
-  defaultCreditLimit   Decimal     @default(0) @db.Decimal(12, 2)
-  creditTermDays       Int         @default(0)
-  holdDurationMinutes  Int         @default(30)
-  slaResponseHours     Int         @default(4)
-  // Pay-by-transfer plan: this share of the net price is due up-front, the rest `balanceDueDays` before departure.
-  advancePct           Decimal     @default(30.0) @db.Decimal(5, 2)
-  balanceDueDays       Int         @default(30)
-  // How long seats stay booked waiting for the advance before the booking is released.
-  advanceWindowHours   Int         @default(24)
-  isActive             Boolean     @default(true)
-
-  partners B2BPartner[]
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@map("b2b_partner_tiers")
 }
 
 model B2BPartner {
@@ -1682,9 +1647,6 @@ model B2BPartner {
   kycVerifiedAt   DateTime?
   kycVerifiedById String?
   rejectionReason String?   @db.Text
-
-  tierId String
-  tier   B2BPartnerTier @relation(fields: [tierId], references: [id])
 
   currency          String    @default("USD") @db.VarChar(3)
   walletBalance     Decimal   @default(0) @db.Decimal(12, 2)
@@ -1712,7 +1674,7 @@ model B2BPartner {
   deletedAt     DateTime?
   paymentProofs B2BPaymentProof[]
 
-  @@index([status, tierId])
+  @@index([status])
   @@map("b2b_partners")
 }
 
@@ -1748,7 +1710,7 @@ model B2BPartnerContract {
 
   rateType      B2BRateType @default(NET)
   netUnitPrice  Decimal?    @db.Decimal(12, 2) // required when NET
-  commissionPct Decimal?    @db.Decimal(5, 2) // COMMISSIONABLE override; null = tier default
+  commissionPct Decimal?    @db.Decimal(5, 2) // COMMISSIONABLE (legacy) override; null = no commission
   validFrom     DateTime
   validTo       DateTime
   blackoutDates Json? // [{ start: "YYYY-MM-DD", end: "YYYY-MM-DD" }]

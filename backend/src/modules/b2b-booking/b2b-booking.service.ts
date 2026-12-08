@@ -5,6 +5,7 @@ import { ApiError } from '../../common/exceptions/api-error';
 import { PaginationDto, PaginationQueryDto } from '../../common/dto/pagination.dto';
 import { buildAuditEntry, type B2BAuditAction } from '../b2b-common/b2b-audit';
 import { Dec, ZERO, round2 } from '../b2b-common/b2b-money';
+import { B2B_RULES } from '../b2b-common/b2b.constants';
 import { B2BFinanceRepository, FinanceTx } from '../b2b-finance/b2b-finance.repository';
 import { B2BLedgerService, assertUsdSettlement } from '../b2b-ledger/b2b-ledger.service';
 import { fundingFromCode, paymentOptionsCode, planFunding } from '../b2b-ledger/credit.policy';
@@ -15,13 +16,13 @@ import type { LockedDeparture } from '../b2b-inventory/b2b-inventory.repository'
 import { resolveRate } from '../b2b-pricing/pricing.engine';
 import type { MarkupMode, PolicyIssue, RateResult } from '../b2b-pricing/pricing.types';
 import { travellerIssues, requiredDocTypes, missingDocTypes, type TravellerIssue } from '../b2b-traveller/traveller.rules';
-import { allocateRefund, daysUntil, derivePaymentStatus, isOverdue, penaltyPctFor, planPayments, summariseSettlement, type PaymentPlan, type PlanTier, type Settlement } from './booking.policy';
+import { allocateRefund, daysUntil, derivePaymentStatus, penaltyPctFor, summariseSettlement, type Settlement } from './booking.policy';
 import {
   AdminCancelDtoType, AmendBookingDtoType, ApproveBookingDtoType, CancelBookingDtoType, InstantBookingDtoType, ListBookingsQueryDtoType,
   OnRequestBookingDtoType, PayBookingDtoType, RejectBookingDtoType, RequestChangesDtoType, ResubmitBookingDtoType, UpdateBookingDtoType, ResolveAmendmentDtoType, TravellerDto, type TravellerDtoType,
 } from './dto';
 
-export type Actor = { kind: 'partner'; partnerId: string; userId: string; ownOnly?: boolean } | { kind: 'admin'; userId: string };
+export type Actor = { kind: 'partner'; partnerId: string; userId: string } | { kind: 'admin'; userId: string };
 
 type TravellerRow = Prisma.TravellerCreateWithoutBookingInput;
 interface LockedDeparturePair { dep: LockedDeparture; allotments: AllotmentSeats[] }
@@ -33,6 +34,7 @@ const AmendmentPayload = z.object({
 });
 
 const DAY_MS = 86_400_000;
+
 
 const bookingRef = (n: number): string => `BA-${n}`;
 
@@ -101,7 +103,7 @@ export class B2BBookingService {
     };
   }
 
-  /** SLA clock starts when a request needs human review; due = now + the partner tier's response hours. */
+  /** SLA clock starts when a request needs human review; due = now + the standard response hours. */
   private async openSla(tx: FinanceTx, partnerId: string, ref: { bookingId?: string; customBookingId?: string }, subject: string, hours: number, now: Date, priority = 'NORMAL'): Promise<void> {
     const t = await tx.createSlaTicket({ partnerId, ...ref, subject, priority, dueAt: new Date(now.getTime() + hours * 3_600_000) });
     await tx.audit(buildAuditEntry({
@@ -144,9 +146,9 @@ export class B2BBookingService {
 
   private async priceFor(tx: FinanceTx, partnerId: string, dep: LockedDeparture, pax: number, markup: { amount: Dec; mode: MarkupMode } | null, now: Date) {
     const [inputs, full] = await Promise.all([tx.findPricingInputs(partnerId, dep.packageId), tx.findDepartureFull(dep.id)]);
-    if (!inputs.tier || !inputs.pkg || !full) throw new ApiError(404, 'Package or departure not found');
+    if (!inputs.pkg || !full) throw new ApiError(404, 'Package or departure not found');
     const rate = resolveRate({
-      tier: inputs.tier, pkg: inputs.pkg, priceGroups: inputs.priceGroups, contracts: inputs.contracts,
+      pkg: inputs.pkg, priceGroups: inputs.priceGroups, contracts: inputs.contracts,
       departure: { departureDate: dep.departureDate, departureCost: new Dec(full.departureCost.toString()), cutoffHours: dep.cutoffHours, departureStatus: dep.departureStatus },
       travelDate: dep.departureDate, paxCount: pax, agentMarkup: markup, now,
     });
@@ -155,9 +157,7 @@ export class B2BBookingService {
 
   private bookingData(a: {
     partnerId: string; dep: LockedDeparture; pkg: { duration: Prisma.Decimal; durationType: string }; rate: RateResult; pax: number;
-    travellers: TravellerRow[]; status: 'CONFIRMED' | 'PENDING_APPROVAL' | 'PENDING_PAYMENT'; method: FundingMethod; markup: Dec; pickupDetails?: string | null;
-    /** Instalment plan for pay-by-transfer bookings; omitted for bookings charged in full to the wallet/credit. */
-    plan?: PaymentPlan | null;
+    travellers: TravellerRow[]; status: 'CONFIRMED' | 'PENDING_APPROVAL'; method: FundingMethod; markup: Dec; pickupDetails?: string | null;
     createdById?: string | null;
   }): Prisma.BookingUncheckedCreateInput {
     const lead = a.travellers.find((t) => t.isLead) ?? a.travellers[0];
@@ -178,7 +178,6 @@ export class B2BBookingService {
       agentMarkup: a.markup, commissionAmount: a.rate.commissionAmount, netPayable: a.rate.netPayable,
       // Wallet/credit bookings are settled in the same transaction (amountPaid is set when that happens, see recordImmediatePayment).
       paymentStatus: 'UNPAID', amountPaid: 0,
-      ...(a.plan ? { advanceRequired: a.plan.advanceRequired, advanceDueAt: a.plan.advanceDueAt, balanceDueAt: a.plan.balanceDueAt } : {}),
       travellers: { create: a.travellers },
     };
   }
@@ -237,10 +236,6 @@ export class B2BBookingService {
 
   // ═════════════════════════════ payments (advance / balance) ═════════════════════════════
 
-  private tierPlan(tier: { advancePct: Prisma.Decimal; balanceDueDays: number; advanceWindowHours: number } | null): PlanTier {
-    return { advancePct: new Dec((tier?.advancePct ?? 30).toString()), balanceDueDays: tier?.balanceDueDays ?? 30, advanceWindowHours: tier?.advanceWindowHours ?? 24 };
-  }
-
   /** Appends one row to the booking's payment history (immutable; a refund is an OUT row). */
   private async recordPayment(
     tx: FinanceTx,
@@ -272,45 +267,38 @@ export class B2BBookingService {
   }
 
   /**
-   * Adds verified money to a booking, re-derives its payment status, and confirms a PENDING_PAYMENT booking once the
-   * advance is covered. Call inside a transaction that holds the booking lock.
+   * Adds verified money to a booking and re-derives its payment status. Call inside a transaction that holds the
+   * booking lock.
    */
-  private async applyIncomingPayment(tx: FinanceTx, bookingId: string, amount: Dec, via: string): Promise<{ confirmedNow: boolean; reference: string; partnerId: string }> {
+  private async applyIncomingPayment(tx: FinanceTx, bookingId: string, amount: Dec): Promise<{ reference: string; partnerId: string }> {
     const b = await tx.findBooking(bookingId);
     if (!b || !b.b2bPartnerId || b.netPayable === null) throw new ApiError(404, 'Booking not found');
     const net = new Dec(b.netPayable.toString());
     const held = new Dec(b.amountPaid.toString()).plus(amount);
     if (held.gt(net)) throw new ApiError(409, 'This payment is more than the amount still due on the booking');
-    const advance = b.advanceRequired ? new Dec(b.advanceRequired.toString()) : null;
-    const confirmedNow = b.b2bStatus === 'PENDING_PAYMENT' && (advance === null || held.gte(advance));
-    const updated = await tx.updateBooking(bookingId, {
-      amountPaid: held.toString(), paymentStatus: derivePaymentStatus(net, held, false), ...(confirmedNow ? { b2bStatus: 'CONFIRMED' } : {}),
-    });
-    if (confirmedNow && b.invoice) {
-      await tx.upsertInvoice(bookingId, { invoiceAmount: net, invoicePayType: b.invoice.invoicePayType, invoiceStatus: 1, transactionCode: b.invoice.transactionCode, invoiceNote: `Advance received (${via})` });
-    }
-    return { confirmedNow, reference: bookingRef(b.bookingNumber), partnerId: b.b2bPartnerId };
+    await tx.updateBooking(bookingId, { amountPaid: held.toString(), paymentStatus: derivePaymentStatus(net, held, false) });
+    return { reference: bookingRef(b.bookingNumber), partnerId: b.b2bPartnerId };
   }
 
   /**
    * Applies a finance-verified transfer receipt to a booking. Runs inside the proof-approval transaction (the proof
    * row is already locked); takes the booking lock itself. No wallet movement: the money pays the booking directly.
    */
-  async recordVerifiedTransfer(tx: FinanceTx, a: { bookingId: string; partnerId: string; proofId: string; amount: Dec; adminId: string }): Promise<{ reference: string; confirmedNow: boolean }> {
+  async recordVerifiedTransfer(tx: FinanceTx, a: { bookingId: string; partnerId: string; proofId: string; amount: Dec; adminId: string }): Promise<{ reference: string }> {
     await tx.lockBooking(a.bookingId);
     const b = await tx.findBooking(a.bookingId);
     if (!b || b.channel !== 'B2B' || b.b2bPartnerId !== a.partnerId) throw new ApiError(404, 'Booking not found');
-    if (!['PENDING_PAYMENT', 'CONFIRMED', 'AMENDMENT_REQUESTED'].includes(b.b2bStatus ?? '')) {
+    if (!['CONFIRMED', 'AMENDMENT_REQUESTED'].includes(b.b2bStatus ?? '')) {
       throw new ApiError(409, `This booking is ${(b.b2bStatus ?? 'closed').toLowerCase().replace(/_/g, ' ')} and no longer accepts payments. Reject the receipt, or ask the agent to resubmit it as a wallet top-up.`);
     }
     const outstanding = new Dec((b.netPayable ?? ZERO).toString()).minus(new Dec(b.amountPaid.toString()));
     if (a.amount.gt(outstanding)) throw new ApiError(409, `Only ${outstanding.toString()} is still due on this booking; approve a smaller received amount.`);
     await this.recordPayment(tx, { bookingId: a.bookingId, partnerId: a.partnerId, direction: 'IN', source: 'MANUAL', amount: a.amount, proofId: a.proofId, userId: a.adminId, note: 'Verified bank transfer' });
-    const r = await this.applyIncomingPayment(tx, a.bookingId, a.amount, 'transfer');
+    const r = await this.applyIncomingPayment(tx, a.bookingId, a.amount);
     await this.audit(tx, { kind: 'admin', userId: a.adminId }, 'booking.payment_recorded', 'Transfer verified against booking', a.bookingId, {
-      partnerId: a.partnerId, reference: r.reference, proofId: a.proofId, amount: a.amount.toString(), confirmed: r.confirmedNow,
+      partnerId: a.partnerId, reference: r.reference, proofId: a.proofId, amount: a.amount.toString(),
     });
-    return { reference: r.reference, confirmedNow: r.confirmedNow };
+    return { reference: r.reference };
   }
 
   /** Agency pays (part of) a booking from its wallet and/or credit line. */
@@ -324,7 +312,7 @@ export class B2BBookingService {
       await tx.lockBooking(id);
       const b = await tx.findBooking(id);
       if (!b || b.b2bPartnerId !== partnerId) throw new ApiError(404, 'Booking not found');
-      if (!['PENDING_PAYMENT', 'CONFIRMED', 'AMENDMENT_REQUESTED'].includes(b.b2bStatus ?? '')) throw new ApiError(409, 'This booking does not accept payments');
+      if (!['CONFIRMED', 'AMENDMENT_REQUESTED'].includes(b.b2bStatus ?? '')) throw new ApiError(409, 'This booking does not accept payments');
       const outstanding = new Dec((b.netPayable ?? ZERO).toString()).minus(new Dec(b.amountPaid.toString()));
       if (outstanding.lte(0)) throw new ApiError(409, 'This booking is already fully paid');
       if (dto.amount.gt(outstanding)) throw new ApiError(409, `Only ${outstanding.toString()} is still due on this booking`);
@@ -346,9 +334,9 @@ export class B2BBookingService {
         p = r.partner; if (r.alert) alerts.push(r.alert);
         await this.recordPayment(tx, { id: rowId, bookingId: id, partnerId, direction: 'IN', source: 'CREDIT', amount: plan.credit, ledgerEntryId: r.entryId, userId });
       }
-      const applied = await this.applyIncomingPayment(tx, id, dto.amount, dto.fundingMethod.toLowerCase());
+      const applied = await this.applyIncomingPayment(tx, id, dto.amount);
       await this.audit(tx, { kind: 'partner', partnerId, userId }, 'booking.payment_recorded', 'Booking payment from wallet/credit', id, {
-        partnerId, reference: applied.reference, amount: dto.amount.toString(), wallet: plan.wallet.toString(), credit: plan.credit.toString(), confirmed: applied.confirmedNow,
+        partnerId, reference: applied.reference, amount: dto.amount.toString(), wallet: plan.wallet.toString(), credit: plan.credit.toString(),
       });
       return { alerts };
     });
@@ -414,14 +402,11 @@ export class B2BBookingService {
       }
 
       // Funding is validated BEFORE any write; an insufficient balance leaves seats and ledger untouched.
-      // TRANSFER books the seats now and collects an advance (then the balance) by transfer receipts or the wallet.
-      const transfer = dto.fundingMethod === 'TRANSFER';
-      const plan = transfer ? null : planFunding(dto.fundingMethod as ImmediateFunding, partner, rate.netPayable);
-      const payPlan = transfer ? planPayments(rate.netPayable, this.tierPlan(inputs.tier), dep.departureDate, now) : null;
+      const plan = planFunding(dto.fundingMethod as ImmediateFunding, partner, rate.netPayable);
 
       const booking = await tx.createBooking(this.bookingData({
-        partnerId, dep, pkg: inputs.pkg as NonNullable<typeof inputs.pkg>, rate, pax, travellers: toTravellerRows(dto.travellers), status: transfer ? 'PENDING_PAYMENT' : 'CONFIRMED',
-        method: dto.fundingMethod, markup: rate.agentMarkup, pickupDetails: dto.pickupDetails, plan: payPlan, createdById: userId,
+        partnerId, dep, pkg: inputs.pkg as NonNullable<typeof inputs.pkg>, rate, pax, travellers: toTravellerRows(dto.travellers), status: 'CONFIRMED',
+        method: dto.fundingMethod, markup: rate.agentMarkup, pickupDetails: dto.pickupDetails, createdById: userId,
       }));
 
       if (hold) {
@@ -432,30 +417,18 @@ export class B2BBookingService {
         await tx.adjustSeatCounters(dep.id, allotmentId, 0, +pax);
       }
 
-      if (plan) {
-        const funding = plan;
-        const s = await this.settle(tx, partner, funding, { type: 'BOOKING', id: booking.id }, `${bookingRef(booking.bookingNumber)} booking`, userId);
-        await this.recordImmediatePayment(tx, { id: booking.id, partnerId, net: rate.netPayable }, funding, s.entryIds, userId);
-        await tx.upsertInvoice(booking.id, {
-          invoiceAmount: rate.netPayable, invoicePayType: paymentOptionsCode(dto.fundingMethod), invoiceStatus: 1,
-          invoiceNote: `Settled from wallet ${funding.wallet.toString()} / credit ${funding.credit.toString()}`, transactionCode: `B2B-${s.entryIds[0] ?? booking.id}`,
-        });
-        await this.audit(tx, { kind: 'partner', partnerId, userId }, 'booking.instant_confirmed', 'B2B booking confirmed', booking.id, {
-          partnerId, reference: bookingRef(booking.bookingNumber), departureId: dep.id, pax, netPayable: rate.netPayable.toString(),
-          wallet: funding.wallet.toString(), credit: funding.credit.toString(), holdId: hold?.id ?? null, ledgerEntryIds: s.entryIds,
-        });
-        return { bookingId: booking.id, alerts: s.alerts, replay: false };
-      }
-      if (!payPlan) throw ApiError.internal('Missing payment plan');
+      const funding = plan;
+      const s = await this.settle(tx, partner, funding, { type: 'BOOKING', id: booking.id }, `${bookingRef(booking.bookingNumber)} booking`, userId);
+      await this.recordImmediatePayment(tx, { id: booking.id, partnerId, net: rate.netPayable }, funding, s.entryIds, userId);
       await tx.upsertInvoice(booking.id, {
-        invoiceAmount: rate.netPayable, invoicePayType: paymentOptionsCode('TRANSFER'), invoiceStatus: 0,
-        invoiceNote: `Awaiting advance of ${payPlan.advanceRequired.toString()} by ${payPlan.advanceDueAt.toISOString()}`, transactionCode: `B2B-${booking.id}`,
+        invoiceAmount: rate.netPayable, invoicePayType: paymentOptionsCode(dto.fundingMethod), invoiceStatus: 1,
+        invoiceNote: `Settled from wallet ${funding.wallet.toString()} / credit ${funding.credit.toString()}`, transactionCode: `B2B-${s.entryIds[0] ?? booking.id}`,
       });
-      await this.audit(tx, { kind: 'partner', partnerId, userId }, 'booking.pending_payment', 'B2B booking awaiting advance', booking.id, {
+      await this.audit(tx, { kind: 'partner', partnerId, userId }, 'booking.instant_confirmed', 'B2B booking confirmed', booking.id, {
         partnerId, reference: bookingRef(booking.bookingNumber), departureId: dep.id, pax, netPayable: rate.netPayable.toString(),
-        advanceRequired: payPlan.advanceRequired.toString(), advanceDueAt: payPlan.advanceDueAt.toISOString(), balanceDueAt: payPlan.balanceDueAt.toISOString(), holdId: hold?.id ?? null,
+        wallet: funding.wallet.toString(), credit: funding.credit.toString(), holdId: hold?.id ?? null, ledgerEntryIds: s.entryIds,
       });
-      return { bookingId: booking.id, alerts: [] as CreditAlertEvent[], replay: false };
+      return { bookingId: booking.id, alerts: s.alerts, replay: false };
     });
     await this.ledger.deliverCreditAlerts(out.alerts);
     const view = await this.getPartnerBooking(partnerId, out.bookingId);
@@ -492,7 +465,7 @@ export class B2BBookingService {
       // Best-effort seat hold while ops review; funds are NOT touched until approval.
       let held = false;
       const avail = computeAvailability(dep, allotments, partnerId, now);
-      const holdEnds = now.getTime() + (inputs.tier?.slaResponseHours ?? 4) * 3_600_000;
+      const holdEnds = now.getTime() + B2B_RULES.slaResponseHours * 3_600_000;
       const expiresAt = new Date(rate.cutoffAt ? Math.min(holdEnds, rate.cutoffAt.getTime()) : holdEnds);
       if ((avail.available === null || avail.available >= dto.paxCount) && expiresAt.getTime() > now.getTime()) {
         const hold = await tx.createActiveHold({ partnerId, departureId: dep.id, seatsHeld: dto.paxCount, allotmentId: avail.allotmentId, expiresAt });
@@ -503,7 +476,7 @@ export class B2BBookingService {
       await this.audit(tx, { kind: 'partner', partnerId, userId }, 'booking.on_request_submitted', 'On-request booking submitted', booking.id, {
         partnerId, reference: bookingRef(booking.bookingNumber), departureId: dep.id, pax: dto.paxCount, netPayable: rate.netPayable.toString(), seatsHeld: held,
       });
-      await this.openSla(tx, partnerId, { bookingId: booking.id }, `On-request booking ${bookingRef(booking.bookingNumber)}`, inputs.tier?.slaResponseHours ?? 4, now);
+      await this.openSla(tx, partnerId, { bookingId: booking.id }, `On-request booking ${bookingRef(booking.bookingNumber)}`, B2B_RULES.slaResponseHours, now);
       return booking.id;
     });
     return this.getPartnerBooking(partnerId, bookingId);
@@ -532,7 +505,7 @@ export class B2BBookingService {
       await this.audit(tx, { kind: 'partner', partnerId, userId }, 'booking.on_request_submitted', 'Custom booking submitted', custom.id, {
         partnerId, kind: 'CUSTOM', packageId: dto.packageId, pax: dto.travellers.length,
       });
-      await this.openSla(tx, partnerId, { customBookingId: custom.id }, `Custom booking request (${dto.travellers.length} pax)`, inputs.tier?.slaResponseHours ?? 4, now);
+      await this.openSla(tx, partnerId, { customBookingId: custom.id }, `Custom booking request (${dto.travellers.length} pax)`, B2B_RULES.slaResponseHours, now);
       return custom.id;
     });
     return this.getPartnerBooking(partnerId, id);
@@ -575,21 +548,6 @@ export class B2BBookingService {
       }
 
       const method = dto.fundingMethod ?? fundingFromCode(booking.paymentOptions);
-      if (method === 'TRANSFER') {
-        // Approved, but the seats are only confirmed once the advance is paid; the clock starts now.
-        const tier = (await tx.findPricingInputs(partnerId, booking.packageId ?? '')).tier;
-        const payPlan = planPayments(net, this.tierPlan(tier), booking.startDate, now);
-        const waiting = await tx.updateBooking(booking.id, {
-          b2bStatus: 'PENDING_PAYMENT', paymentOptions: paymentOptionsCode('TRANSFER'), b2bStatusReason: dto.note ?? null,
-          advanceRequired: payPlan.advanceRequired.toString(), advanceDueAt: payPlan.advanceDueAt, balanceDueAt: payPlan.balanceDueAt,
-        });
-        await tx.upsertInvoice(booking.id, { invoiceAmount: net, invoicePayType: paymentOptionsCode('TRANSFER'), invoiceStatus: 0, invoiceNote: `Approved. Awaiting advance of ${payPlan.advanceRequired.toString()}`, transactionCode: `B2B-${booking.id}` });
-        await this.closeSla(tx, { bookingId: booking.id }, now, { kind: 'admin', userId: adminId });
-        await this.audit(tx, { kind: 'admin', userId: adminId }, 'booking.approved', 'On-request booking approved (awaiting advance)', booking.id, {
-          partnerId, reference: bookingRef(booking.bookingNumber), netPayable: net.toString(), advanceRequired: payPlan.advanceRequired.toString(), advanceDueAt: payPlan.advanceDueAt.toISOString(),
-        });
-        return { alerts: [] as CreditAlertEvent[] };
-      }
       const plan = planFunding(method as ImmediateFunding, partner, net);
       const s = await this.settle(tx, partner, plan, { type: 'BOOKING', id: booking.id }, `${bookingRef(booking.bookingNumber)} approved`, adminId);
       await this.recordImmediatePayment(tx, { id: booking.id, partnerId, net }, plan, s.entryIds, adminId);
@@ -657,7 +615,7 @@ export class B2BBookingService {
     const pre = await this.repository.findBooking(id);
     if (!pre || pre.channel !== 'B2B' || pre.b2bPartnerId !== partnerId) throw new ApiError(404, 'Booking not found');
     this.assertVisible(pre, owner);
-    if (!['PENDING_APPROVAL', 'CHANGES_REQUESTED', 'PENDING_PAYMENT', 'CONFIRMED', 'AMENDMENT_REQUESTED'].includes(pre.b2bStatus ?? '')) throw new ApiError(409, 'This booking is closed and can no longer be edited');
+    if (!['PENDING_APPROVAL', 'CHANGES_REQUESTED', 'CONFIRMED', 'AMENDMENT_REQUESTED'].includes(pre.b2bStatus ?? '')) throw new ApiError(409, 'This booking is closed and can no longer be edited');
     await this.repository.withTransaction(async (tx) => {
       await tx.lockBooking(id);
       await tx.updateBooking(id, { pickupDetails: dto.pickupDetails || null });
@@ -678,8 +636,7 @@ export class B2BBookingService {
       const b = await tx.findBooking(id);
       if (!b || b.b2bStatus !== 'CHANGES_REQUESTED') throw new ApiError(409, 'This booking is not waiting for changes');
       await tx.updateBooking(id, { b2bStatus: 'PENDING_APPROVAL', b2bStatusReason: dto.message ? `Agency: ${dto.message}` : null });
-      const tier = (await tx.findPricingInputs(partnerId, b.packageId ?? '')).tier;
-      await this.openSla(tx, partnerId, { bookingId: id }, `Resubmitted ${bookingRef(b.bookingNumber)}`, tier?.slaResponseHours ?? 4, now);
+      await this.openSla(tx, partnerId, { bookingId: id }, `Resubmitted ${bookingRef(b.bookingNumber)}`, B2B_RULES.slaResponseHours, now);
       await this.audit(tx, { kind: 'partner', partnerId, userId }, 'booking.resubmitted', 'Booking resubmitted after changes', id, { partnerId, reference: bookingRef(b.bookingNumber), message: dto.message ?? null });
     });
     return this.getPartnerBooking(partnerId, id);
@@ -719,7 +676,7 @@ export class B2BBookingService {
     if (!pre) return this.cancelCustom(actor, id, dto.reason);
     if (pre.channel !== 'B2B' || !pre.b2bPartnerId) throw new ApiError(404, 'Booking not found');
     if (actor.kind === 'partner' && pre.b2bPartnerId !== actor.partnerId) throw new ApiError(404, 'Booking not found'); // tenant isolation
-    if (actor.kind === 'partner') this.assertVisible(pre, actor.ownOnly ? actor.userId : undefined);
+    if (actor.kind === 'partner') this.assertVisible(pre, undefined);
     const partnerId = pre.b2bPartnerId;
     const override = 'penaltyAmount' in dto && actor.kind === 'admin' ? dto.penaltyAmount : undefined;
 
@@ -732,7 +689,7 @@ export class B2BBookingService {
       await tx.lockBooking(id);
       const b = await tx.findBooking(id);
       if (!b) throw new ApiError(404, 'Booking not found');
-      if (b.b2bStatus === 'CANCELLED' || b.b2bStatus === 'EXPIRED') throw new ApiError(409, 'Booking is already cancelled');
+      if (b.b2bStatus === 'CANCELLED') throw new ApiError(409, 'Booking is already cancelled');
 
       const reason = dto.reason ?? 'Cancelled';
       let refundInfo = { base: ZERO, penalty: ZERO, refund: ZERO, wallet: ZERO, credit: ZERO, penaltyPct: 0 };
@@ -793,7 +750,7 @@ export class B2BBookingService {
     const pre = await this.repository.findCustomBooking(id);
     if (!pre || pre.channel !== 'B2B' || !pre.b2bPartnerId) throw new ApiError(404, 'Booking not found');
     if (actor.kind === 'partner' && pre.b2bPartnerId !== actor.partnerId) throw new ApiError(404, 'Booking not found');
-    if (actor.kind === 'partner') this.assertVisible(pre, actor.ownOnly ? actor.userId : undefined);
+    if (actor.kind === 'partner') this.assertVisible(pre, undefined);
     await this.repository.withTransaction(async (tx) => {
       await tx.lockCustomBooking(id);
       const c = await tx.findCustomBooking(id);
@@ -837,8 +794,7 @@ export class B2BBookingService {
       };
       const amendment = await tx.createAmendment({ bookingId: id, reason: dto.reason, payload, requestedById: userId });
       await tx.updateBooking(id, { b2bStatus: 'AMENDMENT_REQUESTED' });
-      const tier = (await tx.findPricingInputs(partnerId, b.packageId ?? '')).tier;
-      await this.openSla(tx, partnerId, { bookingId: id }, `Amendment request ${bookingRef(b.bookingNumber)}`, tier?.slaResponseHours ?? 4, new Date());
+      await this.openSla(tx, partnerId, { bookingId: id }, `Amendment request ${bookingRef(b.bookingNumber)}`, B2B_RULES.slaResponseHours, new Date());
       await this.audit(tx, { kind: 'partner', partnerId, userId }, 'booking.amendment_requested', 'Amendment requested', id, {
         partnerId, amendmentId: amendment.id, reason: dto.reason, changes: Object.keys(dto.changes),
       });
@@ -895,13 +851,12 @@ export class B2BBookingService {
       const newNet = rate.netPayable;
       const delta = round2(newNet.minus(oldNet));
 
-      // Wallet/credit bookings are paid in full, so a price rise is charged now. A transfer booking just owes more
-      // (a bigger balance). A price drop refunds whatever is now held above the new price.
+      // Bookings are paid in full, so a price rise is charged now. A price drop refunds whatever is now held above the new price.
       const method = fundingFromCode(b.paymentOptions);
       const held = new Dec(b.amountPaid.toString());
       let newHeld = held;
       let alerts: CreditAlertEvent[] = [];
-      if (delta.gt(0) && method !== 'TRANSFER') {
+      if (delta.gt(0)) {
         const plan = planFunding(method as ImmediateFunding, partner, delta);
         const s = await this.settle(tx, partner, plan, { type: 'AMENDMENT', id: pending.id }, `${bookingRef(b.bookingNumber)} amendment`, adminId);
         alerts = s.alerts;
@@ -938,9 +893,6 @@ export class B2BBookingService {
         endDate: endDateFor(depPair.dep.departureDate, pkg.duration, pkg.durationType),
         totalPrice: rate.grossAmount.plus(rate.agentMarkup), commissionAmount: rate.commissionAmount, netPayable: newNet,
         amountPaid: newHeld.toString(), paymentStatus: derivePaymentStatus(newNet, newHeld, false),
-        ...(b.advanceRequired ? { advanceRequired: Dec.min(new Dec(b.advanceRequired.toString()), newNet).toString() } : {}),
-        // Moving to another departure moves the balance due date with it.
-        ...(b.advanceRequired && newDepartureId !== b.departureId ? { balanceDueAt: new Date(depPair.dep.departureDate.getTime() - this.tierPlan(inputs.tier).balanceDueDays * DAY_MS) } : {}),
       });
       if (b.invoice) {
         await tx.upsertInvoice(id, { invoiceAmount: newNet, invoicePayType: b.invoice.invoicePayType, invoiceStatus: b.invoice.invoiceStatus, transactionCode: b.invoice.transactionCode, invoiceNote: `Amended; price change ${delta.toString()}` });
@@ -957,24 +909,6 @@ export class B2BBookingService {
     return { ...(await this.getAdminBooking(id)), priceDelta: out.delta };
   }
 
-  /** Dashboard: total owed, what is late, and the next payments to make. */
-  async paymentsDue(partnerId: string, owner?: string) {
-    const now = new Date();
-    const rows = (await this.repository.findOpenDues(partnerId, 200, owner)).map((b) => {
-      const sum = this.paymentSummary(b);
-      // While the advance is outstanding that is the deadline that matters; afterwards it is the balance date.
-      const dueAt = b.b2bStatus === 'PENDING_PAYMENT' ? b.advanceDueAt : b.balanceDueAt;
-      return { id: b.id, reference: bookingRef(b.bookingNumber), packageTitle: b.package?.title ?? null, status: b.b2bStatus, startDate: b.startDate, dueAt, amountDue: b.b2bStatus === 'PENDING_PAYMENT' ? sum.advanceOutstanding : sum.outstanding, outstanding: sum.outstanding, overdue: sum.overdue };
-    });
-    const total = rows.reduce((a, r) => a.plus(r.outstanding), ZERO);
-    const soon = new Date(now.getTime() + 7 * DAY_MS);
-    return {
-      outstandingTotal: total, bookingsOwing: rows.length, overdueCount: rows.filter((r) => r.overdue).length,
-      dueWithin7Days: rows.filter((r) => r.dueAt && r.dueAt.getTime() <= soon.getTime()).length,
-      upcoming: [...rows].filter((r) => r.dueAt).sort((a, b) => (a.dueAt as Date).getTime() - (b.dueAt as Date).getTime()).slice(0, 6),
-    };
-  }
-
   // ═════════════════════════════ scheduled payment lifecycle ═════════════════════════════
 
   private async notifyPartner(partnerId: string, subject: string, html: string): Promise<void> {
@@ -983,77 +917,6 @@ export class B2BBookingService {
     } catch {
       // a notification problem must never undo a state change
     }
-  }
-
-  /**
-   * Releases a PENDING_PAYMENT booking whose advance never arrived (unless a receipt is awaiting verification),
-   * returning any partial payment to the wallet in full — no penalty, the agency did nothing wrong.
-   */
-  async expireUnpaid(id: string): Promise<boolean> {
-    const pre = await this.repository.findBooking(id);
-    if (!pre || !pre.departureId || !pre.b2bPartnerId) return false;
-    const partnerId = pre.b2bPartnerId;
-    const done = await this.repository.withTransaction(async (tx) => {
-      const now = new Date();
-      await this.lockDepartures(tx, [pre.departureId]);
-      const partner = await tx.lockPartner(partnerId);
-      if (!partner) return null;
-      await tx.lockBooking(id);
-      const b = await tx.findBooking(id);
-      if (!b || b.b2bStatus !== 'PENDING_PAYMENT' || !b.advanceDueAt || b.advanceDueAt.getTime() > now.getTime()) return null;
-      if ((await tx.findPendingProofCount(id)) > 0) return null; // a receipt is being verified: keep the seats
-
-      const held = new Dec(b.amountPaid.toString());
-      let alerts: CreditAlertEvent[] = [];
-      if (held.gt(0)) {
-        const settled = this.withManual(summariseSettlement(await tx.findBookingLedger(id)), held);
-        const r = await this.refund(tx, partner, held, settled, { type: 'BOOKING', id }, `${bookingRef(b.bookingNumber)} released (advance not received)`, 'system');
-        alerts = r.alerts;
-        await this.recordRefundRows(tx, { bookingId: id, partnerId }, r, 'system', 'Released: advance not received in time');
-      }
-      await this.releaseBookingSeats(tx, id, now);
-      const expired = await tx.updateBooking(id, {
-        b2bStatus: 'EXPIRED', b2bStatusReason: 'The advance payment was not received in time', amountPaid: 0, paymentStatus: held.gt(0) ? 'REFUNDED' : 'UNPAID',
-      });
-      await this.audit(tx, { kind: 'system', userId: 'payment-sweeper' }, 'booking.expired_unpaid', 'Booking released: advance not received', id, {
-        partnerId, reference: bookingRef(b.bookingNumber), refunded: held.toString(),
-      });
-      return { alerts, ref: bookingRef(b.bookingNumber), refunded: held.toString() };
-    });
-    if (!done) return false;
-    await this.ledger.deliverCreditAlerts(done.alerts);
-    await this.notifyPartner(partnerId, `Booking ${done.ref} was released`,
-      `<p>Booking <strong>${done.ref}</strong> was released because the advance payment was not received in time.</p>${done.refunded !== '0' ? `<p>${done.refunded} USD already received was returned to your wallet.</p>` : ''}<p>You can book again from the catalog.</p>`);
-    return true;
-  }
-
-  /** Balance reminders at 30 / 15 / 7 days before the balance is due, and once more when it is due or late. */
-  async remindBalanceDue(now: Date): Promise<number> {
-    const THRESHOLDS = [30, 15, 7, 0];
-    let sent = 0;
-    for (const c of await this.repository.findWithBalanceDue(500)) {
-      if (!c.balanceDueAt || !c.b2bPartnerId) continue;
-      const daysLeft = Math.ceil((c.balanceDueAt.getTime() - now.getTime()) / DAY_MS);
-      const due = THRESHOLDS.filter((t) => daysLeft <= t && (c.lastReminderDays === null || t < c.lastReminderDays)).pop();
-      if (due === undefined) continue;
-      const partnerId = c.b2bPartnerId;
-      const owed = await this.repository.withTransaction(async (tx) => {
-        await tx.lockBooking(c.id);
-        const b = await tx.findBooking(c.id);
-        if (!b || !['CONFIRMED', 'AMENDMENT_REQUESTED'].includes(b.b2bStatus ?? '') || (b.lastReminderDays !== null && due >= b.lastReminderDays)) return null;
-        await tx.updateBooking(c.id, { lastReminderDays: due });
-        const outstanding = new Dec((b.netPayable ?? ZERO).toString()).minus(new Dec(b.amountPaid.toString()));
-        if (outstanding.lte(0)) return null;
-        await this.audit(tx, { kind: 'system', userId: 'payment-sweeper' }, 'booking.payment_reminder', 'Balance reminder sent', c.id, { partnerId, reference: bookingRef(b.bookingNumber), threshold: due, outstanding: outstanding.toString() });
-        return outstanding;
-      });
-      if (!owed) continue;
-      const when = c.balanceDueAt.toISOString().slice(0, 10);
-      await this.notifyPartner(partnerId, due === 0 ? `Payment due: ${bookingRef(c.bookingNumber)}` : `Payment reminder: ${bookingRef(c.bookingNumber)}`,
-        `<p>Booking <strong>${bookingRef(c.bookingNumber)}</strong> has <strong>${owed.toString()} USD</strong> outstanding${due === 0 ? ` — the balance was due on ${when}` : `, due on ${when}`}.</p><p>Pay from your wallet or submit a transfer receipt in the partner portal.</p>`);
-      sent += 1;
-    }
-    return sent;
   }
 
   /** Confirmed bookings whose trip has ended become COMPLETED. */
@@ -1073,11 +936,9 @@ export class B2BBookingService {
     return n;
   }
 
-  /** One pass of all three jobs (each is idempotent, so overlapping runs are harmless). */
-  async sweepPayments(now = new Date()): Promise<{ expired: number; reminded: number; completed: number }> {
-    let expired = 0;
-    for (const c of await this.repository.findUnpaidPastDeadline(now, 200)) if (await this.expireUnpaid(c.id)) expired += 1;
-    return { expired, reminded: await this.remindBalanceDue(now), completed: await this.completeDeparted(now) };
+  /** One pass of the booking sweep (idempotent, so overlapping runs are harmless). */
+  async sweepBookings(now = new Date()): Promise<{ completed: number }> {
+    return { completed: await this.completeDeparted(now) };
   }
 
   // ═════════════════════════════ reads ═════════════════════════════
@@ -1087,19 +948,17 @@ export class B2BBookingService {
     if (owner && row.b2bCreatedById !== owner) throw new ApiError(404, 'Booking not found');
   }
 
-  /** What is still owed and whether the balance is late — derived, never stored. */
-  private paymentSummary(b: { netPayable: Prisma.Decimal | null; amountPaid: Prisma.Decimal; advanceRequired: Prisma.Decimal | null; paymentStatus: BookingPaymentStatus | null; b2bStatus: string | null; balanceDueAt: Date | null }) {
+  /** What is still owed — derived, never stored. */
+  private paymentSummary(b: { netPayable: Prisma.Decimal | null; amountPaid: Prisma.Decimal; b2bStatus: string | null }) {
     const net = new Dec((b.netPayable ?? ZERO).toString());
     const paid = new Dec(b.amountPaid.toString());
-    const open = b.b2bStatus === 'PENDING_PAYMENT' || b.b2bStatus === 'CONFIRMED' || b.b2bStatus === 'AMENDMENT_REQUESTED';
-    const outstanding = open ? Dec.max(ZERO, net.minus(paid)) : ZERO;
-    const advanceOutstanding = open && b.advanceRequired ? Dec.max(ZERO, new Dec(b.advanceRequired.toString()).minus(paid)) : ZERO;
-    return { outstanding, advanceOutstanding, overdue: isOverdue(b, new Date()) };
+    const open = b.b2bStatus === 'CONFIRMED' || b.b2bStatus === 'AMENDMENT_REQUESTED';
+    return { outstanding: open ? Dec.max(ZERO, net.minus(paid)) : ZERO };
   }
 
   private async bookingView<T extends {
-    id: string; bookingNumber: number; netPayable: Prisma.Decimal | null; amountPaid: Prisma.Decimal; advanceRequired: Prisma.Decimal | null; paymentStatus: BookingPaymentStatus | null;
-    b2bStatus: string | null; balanceDueAt: Date | null; endDate: Date; package: { title: string } | null;
+    id: string; bookingNumber: number; netPayable: Prisma.Decimal | null; amountPaid: Prisma.Decimal; paymentStatus: BookingPaymentStatus | null;
+    b2bStatus: string | null; endDate: Date; package: { title: string } | null;
     travellers: { id: string; nationality: string; dateOfBirth: Date | null; passportNo: string | null; passportExpiry: Date | null; idType: string | null }[];
   }>(b: T) {
     const [ledger, payments, proofs, docs] = await Promise.all([
@@ -1139,7 +998,6 @@ export class B2BBookingService {
       ...(dto.departureId ? { departureId: dto.departureId } : {}),
       ...(dto.from || dto.to ? { createdAt: { ...(dto.from ? { gte: new Date(`${dto.from}T00:00:00.000Z`) } : {}), ...(dto.to ? { lte: new Date(`${dto.to}T23:59:59.999Z`) } : {}) } } : {}),
       ...(dto.paymentStatus ? { paymentStatus: dto.paymentStatus } : {}),
-      ...(dto.overdue ? { balanceDueAt: { lt: new Date() }, paymentStatus: { in: ['UNPAID', 'PARTIALLY_PAID'] }, b2bStatus: { in: ['PENDING_PAYMENT', 'CONFIRMED', 'AMENDMENT_REQUESTED'] } } : {}),
     };
   }
 

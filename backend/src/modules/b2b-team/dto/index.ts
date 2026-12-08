@@ -24,11 +24,9 @@ export const UpdateTeamMemberDto = z
     b2bRole: B2BRoleEnum.optional(),
     roleId: z.string().min(1).max(64).optional(),
     isActive: z.boolean().optional(),
-    // true/false overrides the role default for which bookings this user sees; null restores the default.
-    seeAllBookings: z.boolean().nullable().optional(),
   })
   .refine((v) => !(v.b2bRole && v.roleId), { message: 'Provide b2bRole or roleId, not both' })
-  .refine((v) => v.b2bRole !== undefined || v.roleId !== undefined || v.isActive !== undefined || v.seeAllBookings !== undefined, { message: 'Provide b2bRole, isActive and/or seeAllBookings' });
+  .refine((v) => v.b2bRole !== undefined || v.roleId !== undefined || v.isActive !== undefined, { message: 'Provide b2bRole, roleId and/or isActive' });
 export type UpdateTeamMemberDtoType = z.infer<typeof UpdateTeamMemberDto>;
 
 export const TeamMemberParamsDto = z.object({ userId: z.string().min(1).max(64) });

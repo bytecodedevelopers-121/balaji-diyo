@@ -240,8 +240,7 @@ export const NAV_ITEMS: NavItem[] = [
     permission: "read:b2b_partner",
     section: "main",
     children: [
-      { label: "Partners & KYC", path: PATHS.B2B_PARTNERS, permission: "read:b2b_partner" },
-      { label: "Tiers", path: PATHS.B2B_TIERS, permission: "read:b2b_tier" },
+      { label: "Partners", path: PATHS.B2B_PARTNERS, permission: "read:b2b_partner" },
     ],
   },
   {

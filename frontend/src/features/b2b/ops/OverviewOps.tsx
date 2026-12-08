@@ -9,7 +9,7 @@ import { BarsChart } from "../components/charts";
 import type { ReportOverview } from "../types";
 import { Needs, daysAgo, isoDay } from "./common";
 
-const LIVE = ["CONFIRMED", "PENDING_PAYMENT", "AMENDMENT_REQUESTED", "COMPLETED"];
+const LIVE = ["CONFIRMED", "AMENDMENT_REQUESTED", "COMPLETED"];
 
 export function OverviewOps() { return <Needs perm="read:b2b_finance"><Inner /></Needs>; }
 
@@ -40,17 +40,15 @@ function Inner() {
       {error && <Alert variant="error">{error}</Alert>}
       {!o ? !error && <Centered><Spinner /></Centered> : (
         <div className="space-y-6">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <StatCard label="Collected" tone="green" value={formatMoney(o.money.collected)} note="Payments received minus refunds, in this period" />
             <StatCard label="Receivable" tone="amber" value={formatMoney(o.money.receivable)} note="Still owed on open bookings (all dates)" />
-            <StatCard label="Overdue" tone={o.money.overdueBookings > 0 ? "red" : "slate"} value={formatMoney(o.money.overdue)} note={`${o.money.overdueBookings} booking${o.money.overdueBookings === 1 ? "" : "s"} past their balance date`} />
             <Link href="/b2b/ops/payment-proofs" className="block"><StatCard label="Waiting for you" tone="blue" value={String(o.money.awaitingVerification.count)} note={`${formatMoney(o.money.awaitingVerification.amount)} of payments to verify`} /></Link>
           </div>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <StatCard label="Agencies" value={String(o.partners.ACTIVE ?? 0)} note={`${o.partners.PENDING_KYC ?? 0} applications · ${o.partners.SUSPENDED ?? 0} suspended`} />
             <StatCard label="Bookings" value={String(live)} note={`${pax} pilgrims · ${count("PENDING_APPROVAL")} awaiting approval`} />
-            <StatCard label="Awaiting advance" value={String(count("PENDING_PAYMENT"))} note="Seats reserved, advance not yet paid" />
-            <StatCard label="Cancelled / expired" value={String(count("CANCELLED") + count("EXPIRED"))} />
+            <StatCard label="Cancelled" value={String(count("CANCELLED"))} />
           </div>
           <Panel title="Bookings by status" description="Bookings and pilgrims in this period">
             <BarsChart xKey="status" data={o.bookings.map((b) => ({ status: (b.status ?? "Unknown").replace(/_/g, " ").toLowerCase(), bookings: b.count, pilgrims: b.travellers }))}

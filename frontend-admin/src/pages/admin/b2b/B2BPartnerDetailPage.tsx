@@ -5,16 +5,15 @@ import { PageCard } from "@/components/layout/PageCard";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
-import { Select } from "@/components/ui/Select";
 import { Textarea } from "@/components/ui/Textarea";
 import { PageModal as Modal } from "@/components/ui/PageModal";
 import { Spinner } from "@/components/ui/Spinner";
 import { PartnerFinancePanel } from "@/components/b2b/PartnerFinancePanel";
 import { PartnerPackagePrices } from "@/components/b2b/PartnerPackagePrices";
+import { KycEditDialog, KycUploadForm } from "@/components/b2b/PartnerKycTools";
 import { PartnerStatusBadge, RoleBadge } from "@/components/b2b/b2b-ui";
-import { docTypeLabel, formatMoney } from "@/components/b2b/b2b-helpers";
-import { useAdminPartner, useAdminTiers, useIssuePasswordReset, usePartnerDecision, useReviewKycDocument } from "@/hooks/queries/useB2B";
+import { docTypeLabel } from "@/components/b2b/b2b-helpers";
+import { useAdminPartner, useIssuePasswordReset, usePartnerDecision, useReviewKycDocument } from "@/hooks/queries/useB2B";
 import { usePermission } from "@/hooks/usePermission";
 import { openKycFile } from "@/services/b2b.service";
 import { getDetailedErrorMessage, getErrorMessage } from "@/lib/apiError";
@@ -37,7 +36,6 @@ export default function B2BPartnerDetailPage() {
   const { id = "" } = useParams();
   const canUpdate = usePermission("update:b2b_partner");
   const { data, isLoading, isError, error } = useAdminPartner(id);
-  const { data: tiers } = useAdminTiers();
   const review = useReviewKycDocument(id);
   const decide = usePartnerDecision(id);
 
@@ -51,46 +49,19 @@ export default function B2BPartnerDetailPage() {
   };
   const [reason, setReason] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
-  // Edits to the commercial terms; undefined = untouched, so the form follows server data after each save.
-  const [tierEdit, setTierEdit] = useState<string>();
-  const [creditEdit, setCreditEdit] = useState<string>();
-  const [currencyEdit, setCurrencyEdit] = useState<string>();
+  const [editDoc, setEditDoc] = useState<KycDocument | null>(null);
 
   if (isLoading) return <div className="flex justify-center py-20"><Spinner /></div>;
   if (isError || !data) return <Alert variant="error" message={getErrorMessage(error)} />;
   const p: AdminPartnerDetail = data.data;
 
-  const tierId = tierEdit ?? p.tier.id;
-  const creditLimit = creditEdit ?? String(Number(p.wallet.creditLimit));
-  const currency = currencyEdit ?? p.currency;
   const hasVerifiedDoc = p.kycDocuments.some((d) => d.isVerified);
   const fail = (e: unknown) => setMsg(getDetailedErrorMessage(e));
   const closeDialog = () => { setDialog(null); setReason(""); };
-  const resetTerms = () => { setTierEdit(undefined); setCreditEdit(undefined); setCurrencyEdit(undefined); };
-
-  const saveTerms = () => {
-    setMsg(null);
-    const body = {
-      ...(tierId !== p.tier.id ? { tierId } : {}),
-      ...(Number(creditLimit) !== Number(p.wallet.creditLimit) ? { creditLimit: Number(creditLimit) } : {}),
-      ...(currency !== p.currency ? { currency } : {}),
-    };
-    if (Object.keys(body).length === 0) return setMsg("No changes to save.");
-    decide.mutate(body, { onSuccess: resetTerms, onError: fail });
-  };
 
   const approve = () => {
     setMsg(null);
-    // Applies any edited terms in the same atomic request as the activation.
-    decide.mutate(
-      {
-        status: "ACTIVE",
-        ...(tierId !== p.tier.id ? { tierId } : {}),
-        ...(creditEdit !== undefined ? { creditLimit: Number(creditLimit) } : {}),
-        ...(currency !== p.currency ? { currency } : {}),
-      },
-      { onSuccess: resetTerms, onError: fail },
-    );
+    decide.mutate({ status: "ACTIVE" }, { onError: fail });
   };
 
   const confirmDialog = () => {
@@ -143,6 +114,7 @@ export default function B2BPartnerDetailPage() {
                 </div>
                 <div className="flex items-center gap-2">
                   <Badge label={d.isVerified ? "Verified" : d.notes ? "Rejected" : "Pending"} variant={d.isVerified ? "green" : d.notes ? "red" : "yellow"} size="sm" />
+                  {canUpdate && <Button variant="outline" size="sm" onClick={() => setEditDoc(d)}>Edit</Button>}
                   <Button variant="outline" size="sm" onClick={() => openKycFile(`/admin/b2b/partners/${p.id}/kyc-documents/${d.id}/file`).catch(fail)}>View</Button>
                   {canUpdate && !d.isVerified && <Button size="sm" isLoading={review.isPending} onClick={() => { setMsg(null); review.mutate({ documentId: d.id, action: "VERIFY" }, { onError: fail }); }}>Verify</Button>}
                   {canUpdate && (d.isVerified || !d.notes) && <Button variant="danger" size="sm" onClick={() => setDialog({ kind: "reject-doc", doc: d })}>Reject</Button>}
@@ -151,22 +123,18 @@ export default function B2BPartnerDetailPage() {
             ))}
           </ul>
         )}
+        {canUpdate && <KycUploadForm partnerId={p.id} />}
       </PageCard>
+      {editDoc && <KycEditDialog key={editDoc.id} partnerId={p.id} doc={editDoc} onClose={() => setEditDoc(null)} />}
 
       {canUpdate && (
         <PageCard>
-          <h2 className="mb-3 font-semibold text-gray-900">Tier, credit &amp; decision</h2>
-          <div className="grid gap-4 sm:grid-cols-3">
-            <Select label="Tier" value={tierId} options={(tiers?.data ?? []).filter((t) => t.isActive || t.id === p.tier.id).map((t) => ({ value: t.id, label: `${t.name} (${t.defaultCommissionPct}% ${t.defaultRateType.toLowerCase()})` }))} onChange={(e) => setTierEdit(e.target.value)} />
-            <Input label="Credit limit" type="number" min={0} step="0.01" value={creditLimit} onChange={(e) => setCreditEdit(e.target.value)} hint={`In use: ${formatMoney(p.wallet.creditUsed, p.currency)}`} />
-            <Input label="Currency" maxLength={3} value={currency} onChange={(e) => setCurrencyEdit(e.target.value.toUpperCase())} hint="Locked once wallet/credit is non-zero" />
-          </div>
+          <h2 className="mb-3 font-semibold text-gray-900">Decision</h2>
           {needsDocToApprove && canApprove && <p className="mt-3 text-xs text-amber-700">Verify at least one KYC document before approving.</p>}
           <div className="mt-4 flex flex-wrap gap-2">
             {canApprove && <Button onClick={approve} isLoading={decide.isPending} disabled={needsDocToApprove}>{p.status === "SUSPENDED" ? "Reactivate" : "Approve & Activate"}</Button>}
             {p.status === "PENDING_KYC" && <Button variant="danger" onClick={() => setDialog({ kind: "reject" })}>Reject</Button>}
             {p.status === "ACTIVE" && <Button variant="danger" onClick={() => setDialog({ kind: "suspend" })}>Suspend</Button>}
-            <Button variant="outline" onClick={saveTerms} isLoading={decide.isPending}>Save terms only</Button>
           </div>
         </PageCard>
       )}

@@ -12,6 +12,7 @@ const router = Router();
 router.use(authenticate);
 
 router.get('/', authorize('read:activity-log'), asyncHandler(activityLogController.findAll));
+router.get('/export', authorize('read:activity-log'), asyncHandler(activityLogController.exportCsv));
 router.get('/:id', authorize('read:activity-log'), asyncHandler(activityLogController.findById));
 
 export default router;

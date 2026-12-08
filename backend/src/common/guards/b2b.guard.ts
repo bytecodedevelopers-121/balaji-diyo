@@ -58,10 +58,7 @@ export const partnerOperational = (...permissions: string[]) => [
 ];
 
 /** Narrowing helper for services/controllers behind requirePartnerUser. */
-export const partnerScope = (user: AuthUserPayload | undefined): { partnerId: string; userId: string; b2bRole: B2BUserRole | null; ownOnly: boolean } => {
+export const partnerScope = (user: AuthUserPayload | undefined): { partnerId: string; userId: string; b2bRole: B2BUserRole | null } => {
   if (!user?.b2bPartnerId) throw new ApiError(403, 'Partner account required');
-  return { partnerId: user.b2bPartnerId, userId: user.userId, b2bRole: user.b2bRole, ownOnly: user.b2bOwnBookingsOnly };
+  return { partnerId: user.b2bPartnerId, userId: user.userId, b2bRole: user.b2bRole };
 };
-
-/** The creator id a booking query must match for this user, or undefined when they may see the whole agency's bookings. */
-export const bookingOwner = (s: { userId: string; ownOnly: boolean }): string | undefined => (s.ownOnly ? s.userId : undefined);

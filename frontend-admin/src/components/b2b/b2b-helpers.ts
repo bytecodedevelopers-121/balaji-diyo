@@ -19,6 +19,10 @@ export function formatMoney(amount: string | number, currency: string): string {
   }
 }
 
+export const KYC_DOC_TYPES = ["BUSINESS_REGISTRATION", "TAX_CERTIFICATE", "TRADE_LICENSE", "IATA_TAAN", "OTHER"] as const;
+export const KYC_ACCEPT = "application/pdf,image/jpeg,image/png,image/webp";
+export const KYC_MAX_BYTES = 10 * 1024 * 1024;
+
 export const docTypeLabel = (value: string): string =>
   value.replace(/_/g, " ").toLowerCase().replace(/^\w/, (c) => c.toUpperCase());
 

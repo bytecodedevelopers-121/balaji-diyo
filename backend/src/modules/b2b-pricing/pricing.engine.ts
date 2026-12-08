@@ -97,9 +97,9 @@ export const resolveRate = (i: RateInput): RateResult => {
   // No own contract: the package's all-agents NET price (set by admin) applies before any tier default.
   const packageNet = !contract && i.pkg.b2bNetPrice && i.pkg.b2bNetPrice.greaterThan(0) ? i.pkg.b2bNetPrice : null;
 
-  const rateType = contract?.rateType ?? (packageNet ? 'NET' : i.tier.defaultRateType);
-  const commissionPct =
-    rateType === 'COMMISSIONABLE' ? (contract?.commissionPct ?? i.tier.defaultCommissionPct) : null;
+  // Prices are NET. A COMMISSIONABLE contract (legacy) keeps working; one without a % pays no commission.
+  const rateType = contract?.rateType ?? 'NET';
+  const commissionPct = rateType === 'COMMISSIONABLE' ? (contract?.commissionPct ?? ZERO) : null;
 
   let unitPrice: Dec;
   let grossAmount: Dec;
@@ -112,9 +112,8 @@ export const resolveRate = (i: RateInput): RateResult => {
     } else if (packageNet) {
       unitPrice = round2(packageNet);
     } else {
-      // No contract: tier NET = list price less the tier's discount %.
-      unitPrice = round2(base.unit.times(new Dec(100).minus(i.tier.defaultCommissionPct)).dividedBy(100));
-      warnings.push({ code: 'NET_DERIVED_FROM_TIER', message: `Net rate derived from list price less ${i.tier.defaultCommissionPct.toString()}% tier discount` });
+      // No agent price anywhere: shown at list price for reference, but the booking is blocked below.
+      unitPrice = base.unit;
     }
     netPayable = round2(unitPrice.times(pax));
     grossAmount = netPayable;
@@ -131,12 +130,13 @@ export const resolveRate = (i: RateInput): RateResult => {
     : ZERO;
   const clientDisplayAmount = grossAmount.plus(markupTotal);
 
-  if (!contract && !packageNet) warnings.push({ code: 'NO_CONTRACT', message: 'No contract applies on this date; tier pricing used' });
+  const reasons: PolicyIssue[] = [...policy.reasons];
+  if (!contract && !packageNet) reasons.push({ code: 'NO_AGENT_PRICE', message: 'No agent price is set for this package. Contact us to get one.' });
   if (base.unit.isZero()) warnings.push({ code: 'ZERO_PRICE', message: 'Resolved list price is zero — check package pricing' });
 
   return {
-    eligible: policy.reasons.length === 0,
-    reasons: policy.reasons,
+    eligible: reasons.length === 0,
+    reasons,
     warnings,
     rateSource: contract ? 'CONTRACT' : packageNet ? 'PACKAGE_B2B_NET' : base.source,
     baseRateSource: base.source,

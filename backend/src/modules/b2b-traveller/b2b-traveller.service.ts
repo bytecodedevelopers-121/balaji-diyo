@@ -10,7 +10,7 @@ import type { ClientsQueryDtoType, UpdateTravellerDtoType } from './dto';
 import type { B2BTravellerDocType } from '@prisma/client';
 
 /** Anything still open can be completed; a finished or cancelled booking is read-only. */
-const EDITABLE = new Set(['PENDING_APPROVAL', 'CHANGES_REQUESTED', 'PENDING_PAYMENT', 'CONFIRMED', 'AMENDMENT_REQUESTED']);
+const EDITABLE = new Set(['PENDING_APPROVAL', 'CHANGES_REQUESTED', 'CONFIRMED', 'AMENDMENT_REQUESTED']);
 const MAX_DOCS_PER_TRAVELLER = 12;
 
 export class B2BTravellerService {

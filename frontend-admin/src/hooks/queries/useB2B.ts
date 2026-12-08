@@ -1,8 +1,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/queryKeys";
 import { useSafeMutation } from "@/hooks/useSafeMutation";
-import { b2bAdminService, b2bContractService, b2bPartnerFinanceService, type PartnerListParams } from "@/services/b2b.service";
-import type { B2BTier, ContractInput, PartnerDecisionInput } from "@/types/b2b";
+import { b2bAdminService, b2bContractService, b2bKycService, b2bPartnerFinanceService, type PartnerListParams } from "@/services/b2b.service";
+import type { ContractInput, PartnerDecisionInput } from "@/types/b2b";
 
 export const useAdminPartners = (params?: PartnerListParams) =>
   useQuery({ queryKey: queryKeys.b2b.partners(params), queryFn: () => b2bAdminService.partners(params) });
@@ -19,6 +19,22 @@ export const useReviewKycDocument = (partnerId: string) => {
   });
 };
 
+export const useUploadKycDocuments = (partnerId: string) => {
+  const qc = useQueryClient();
+  return useSafeMutation({
+    mutationFn: (items: { docType: string; file: File }[]) => b2bKycService.upload(partnerId, items),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.b2b.all }),
+  });
+};
+
+export const useUpdateKycDocument = (partnerId: string) => {
+  const qc = useQueryClient();
+  return useSafeMutation({
+    mutationFn: ({ docId, ...data }: { docId: string; docType?: string; file?: File }) => b2bKycService.update(partnerId, docId, data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.b2b.all }),
+  });
+};
+
 export const usePartnerDecision = (partnerId: string) => {
   const qc = useQueryClient();
   return useSafeMutation({
@@ -27,30 +43,11 @@ export const usePartnerDecision = (partnerId: string) => {
   });
 };
 
-export const useAdminTiers = () =>
-  useQuery({ queryKey: queryKeys.b2b.tiers, queryFn: b2bAdminService.tiers });
-
 export const useIssuePasswordReset = () => useSafeMutation({ mutationFn: ({ partnerId, userId }: { partnerId: string; userId: string }) => b2bAdminService.issuePasswordReset(partnerId, userId) });
 
 export const useCreatePartner = () => {
   const qc = useQueryClient();
   return useSafeMutation({ mutationFn: b2bAdminService.createPartner, onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.b2b.all }) });
-};
-
-export const useCreateTier = () => {
-  const qc = useQueryClient();
-  return useSafeMutation({
-    mutationFn: b2bAdminService.createTier,
-    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.b2b.tiers }),
-  });
-};
-
-export const useUpdateTier = () => {
-  const qc = useQueryClient();
-  return useSafeMutation({
-    mutationFn: ({ id, ...data }: { id: string } & Partial<B2BTier>) => b2bAdminService.updateTier(id, data),
-    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.b2b.tiers }),
-  });
 };
 
 // Read-only view of an agency's wallet and ledger (balance changes are made in the B2B portal).

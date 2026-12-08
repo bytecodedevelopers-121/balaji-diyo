@@ -1,6 +1,6 @@
 import { Prisma, PrismaClient } from '@prisma/client';
 
-const OPEN = ['PENDING_PAYMENT', 'CONFIRMED', 'AMENDMENT_REQUESTED'] as const;
+const OPEN = ['CONFIRMED', 'AMENDMENT_REQUESTED'] as const;
 
 export class B2BReportRepository {
   constructor(private prisma: PrismaClient) {}
@@ -18,12 +18,12 @@ export class B2BReportRepository {
     return { in: rows.find((r) => r.direction === 'IN')?._sum.amount ?? null, out: rows.find((r) => r.direction === 'OUT')?._sum.amount ?? null };
   }
 
-  /** What agencies still owe on open bookings, and how much of it is late. */
-  openReceivables(now: Date) {
+  /** What agencies still owe on open bookings. */
+  openReceivables() {
     return this.prisma.booking.findMany({
       where: { channel: 'B2B', b2bStatus: { in: [...OPEN] }, paymentStatus: { in: ['UNPAID', 'PARTIALLY_PAID'] } },
-      select: { b2bPartnerId: true, netPayable: true, amountPaid: true, balanceDueAt: true, advanceDueAt: true, b2bStatus: true, numberOfTraveller: true, b2bPartner: { select: { legalName: true, partnerCode: true } } },
-    }).then((rows) => rows.map((r) => ({ ...r, late: !!r.balanceDueAt && r.balanceDueAt < now })));
+      select: { b2bPartnerId: true, netPayable: true, amountPaid: true, b2bStatus: true, numberOfTraveller: true, b2bPartner: { select: { legalName: true, partnerCode: true } } },
+    });
   }
 
   pendingProofs() {
@@ -32,7 +32,7 @@ export class B2BReportRepository {
 
   topPartners(from: Date, to: Date) {
     return this.prisma.booking.groupBy({
-      by: ['b2bPartnerId'], where: { channel: 'B2B', b2bStatus: { in: ['CONFIRMED', 'COMPLETED', 'PENDING_PAYMENT', 'AMENDMENT_REQUESTED'] }, createdAt: { gte: from, lte: to } },
+      by: ['b2bPartnerId'], where: { channel: 'B2B', b2bStatus: { in: ['CONFIRMED', 'COMPLETED', 'AMENDMENT_REQUESTED'] }, createdAt: { gte: from, lte: to } },
       _sum: { numberOfTraveller: true, netPayable: true, amountPaid: true }, _count: { _all: true }, orderBy: { _sum: { numberOfTraveller: 'desc' } }, take: 8,
     });
   }
@@ -83,7 +83,7 @@ export class B2BReportRepository {
       where, orderBy: { createdAt: 'desc' }, take,
       select: {
         bookingNumber: true, b2bStatus: true, paymentStatus: true, createdAt: true, startDate: true, numberOfTraveller: true, netPayable: true, amountPaid: true, totalPrice: true, agentMarkup: true, commissionAmount: true,
-        advanceRequired: true, advanceDueAt: true, balanceDueAt: true, fullName: true, package: { select: { title: true } }, b2bPartner: { select: { legalName: true, partnerCode: true } },
+        fullName: true, package: { select: { title: true } }, b2bPartner: { select: { legalName: true, partnerCode: true } },
       },
     });
   }

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import {
-  BookOpenText, BarChart3, CalendarClock, Contact, ChevronDown, FileSignature, Layers, Plane, BadgeCheck, HandCoins, LayoutDashboard, LifeBuoy, LogOut, Menu, PanelLeftClose, PanelLeftOpen, ReceiptText, UserRound, Users, Wallet, Package, type LucideIcon,
+  BookOpenText, BarChart3, Building2, CalendarClock, Contact, ChevronDown, FileSignature, History, Layers, Plane, BadgeCheck, HandCoins, LayoutDashboard, LifeBuoy, LogOut, Menu, PanelLeftClose, PanelLeftOpen, ReceiptText, ShieldCheck, UserRound, Users, Wallet, Package, type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { portal } from "../lib/api";
@@ -34,6 +34,7 @@ const NAV: NavGroup[] = [
     items: [
       { href: "/b2b/ops/payment-proofs", label: "Payment proofs", icon: BadgeCheck, perm: "read:b2b_finance" },
       { href: "/b2b/ops/settlements", label: "Settlements", icon: HandCoins, perm: "read:b2b_finance" },
+      { href: "/b2b/ops/audit-log", label: "Audit log", icon: History, perm: "read:activity-log" },
     ],
   },
   {
@@ -41,7 +42,7 @@ const NAV: NavGroup[] = [
     audience: "partner",
     items: [
       { href: "/b2b/packages", label: "Packages", icon: Package, needsActive: true },
-      { href: "/b2b/holds", label: "Holds", icon: CalendarClock, needsActive: true },
+      { href: "/b2b/holds", label: "Seat holds", icon: CalendarClock, needsActive: true },
       { href: "/b2b/bookings", label: "Bookings", icon: BookOpenText, needsActive: true },
       { href: "/b2b/clients", label: "Clients", icon: Contact, needsActive: true },
       { href: "/b2b/requests", label: "Requests", icon: LifeBuoy, needsActive: true },
@@ -59,7 +60,10 @@ const NAV: NavGroup[] = [
     title: "Account",
     audience: "partner",
     items: [
-      { href: "/b2b/team", label: "Team", icon: Users, needsActive: true, perm: "read:portal_team" },
+      { href: "/b2b/team", label: "Users", icon: Users, needsActive: true, perm: "read:portal_team" },
+      { href: "/b2b/roles", label: "Roles", icon: ShieldCheck, needsActive: true, perm: "read:portal_team" },
+      { href: "/b2b/audit-log", label: "Audit log", icon: History, needsActive: true },
+      { href: "/b2b/profile", label: "Profile", icon: Building2 },
     ],
   },
 ];
@@ -217,6 +221,8 @@ function Shell({ children }: { children: ReactNode }) {
   // Icon-only mode is a desktop preference; the mobile drawer always shows labels.
   const isDesktop = useSyncExternalStore(subscribeDesktop, () => window.matchMedia(DESKTOP).matches, () => true);
   const collapsed = collapsedPref && isDesktop;
+  // Staff operations screens are data-dense tables: let them use the full width.
+  const wideContent = usePathname().startsWith("/b2b/ops");
 
   const toggleCollapsed = () => {
     const next = !collapsedPref;
@@ -278,7 +284,7 @@ function Shell({ children }: { children: ReactNode }) {
           <div className="ml-auto"><UserMenu /></div>
         </header>
         <main id="portal-main" data-lenis-prevent tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto outline-none print:overflow-visible">
-          <div className="w-full max-w-[1600px] px-4 py-6 lg:px-8 print:max-w-none print:p-0">{children}</div>
+          <div className={cn("w-full px-4 py-6 lg:px-8 print:max-w-none print:p-0", wideContent ? "max-w-none xl:px-10" : "max-w-[1600px]")}>{children}</div>
         </main>
         {/* Forms that used to be popups render here as a page over the content area. */}
         <div id="portal-page-slot" data-lenis-prevent className="absolute inset-x-0 bottom-0 top-16 z-10 overflow-y-auto bg-white empty:hidden" />

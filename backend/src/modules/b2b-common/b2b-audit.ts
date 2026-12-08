@@ -1,22 +1,23 @@
 import { Prisma } from '@prisma/client';
 
 export type B2BAuditAction =
+  | 'auth.login'
+  | 'auth.login_failed'
   | 'partner.registered'
   | 'partner.created_by_staff'
   | 'partner.password_reset_issued'
   | 'partner.kyc_uploaded'
   | 'partner.kyc_resubmitted'
+  | 'partner.kyc_uploaded_by_staff'
+  | 'partner.kyc_document_updated'
   | 'partner.kyc_document_verified'
   | 'partner.kyc_document_rejected'
   | 'partner.status_changed'
-  | 'partner.tier_assigned'
   | 'partner.credit_updated'
   | 'team.member_invited'
   | 'team.member_updated'
   | 'team.role_created'
   | 'team.role_updated'
-  | 'tier.created'
-  | 'tier.updated'
   | 'contract.created'
   | 'contract.updated'
   | 'allotment.upserted'
@@ -74,8 +75,8 @@ interface AuditInput {
   actorId: string;
   action: B2BAuditAction;
   title: string;
-  categoryId: string; // partner / tier id the entry is about
-  category: 'b2b_partner' | 'b2b_tier' | 'b2b_contract' | 'b2b_allotment' | 'b2b_departure' | 'b2b_booking' | 'b2b_ledger' | 'b2b_payment' | 'b2b_sla' | 'b2b_integration' | 'b2b_client';
+  categoryId: string; // partner id the entry is about
+  category: 'b2b_partner' | 'b2b_contract' | 'b2b_allotment' | 'b2b_departure' | 'b2b_booking' | 'b2b_ledger' | 'b2b_payment' | 'b2b_sla' | 'b2b_integration' | 'b2b_client';
   data?: Prisma.InputJsonValue;
 }
 
@@ -89,5 +90,6 @@ export const buildAuditEntry = (a: AuditInput): Prisma.ActivityLogUncheckedCreat
   actionCategory: a.category,
   actionCategoryKey: a.category,
   actionCategoryId: a.categoryId,
+  partnerId: a.categoryId,
   ...(a.data !== undefined ? { actionData: a.data } : {}),
 });

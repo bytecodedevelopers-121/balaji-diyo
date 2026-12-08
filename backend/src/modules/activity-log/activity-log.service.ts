@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 import { ActivityLogRepository } from './activity-log.repository';
 import { UserRepository } from '../user/user.repository';
 import { GetActivityLogsDtoType } from './dto';
+import { toCsv } from '../b2b-common/b2b-csv';
 import { ApiError } from '../../common/exceptions/api-error';
 import { PaginationDto, PaginationQueryDto } from '../../common/dto/pagination.dto';
 
@@ -23,7 +24,7 @@ export class ActivityLogService {
   // User row). So this can't be a Prisma `include`; resolve it as a separate
   // batch lookup and merge in an `actor` field, admin-type entries only.
   private async withActors<T extends { loggerType: string; loggerId: string }>(logs: T[]) {
-    const adminIds = [...new Set(logs.filter((l) => l.loggerType === 'admin').map((l) => l.loggerId))];
+    const adminIds = [...new Set(logs.filter((l) => l.loggerType === 'admin' || l.loggerType === 'user').map((l) => l.loggerId))];
     const users = adminIds.length > 0 ? await this.userRepository.findManyByIds(adminIds) : [];
     const byId = new Map(
       users.map((u): [string, ActorRef] => [
@@ -32,16 +33,33 @@ export class ActivityLogService {
       ]),
     );
 
-    return logs.map((log) => ({ ...log, actor: log.loggerType === 'admin' ? (byId.get(log.loggerId) ?? null) : null }));
+    return logs.map((log) => ({ ...log, actor: byId.get(log.loggerId) ?? null }));
+  }
+
+  private buildWhere(dto: GetActivityLogsDtoType): Prisma.ActivityLogWhereInput {
+    return {
+      ...(dto.loggerType ? { loggerType: dto.loggerType } : {}),
+      ...(dto.loggerId ? { loggerId: dto.loggerId } : {}),
+      ...(dto.actionCategory ? { actionCategory: dto.actionCategory } : {}),
+      ...(dto.partnerId ? { partnerId: dto.partnerId } : {}),
+      ...(dto.action ? { actionKey: { startsWith: dto.action } } : {}),
+      ...(dto.from || dto.to
+        ? { createdAt: { ...(dto.from ? { gte: new Date(`${dto.from}T00:00:00.000Z`) } : {}), ...(dto.to ? { lte: new Date(`${dto.to}T23:59:59.999Z`) } : {}) } }
+        : {}),
+    };
+  }
+
+  async exportCsv(dto: GetActivityLogsDtoType): Promise<string> {
+    const rows = await this.withActors(await this.repository.findMany(this.buildWhere(dto), { take: 5000 }));
+    return toCsv(
+      ['When (UTC)', 'Actor type', 'Actor', 'Agency id', 'Action', 'Description', 'IP'],
+      rows.map((r) => [r.createdAt.toISOString(), r.loggerType, r.actor?.email ?? r.loggerId, r.partnerId ?? '', r.actionKey ?? '', r.actionTitle ?? '', r.ipAddress ?? '']),
+    );
   }
 
   async findAll(dto: GetActivityLogsDtoType) {
     const pagination = new PaginationQueryDto({ page: dto.page, perPage: dto.perPage });
-    const where: Prisma.ActivityLogWhereInput = {
-      ...(dto.loggerType ? { loggerType: dto.loggerType } : {}),
-      ...(dto.loggerId ? { loggerId: dto.loggerId } : {}),
-      ...(dto.actionCategory ? { actionCategory: dto.actionCategory } : {}),
-    };
+    const where = this.buildWhere(dto);
 
     const [items, total] = await Promise.all([
       this.repository.findMany(where, { skip: pagination.skip, take: pagination.take }),

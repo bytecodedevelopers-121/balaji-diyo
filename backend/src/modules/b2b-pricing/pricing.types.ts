@@ -27,14 +27,12 @@ export interface PriceGroupData {
   isDefault: boolean;
 }
 
-export interface TierData { defaultRateType: B2BRateType; defaultCommissionPct: Dec }
 export interface PackageData { price: Dec; discount: Dec | null; b2bNetPrice?: Dec | null }
 export interface DepartureData { departureDate: Date; departureCost: Dec; cutoffHours: number; departureStatus: string }
 
 export interface PolicyIssue { code: string; message: string }
 
 export interface RateInput {
-  tier: TierData;
   pkg: PackageData;
   priceGroups: PriceGroupData[];
   contracts: ContractData[]; // candidate (active) contracts for this partner + package

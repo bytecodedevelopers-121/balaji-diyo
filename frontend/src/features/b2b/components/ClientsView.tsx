@@ -7,8 +7,7 @@ import { portal, useQuery, type Page } from "../lib/api";
 import { formatDate } from "../lib/format";
 import { Alert, AvatarChip, Badge, DataTable, PageHeader, Pager, RowActions, SearchInput, SegmentedControl, TableToolbar, type Column } from "./ui";
 import { useClientActions, type ClientRef } from "./ClientActions";
-import { TravellerEditModal } from "./TravellerPanel";
-import type { ClientDetail, SavedClient } from "../types";
+import type { SavedClient } from "../types";
 
 /** Pilgrims this agency has booked before. IDs are masked here; pick one on a new booking to pre-fill the form. */
 export function ClientsView() {
@@ -18,10 +17,9 @@ export function ClientsView() {
   const [perPage, setPerPage] = useState(15);
   const [text, setText] = useState("");
   const [q, setQ] = useState("");
-  const [editing, setEditing] = useState<ClientRef | null>(null);
   useEffect(() => { const t = setTimeout(() => { setQ(text.trim()); setPage(1); }, 350); return () => clearTimeout(t); }, [text]);
   const { data, error, loading, reload } = useQuery<Page<SavedClient>>(`clients:${tab}:${page}:${perPage}:${q}`, () => portal.get("clients", { page, perPage, q, status: tab }));
-  const { actionsFor, dialogs } = useClientActions({ onChanged: () => reload(), onEdit: setEditing });
+  const { actionsFor, dialogs } = useClientActions({ onChanged: () => reload() });
   const ref = (c: SavedClient): ClientRef => ({ id: c.id, fullName: c.fullName, status: tab });
 
   const columns: Column<SavedClient>[] = [
@@ -45,14 +43,6 @@ export function ClientsView() {
       <DataTable columns={columns} rows={data?.items ?? []} loading={loading} empty={tab === "ARCHIVED" ? "No archived clients" : "No clients yet — they appear here after your first booking"} onRowClick={(c) => router.push(`/b2b/clients/${c.id}`)} />
       {data && <Pager page={data.meta.currentPage} totalPages={data.meta.totalPages} onChange={setPage} total={data.meta.total} perPage={perPage} onPerPageChange={(n) => { setPerPage(n); setPage(1); }} />}
       {dialogs}
-      {editing && <ClientEdit id={editing.id} onClose={() => setEditing(null)} onDone={reload} />}
     </div>
   );
-}
-
-/** Loads the full client record, then shows the shared edit form. */
-export function ClientEdit({ id, onClose, onDone }: { id: string; onClose: () => void; onDone: () => void }) {
-  const { data } = useQuery<ClientDetail>(`client:${id}`, () => portal.get(`clients/${id}`));
-  if (!data) return null;
-  return <TravellerEditModal path={`clients/${id}`} t={data} onClose={onClose} onDone={onDone} />;
 }

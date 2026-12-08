@@ -11,6 +11,7 @@ export const PARTNER_PERMISSIONS = [
   'read:portal_finance', 'create:portal_finance', 'update:portal_finance',
   'read:portal_team', 'create:portal_team', 'update:portal_team',
   'update:portal_account',
+  'read:portal_audit',
   'create:portal_traveller', 'delete:portal_traveller',
 ] as const;
 export type PartnerPermission = (typeof PARTNER_PERMISSIONS)[number];

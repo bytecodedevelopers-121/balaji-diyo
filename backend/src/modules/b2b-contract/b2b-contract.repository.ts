@@ -44,6 +44,10 @@ export class B2BContractRepository {
     return this.prisma.$transaction((client) => fn(new ContractTx(client)));
   }
 
+  findOne(id: string) {
+    return this.prisma.b2BPartnerContract.findUnique({ where: { id }, include: contractInclude });
+  }
+
   async list(where: Prisma.B2BPartnerContractWhereInput, skip: number, take: number) {
     const [items, total] = await Promise.all([
       this.prisma.b2BPartnerContract.findMany({ where, include: contractInclude, orderBy: [{ createdAt: 'desc' }], skip, take }),

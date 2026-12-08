@@ -17,7 +17,7 @@ const COPY: Record<Kind, { title: string; confirm: string; done: string; danger:
 };
 
 /** Edit / archive / restore / delete for a saved client, gated by the user's permissions. Render `dialogs` once on the page. */
-export function useClientActions({ onChanged, onEdit }: { onChanged: (kind: Kind, c: ClientRef) => void; onEdit: (c: ClientRef) => void }) {
+export function useClientActions({ onChanged }: { onChanged: (kind: Kind, c: ClientRef) => void }) {
   const canEdit = useCan("create:portal_traveller");
   const canDelete = useCan("delete:portal_traveller");
   const [pending, setPending] = useState<{ kind: Kind; c: ClientRef } | null>(null);
@@ -30,7 +30,7 @@ export function useClientActions({ onChanged, onEdit }: { onChanged: (kind: Kind
   const actionsFor = (c: ClientRef): RowAction[] => {
     const archived = c.status === "ARCHIVED";
     return [
-      { label: "Edit", icon: Pencil, hidden: !canEdit || archived, onClick: () => onEdit(c) },
+      { label: "Edit", icon: Pencil, href: `/b2b/clients/${c.id}`, hidden: !canEdit || archived },
       { label: "Archive", icon: Archive, hidden: !canEdit || archived, disabled: c.canArchive === false, reason: "On an open booking", onClick: () => { act.clearError(); setPending({ kind: "archive", c }); } },
       { label: "Restore", icon: ArchiveRestore, hidden: !canEdit || !archived, onClick: () => { act.clearError(); setPending({ kind: "restore", c }); } },
       { label: "Delete permanently", icon: Trash2, tone: "danger", hidden: !canDelete || !archived, onClick: () => { act.clearError(); setPending({ kind: "delete", c }); } },

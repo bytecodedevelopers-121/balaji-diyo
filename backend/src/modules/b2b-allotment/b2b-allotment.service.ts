@@ -25,6 +25,12 @@ export class B2BAllotmentService {
     return PaginationDto.create({ items, page: pagination.page, perPage: pagination.perPage, total });
   }
 
+  async get(id: string) {
+    const allotment = await this.repository.findAllotmentById(id);
+    if (!allotment) throw new ApiError(404, 'Allotment not found');
+    return allotment;
+  }
+
   async upsert(adminId: string, dto: UpsertAllotmentDtoType) {
     return this.repository.withTransaction(async (tx: InventoryTx) => {
       const dep = await tx.lockDeparture(dto.departureId);

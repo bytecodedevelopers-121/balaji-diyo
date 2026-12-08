@@ -36,8 +36,7 @@ export class B2BOnboardingService {
       throw new ApiError(409, 'A partner with this tax / registration number is already registered');
     }
 
-    const [tier, role] = await Promise.all([this.repository.findEntryTier(), this.repository.ensurePartnerRole()]);
-    if (!tier) throw new ApiError(503, 'Partner registration is temporarily unavailable');
+    const role = await this.repository.ensurePartnerRole();
 
     const partnerId = randomUUID();
     const stored = await Promise.all(files.map((f) => this.storage.save(partnerId, f)));
@@ -49,7 +48,6 @@ export class B2BOnboardingService {
       const result = await this.repository.registerPartner({
         partnerId,
         partnerCode: generatePartnerCode(),
-        tierId: tier.id,
         roleId: role.id,
         partner: stripUndefined(partner),
         admin: { email: adminEmail, passwordHash, firstName: adminFirstName, lastName: adminLastName },

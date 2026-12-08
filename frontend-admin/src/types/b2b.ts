@@ -11,25 +11,6 @@ export const KYC_DOC_TYPES = [
 ] as const;
 export type KycDocType = (typeof KYC_DOC_TYPES)[number]["value"];
 
-/** Decimal columns arrive as strings. */
-export interface B2BTier {
-  id: string;
-  name: string;
-  code: string;
-  priorityOrder: number;
-  defaultRateType: B2BRateType;
-  defaultCommissionPct: string;
-  defaultCreditLimit: string;
-  creditTermDays: number;
-  holdDurationMinutes: number;
-  slaResponseHours: number;
-  advancePct: string;
-  balanceDueDays: number;
-  advanceWindowHours: number;
-  isActive: boolean;
-  _count?: { partners: number };
-}
-
 export interface KycDocument {
   id: string;
   partnerId: string;
@@ -47,8 +28,6 @@ export interface TeamUser {
   firstName: string | null;
   lastName: string | null;
   b2bRole: B2BUserRole | null;
-  /** null = role default (booking agents see only their own bookings; admins and finance see all). */
-  b2bSeeAllBookings?: boolean | null;
   isActive: boolean;
   lastLoginAt: string | null;
   createdAt: string;
@@ -79,7 +58,6 @@ export interface B2BPartnerProfile {
   kycVerifiedAt: string | null;
   rejectionReason: string | null;
   currency: string;
-  tier: B2BTier;
   kycDocuments: KycDocument[];
   wallet: PartnerWallet;
   createdAt: string;
@@ -107,7 +85,6 @@ export interface AdminPartnerRow {
   currency: string;
   creditLimit: string;
   createdAt: string;
-  tier: Pick<B2BTier, "id" | "code" | "name">;
   kyc: { total: number; verified: number };
   _count: { users: number };
 }
@@ -136,16 +113,13 @@ export interface KycUpload {
 export interface PartnerDecisionInput {
   status?: Exclude<B2BPartnerStatus, "PENDING_KYC">;
   rejectionReason?: string;
-  tierId?: string;
   creditLimit?: number;
   currency?: string;
 }
 
-export type TierInput = Partial<Omit<B2BTier, "id" | "_count">> & { name: string; code: string };
-
 // ── Phase 2: catalog, quotes, holds, contracts, allotments ─────────────────
 
-export type RateSource = "CONTRACT" | "TIER_PRICE_GROUP" | "DEPARTURE_DEFAULT" | "PACKAGE_DEFAULT";
+export type RateSource = "CONTRACT" | "PACKAGE_B2B_NET" | "TIER_PRICE_GROUP" | "DEPARTURE_DEFAULT" | "PACKAGE_DEFAULT";
 export type MarkupMode = "PER_PAX" | "TOTAL";
 
 export interface PolicyIssue {
@@ -226,7 +200,6 @@ export interface CatalogPackageDetail {
   price: string;
   priceGroups: { packageTier: string; minPeople: number; maxPeople: number; unitPrice: string; offerUnitPrice: string | null }[];
   contracts: PartnerContractView[];
-  tier: { defaultRateType: B2BRateType; defaultCommissionPct: string };
   departures: CatalogDeparture[];
 }
 
@@ -318,7 +291,7 @@ export interface AdminAllotment {
 
 // ── Phase 3: bookings, wallet, ledger ──────────────────────────────────────
 
-export type BookingStatus = "DRAFT" | "HELD" | "PENDING_APPROVAL" | "CHANGES_REQUESTED" | "PENDING_PAYMENT" | "CONFIRMED" | "AMENDMENT_REQUESTED" | "CANCELLED" | "EXPIRED" | "COMPLETED";
+export type BookingStatus = "PENDING_APPROVAL" | "CHANGES_REQUESTED" | "CONFIRMED" | "AMENDMENT_REQUESTED" | "CANCELLED" | "COMPLETED";
 export type PaymentStatus = "UNPAID" | "PARTIALLY_PAID" | "PAID" | "PARTIALLY_REFUNDED" | "REFUNDED";
 export type FundingMethod = "WALLET" | "CREDIT" | "WALLET_THEN_CREDIT" | "TRANSFER";
 export type LedgerEntryType = "WALLET_TOPUP" | "BOOKING_DEBIT" | "CREDIT_LINE_DRAW" | "CREDIT_LINE_REPAYMENT" | "REFUND_CREDIT" | "COMMISSION_CREDIT" | "ADJUSTMENT";
@@ -436,12 +409,7 @@ export interface B2BBooking {
   // Payment tracking (separate from the booking status)
   paymentStatus: PaymentStatus | null;
   amountPaid: string;
-  advanceRequired: string | null;
-  advanceDueAt: string | null;
-  balanceDueAt: string | null;
   outstanding: string;
-  advanceOutstanding: string;
-  overdue: boolean;
   payments?: BookingPayment[];
   proofs?: BookingProofLite[];
   docsReady?: { ready: number; total: number };
@@ -642,20 +610,12 @@ export interface BookingProofLite {
   fileName: string;
 }
 
-export interface PaymentsDue {
-  outstandingTotal: string;
-  bookingsOwing: number;
-  overdueCount: number;
-  dueWithin7Days: number;
-  upcoming: { id: string; reference: string; packageTitle: string | null; status: BookingStatus; startDate: string; dueAt: string | null; amountDue: string; outstanding: string; overdue: boolean }[];
-}
-
 // ── Reports ──
 export interface ReportOverview {
   period: { from: string; to: string };
   partners: Partial<Record<B2BPartnerStatus, number>>;
   bookings: { status: BookingStatus | null; count: number; travellers: number; netPayable: string }[];
-  money: { collected: string; receivable: string; overdue: string; overdueBookings: number; awaitingVerification: { count: number; amount: string } };
+  money: { collected: string; receivable: string; awaitingVerification: { count: number; amount: string } };
   topPartners: { partnerId: string | null; legalName: string; partnerCode: string; bookings: number; travellers: number; netPayable: string; paid: string; outstanding: string }[];
   departureFill: { id: string; packageTitle: string; departureDate: string; totalSeats: number | null; booked: number; held: number }[];
 }

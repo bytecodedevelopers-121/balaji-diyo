@@ -4,18 +4,11 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { portal, useAction, useQuery } from "../lib/api";
-import { formatDate, formatDateTime, formatMoney } from "../lib/format";
+import { formatDate, formatMoney } from "../lib/format";
 import { BookingStatusBadge } from "./badges";
 import { Alert, Btn, Card, Centered, Countdown, PageHeader, Spinner, Textarea } from "./ui";
 import { TravellerFields, cleanTravellers, resizeTravellers, validateTravellers } from "./TravellerFields";
-import type { AnyB2BBooking, FundingMethod, Hold, MarkupMode, Quote, TravellerInput, WalletSummary } from "../types";
-
-const FUNDING: { value: FundingMethod; label: string; hint: string }[] = [
-  { value: "WALLET", label: "Wallet", hint: "Pay from your prepaid balance" },
-  { value: "CREDIT", label: "Credit line", hint: "Draw on your postpaid credit limit" },
-  { value: "WALLET_THEN_CREDIT", label: "Wallet, then credit", hint: "Use the wallet first and draw the rest on credit" },
-  { value: "TRANSFER", label: "Pay by transfer", hint: "Reserve now, pay an advance, then the balance later" },
-];
+import type { AnyB2BBooking, Hold, MarkupMode, Quote, TravellerInput, WalletSummary } from "../types";
 
 /** Checkout for a seat hold (?holdId=) or a direct booking (?departureId=&packageId=&pax=). The server re-prices on confirm. */
 export function Checkout() {
@@ -39,7 +32,6 @@ export function Checkout() {
 
   const [quote, setQuote] = useState<Quote | null>(null);
   const [travellers, setTravellers] = useState<TravellerInput[]>([]);
-  const [funding, setFunding] = useState<FundingMethod>("WALLET");
   const [asRequest, setAsRequest] = useState(false);
   const [note, setNote] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
@@ -56,16 +48,11 @@ export function Checkout() {
   const rows = useMemo(() => resizeTravellers(travellers, Math.max(pax, 0)), [travellers, pax]);
   const wallet = walletQ.data;
   const net = Number(quote?.netPayable ?? 0);
-  const ok: Record<FundingMethod, boolean> = {
-    WALLET: Number(wallet?.walletBalance ?? 0) >= net,
-    CREDIT: !!wallet?.creditEnabled && Number(wallet?.creditAvailable ?? 0) >= net,
-    WALLET_THEN_CREDIT: Number(wallet?.walletBalance ?? 0) + (wallet?.creditEnabled ? Number(wallet?.creditAvailable ?? 0) : 0) >= net,
-    TRANSFER: true, // nothing is charged at booking; the advance is paid afterwards
-  };
+  const walletShort = !!quote && !!wallet && Number(wallet.walletBalance) < net;
 
   if (!holdId && !(departureId && packageId && pax >= 1)) return <Alert variant="warning">Nothing to check out. Pick a departure from the <Link href="/b2b/packages" className="underline">packages</Link> first.</Alert>;
   if (holdId && holdQ.loading) return <Centered><Spinner /></Centered>;
-  if (holdId && (holdQ.error || !hold)) return <Alert variant="error">This hold could not be found.</Alert>;
+  if (holdId && (holdQ.error || !hold)) return <Alert variant="error">This seat hold could not be found.</Alert>;
 
   // A live hold already secures its seats, but the fresh quote counts them as taken — so a held checkout must not
   // treat "insufficient seats" as a blocker (the server re-validates when it converts the hold).
@@ -81,7 +68,7 @@ export function Checkout() {
     setFormError(null);
     const problem = validateTravellers(rows);
     if (problem) return setFormError(problem);
-    const base = { travellers: cleanTravellers(rows), fundingMethod: funding, ...(markup !== "" ? { agentMarkup: Number(markup), agentMarkupMode: mode } : {}) };
+    const base = { travellers: cleanTravellers(rows), fundingMethod: "WALLET" as const, ...(markup !== "" ? { agentMarkup: Number(markup), agentMarkupMode: mode } : {}) };
     const r = requestMode
       ? await requestA.run({ kind: "DEPARTURE", departureId, paxCount: pax, ...(note.trim() ? { specialRequirement: note.trim() } : {}), ...base })
       : await instantA.run(holdId ? { holdId, ...base } : { departureId, paxCount: pax, ...base });
@@ -92,13 +79,11 @@ export function Checkout() {
     const isBooking = result.kind === "BOOKING";
     return (
       <div className="space-y-4">
-        <PageHeader title={result.b2bStatus === "CONFIRMED" ? "Booking confirmed" : result.b2bStatus === "PENDING_PAYMENT" ? "Seats reserved" : "Request submitted"} />
+        <PageHeader title={result.b2bStatus === "CONFIRMED" ? "Booking confirmed" : "Request submitted"} />
         <Card>
           <div className="flex flex-wrap items-center gap-3">{isBooking && <span className="font-mono text-lg font-semibold">{result.reference}</span>}<BookingStatusBadge status={result.b2bStatus} /></div>
           <p className="mt-3 text-sm text-neutral-600">
-            {result.b2bStatus === "PENDING_PAYMENT" && result.kind === "BOOKING"
-              ? `Your seats are reserved. Pay the advance of ${formatMoney(result.advanceRequired ?? 0)} by ${formatDateTime(result.advanceDueAt ?? "")} to confirm — otherwise they are released.`
-              : result.b2bStatus === "PENDING_APPROVAL"
+            {result.b2bStatus === "PENDING_APPROVAL"
               ? "Our operations team will review this request. Your wallet and credit are not charged until it is approved; any seats that could be reserved are held while we review."
               : isBooking ? `${formatMoney(result.netPayable ?? 0)} was settled from your ${result.paymentOptions === "B2B_CREDIT" ? "credit line" : result.paymentOptions === "B2B_SPLIT" ? "wallet and credit line" : "wallet"}.` : ""}
           </p>
@@ -135,31 +120,13 @@ export function Checkout() {
       </Card>
 
       <Card>
-        <h2 className="mb-3 font-semibold text-neutral-900">Payment method</h2>
-        <div role="radiogroup" aria-label="Payment method" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {FUNDING.map((f) => (
-            <label key={f.value} className={`cursor-pointer rounded-xl border p-3 text-sm ${funding === f.value ? "border-(--b2b-accent) bg-(--b2b-accent)/10" : "border-neutral-200"} ${!ok[f.value] ? "opacity-60" : ""}`}>
-              <input type="radio" name="funding" className="mr-2" checked={funding === f.value} onChange={() => setFunding(f.value)} />
-              <span className="font-semibold text-neutral-900">{f.label}</span>
-              <p className="mt-1 text-xs text-neutral-500">{f.hint}</p>
-              {!ok[f.value] && quote && <p className="mt-1 text-xs text-red-600">Not enough funds for {formatMoney(net, cur)}</p>}
-            </label>
-          ))}
+        <h2 className="mb-3 font-semibold text-neutral-900">Payment</h2>
+        <div className="rounded-xl border border-(--b2b-accent) bg-(--b2b-accent)/10 p-3 text-sm">
+          <span className="font-semibold text-neutral-900">Wallet</span>
+          <p className="mt-1 text-xs text-neutral-500">Paid from your prepaid balance</p>
+          {walletShort && !requestMode && <p className="mt-1 text-xs text-red-600">Not enough funds for {formatMoney(net, cur)}. Add funds to your wallet to confirm.</p>}
         </div>
-        {wallet && <p className="mt-3 text-xs text-neutral-500">Wallet {formatMoney(wallet.walletBalance, wallet.currency)} · Credit available {formatMoney(wallet.creditAvailable, wallet.currency)} · <Link href="/b2b/wallet" className="text-(--b2b-accent) hover:underline">Add funds</Link></p>}
-        {funding === "TRANSFER" && quote && (
-          <div className="mt-3 rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
-            {quote.paymentPlan.fullUpfront ? (
-              <p>The departure is close, so the <strong>full {formatMoney(quote.netPayable, cur)}</strong> is due within 24 hours to keep your seats.</p>
-            ) : (
-              <p>
-                Pay an advance of <strong>{formatMoney(quote.paymentPlan.advanceRequired, cur)}</strong> ({Number(quote.paymentPlan.advancePct)}%) within the next day to confirm your seats, then the balance of{" "}
-                <strong>{formatMoney(quote.paymentPlan.balance, cur)}</strong> by <strong>{formatDate(quote.paymentPlan.balanceDueAt)}</strong>.
-              </p>
-            )}
-            <p className="mt-1 text-xs text-blue-800">Pay from your wallet or submit a transfer receipt for each payment. Unpaid bookings are released automatically.</p>
-          </div>
-        )}
+        {wallet && <p className="mt-3 text-xs text-neutral-500">Wallet balance {formatMoney(wallet.walletBalance, wallet.currency)} · <Link href="/b2b/wallet" className="text-(--b2b-accent) hover:underline">Add funds</Link></p>}
         {requestMode && <p className="mt-2 text-xs text-neutral-500">For on-request bookings nothing is charged until approval; funds are checked then.</p>}
       </Card>
 
@@ -171,7 +138,7 @@ export function Checkout() {
 
       <div className="flex flex-wrap items-center gap-3">
         {canInstant && <label className="flex items-center gap-2 text-sm text-neutral-700"><input type="checkbox" checked={asRequest} onChange={(e) => setAsRequest(e.target.checked)} /> Submit as on-request (needs approval) instead</label>}
-        <Btn onClick={submit} loading={busy} disabled={!quote || (!canInstant && !mustRequest)}>{requestMode ? "Submit request" : `Confirm & pay ${quote ? formatMoney(quote.netPayable, cur) : ""}`}</Btn>
+        <Btn onClick={submit} loading={busy} disabled={!quote || (!canInstant && !mustRequest) || (walletShort && !requestMode)}>{requestMode ? "Submit request" : `Confirm & pay ${quote ? formatMoney(quote.netPayable, cur) : ""}`}</Btn>
       </div>
     </div>
   );

@@ -1,9 +1,10 @@
 import { Request, Response } from 'express';
 import { B2BAdminService } from './b2b-admin.service';
 import {
-  ListPartnersQueryDto, PartnerParamsDto, PartnerDocParamsDto, TierParamsDto, ReviewKycDto, PartnerDecisionDto,
-  CreateTierDto, UpdateTierDto, ListTiersQueryDto, CreatePartnerDto,
+  ListPartnersQueryDto, PartnerParamsDto, PartnerDocParamsDto, ReviewKycDto, PartnerDecisionDto,
+  CreatePartnerDto, UpdateKycDocumentDto,
 } from './dto';
+import { UploadKycDocumentDto } from '../b2b-onboarding/dto';
 import { SuccessResponseDto } from '../../common/dto/success-response.dto';
 import { ApiError } from '../../common/exceptions/api-error';
 
@@ -31,6 +32,19 @@ export class B2BAdminController {
     SuccessResponseDto.send(res, { message: 'KYC document reviewed', data, req });
   };
 
+  uploadKycDocuments = async (req: Request, res: Response) => {
+    const { id } = PartnerParamsDto.parse(req.params);
+    const files = Array.isArray(req.files) ? req.files : [];
+    const data = await this.service.addDocuments(id, adminId(req), UploadKycDocumentDto.parse(req.body), files);
+    SuccessResponseDto.created(res, { message: 'KYC documents uploaded', data, req });
+  };
+
+  updateKycDocument = async (req: Request, res: Response) => {
+    const { id, docId } = PartnerDocParamsDto.parse(req.params);
+    const data = await this.service.updateDocument(id, docId, adminId(req), UpdateKycDocumentDto.parse(req.body), req.file);
+    SuccessResponseDto.send(res, { message: 'KYC document updated', data, req });
+  };
+
   createPartner = async (req: Request, res: Response) => {
     const data = await this.service.createPartner(adminId(req), CreatePartnerDto.parse(req.body));
     SuccessResponseDto.created(res, { message: 'Partner created', data, req });
@@ -47,21 +61,5 @@ export class B2BAdminController {
     const { absolutePath, fileName } = await this.service.getKycFile(id, docId);
     res.setHeader('Cache-Control', 'private, no-store');
     res.sendFile(absolutePath, { headers: { 'Content-Disposition': `inline; filename="${fileName}"` } });
-  };
-
-  listTiers = async (req: Request, res: Response) => {
-    const { activeOnly } = ListTiersQueryDto.parse(req.query);
-    SuccessResponseDto.send(res, { message: 'Tiers retrieved successfully', data: await this.service.listTiers(activeOnly ?? false), req });
-  };
-
-  createTier = async (req: Request, res: Response) => {
-    const data = await this.service.createTier(adminId(req), CreateTierDto.parse(req.body));
-    SuccessResponseDto.created(res, { message: 'Tier created', data, req });
-  };
-
-  updateTier = async (req: Request, res: Response) => {
-    const { id } = TierParamsDto.parse(req.params);
-    const data = await this.service.updateTier(id, adminId(req), UpdateTierDto.parse(req.body));
-    SuccessResponseDto.send(res, { message: 'Tier updated', data, req });
   };
 }

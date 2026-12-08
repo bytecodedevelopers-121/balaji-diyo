@@ -25,7 +25,7 @@ export function PackageDetail() {
             <div key={c.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-neutral-700">
               <Badge label={c.rateType === "NET" ? "Net rate" : "Commissionable"} color="purple" />
               {c.rateType === "NET" && c.netUnitPrice && <span>Net {formatMoney(c.netUnitPrice)} / person</span>}
-              {c.rateType === "COMMISSIONABLE" && <span>{Number(c.commissionPct ?? p.tier.defaultCommissionPct)}% commission</span>}
+              {c.rateType === "COMMISSIONABLE" && <span>{Number(c.commissionPct ?? 0)}% commission</span>}
               <span>Valid {formatDate(c.validFrom)} – {formatDate(c.validTo)}</span>
               {(c.minPax || c.maxPax) && <span>{c.minPax ?? 1}–{c.maxPax ?? "∞"} travellers</span>}
               <span>Cut-off {c.cutoffHours}h before departure</span>

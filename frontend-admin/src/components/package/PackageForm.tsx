@@ -765,16 +765,7 @@ export function PackageForm({ defaultValues, initialPlacement, onSubmit, isLoadi
               <FormSection title="Pricing" description="Headline price — group-size tiers live under Group Price" columns={2}>
                 <Input label="Price" type="number" step="0.01" required error={errors.price?.message} {...register("price", { valueAsNumber: true })} />
                 <Input label="Discount" type="number" step="0.01" error={errors.discount?.message} {...register("discount", { valueAsNumber: true })} />
-                <Input
-                  label="Agent price (all agents)"
-                  type="number"
-                  step="0.01"
-                  hint="NET price per person that every B2B agent pays. An agent with their own price overrides this. Leave blank for no default agent price."
-                  error={errors.b2bNetPrice?.message}
-                  {...register("b2bNetPrice", { valueAsNumber: true })}
-                />
               </FormSection>
-              {defaultValues?.id && <PackageAgentPrices packageId={defaultValues.id} />}
             </SectionAnchor>
 
             <SectionAnchor id="meta-details">
@@ -1081,6 +1072,30 @@ export function PackageForm({ defaultValues, initialPlacement, onSubmit, isLoadi
               </FormSection>
             </SectionAnchor>
           </SectionedLayout>
+        </div>
+
+        <div className={tab === "agent-price" ? "space-y-6" : "hidden"}>
+          <FormSection
+            title="All agents price"
+            description="One NET price per person that every active B2B agent pays, unless the agent has their own price below."
+            columns={2}
+          >
+            <Input
+              label="Agent price (all agents)"
+              type="number"
+              step="0.01"
+              hint="Leave blank for no default agent price."
+              error={errors.b2bNetPrice?.message}
+              {...register("b2bNetPrice", { valueAsNumber: true })}
+            />
+          </FormSection>
+          {defaultValues?.id ? (
+            <PackageAgentPrices packageId={defaultValues.id} />
+          ) : (
+            <p className="rounded-xl border border-dashed border-[#e6dccd] px-4 py-8 text-center text-sm text-on-surface-variant">
+              Create the package first, then set agent-wise prices here.
+            </p>
+          )}
         </div>
 
         <div className={tab === "group-price" ? "space-y-6" : "hidden"}>

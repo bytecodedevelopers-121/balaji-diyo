@@ -4,7 +4,7 @@ import { B2BCatalogRepository } from './b2b-catalog.repository';
 import { B2BPricingRepository } from '../b2b-pricing/b2b-pricing.repository';
 import { computeAvailability } from '../b2b-inventory/availability';
 import { findApplicableContract, isDepartureBookable, resolveRate } from '../b2b-pricing/pricing.engine';
-import type { ContractData, DepartureData, PackageData, PriceGroupData, RateResult, TierData } from '../b2b-pricing/pricing.types';
+import type { ContractData, DepartureData, PackageData, PriceGroupData, RateResult } from '../b2b-pricing/pricing.types';
 import type { Dec } from '../b2b-common/b2b-money';
 import type { AllotmentSeats, DepartureSeats } from '../b2b-inventory/availability';
 import type { ListCatalogQueryDtoType } from './dto';
@@ -34,19 +34,18 @@ export class B2BCatalogService {
     private pricing: B2BPricingRepository,
   ) {}
 
-  private async partnerTier(partnerId: string): Promise<TierData> {
-    const partner = await this.pricing.findPartnerWithTier(partnerId);
+  private async assertActivePartner(partnerId: string): Promise<void> {
+    const partner = await this.pricing.findPartner(partnerId);
     if (!partner) throw new ApiError(404, 'Partner not found');
     if (partner.status !== 'ACTIVE') throw new ApiError(403, 'Partner account is not active');
-    return partner.tier;
   }
 
   private departureView(
-    d: DepartureRow, partnerId: string, tier: TierData, pkg: PackageData, groups: PriceGroupData[], contracts: ContractData[], now: Date,
+    d: DepartureRow, partnerId: string, pkg: PackageData, groups: PriceGroupData[], contracts: ContractData[], now: Date,
   ) {
     const contract = findApplicableContract(contracts, d.departureDate);
     const rate = resolveRate({
-      tier, pkg, priceGroups: groups, contracts, departure: toDepartureData(d), travelDate: d.departureDate,
+      pkg, priceGroups: groups, contracts, departure: toDepartureData(d), travelDate: d.departureDate,
       paxCount: Math.max(1, contract?.minPax ?? 1), agentMarkup: null, now,
     });
     const availability = computeAvailability(d, d.allotments, partnerId, now);
@@ -63,7 +62,7 @@ export class B2BCatalogService {
   }
 
   async list(partnerId: string, dto: ListCatalogQueryDtoType) {
-    const tier = await this.partnerTier(partnerId);
+    await this.assertActivePartner(partnerId);
     const pagination = new PaginationQueryDto({ page: dto.page, perPage: dto.perPage });
     const now = new Date();
     const { items, total } = await this.repository.findPackagesPage(dto.q, pagination.skip, pagination.take, now);
@@ -75,7 +74,7 @@ export class B2BCatalogService {
       const travelDate = next?.departureDate ?? now;
       const contract = findApplicableContract(contracts, travelDate);
       const rate = resolveRate({
-        tier, pkg: p, priceGroups: p.priceGroups, contracts, departure: next ? toDepartureData(next) : null, travelDate,
+        pkg: p, priceGroups: p.priceGroups, contracts, departure: next ? toDepartureData(next) : null, travelDate,
         paxCount: Math.max(1, contract?.minPax ?? 1), agentMarkup: null, now,
       });
       const { priceGroups: _pg, departures: _d, _count, discount: _disc, b2bNetPrice: _net, ...summary } = p;
@@ -83,7 +82,7 @@ export class B2BCatalogService {
         ...summary,
         hasContract: contracts.length > 0,
         upcomingDepartures: _count.departures,
-        nextDeparture: next ? this.departureView(next, partnerId, tier, p, p.priceGroups, contracts, now) : null,
+        nextDeparture: next ? this.departureView(next, partnerId, p, p.priceGroups, contracts, now) : null,
         rate: rateSummary(rate),
       };
     });
@@ -91,7 +90,7 @@ export class B2BCatalogService {
   }
 
   async detail(partnerId: string, packageId: string) {
-    const tier = await this.partnerTier(partnerId);
+    await this.assertActivePartner(partnerId);
     const pkg = await this.repository.findPackageDetail(packageId);
     if (!pkg) throw new ApiError(404, 'Package not found');
     const now = new Date();
@@ -108,8 +107,7 @@ export class B2BCatalogService {
         id: c.id, rateType: c.rateType, netUnitPrice: c.netUnitPrice, commissionPct: c.commissionPct, validFrom: c.validFrom, validTo: c.validTo,
         blackoutDates: c.blackoutDates, minPax: c.minPax, maxPax: c.maxPax, cutoffHours: c.cutoffHours,
       })),
-      tier: { defaultRateType: tier.defaultRateType, defaultCommissionPct: tier.defaultCommissionPct },
-      departures: departures.map((d) => this.departureView(d, partnerId, tier, pkg, pkg.priceGroups, contracts, now)),
+      departures: departures.map((d) => this.departureView(d, partnerId, pkg, pkg.priceGroups, contracts, now)),
     };
   }
 }

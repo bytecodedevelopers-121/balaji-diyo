@@ -9,7 +9,6 @@ import asyncHandler from '../../common/utils/asyncHandler';
 export const partnerBookingRoutes = Router();
 partnerBookingRoutes.post('/bookings/instant', ...partnerOperational('create:portal_booking'), asyncHandler(b2bBookingController.instant));
 partnerBookingRoutes.post('/bookings/on-request', ...partnerOperational('create:portal_booking'), asyncHandler(b2bBookingController.onRequest));
-partnerBookingRoutes.get('/payments/due', ...partnerOperational(), asyncHandler(b2bBookingController.paymentsDue));
 partnerBookingRoutes.get('/bookings', ...partnerOperational(), asyncHandler(b2bBookingController.list));
 partnerBookingRoutes.get('/bookings/:id', ...partnerOperational(), asyncHandler(b2bBookingController.get));
 partnerBookingRoutes.patch('/bookings/:id', ...partnerOperational('update:portal_booking'), asyncHandler(b2bBookingController.update));
@@ -22,7 +21,7 @@ partnerBookingRoutes.post('/bookings/:id/amend', ...partnerOperational('update:p
 export const adminBookingRoutes = Router();
 const staff = [authenticate, requireInternalStaff];
 // Runs the same job the scheduler runs every 10 minutes (release unpaid bookings, balance reminders, complete finished trips).
-adminBookingRoutes.post('/bookings/sweep-payments', ...staff, authorize('update:b2b_finance'), asyncHandler(b2bBookingAdminController.sweepPayments));
+adminBookingRoutes.post('/bookings/sweep', ...staff, authorize('update:b2b_finance'), asyncHandler(b2bBookingAdminController.sweepBookings));
 adminBookingRoutes.get('/bookings', ...staff, authorize('read:b2b_booking'), asyncHandler(b2bBookingAdminController.list));
 adminBookingRoutes.get('/bookings/:id', ...staff, authorize('read:b2b_booking'), asyncHandler(b2bBookingAdminController.get));
 adminBookingRoutes.post('/bookings/:id/approve', ...staff, authorize('update:b2b_booking'), asyncHandler(b2bBookingAdminController.approve));

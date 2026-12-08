@@ -20,7 +20,6 @@
     "cleanup:last-minute": "ts-node -O \"{\\\"module\\\":\\\"CommonJS\\\"}\" prisma/cleanup-last-minute.ts",
     "seed:b2b-demo": "ts-node -O \"{\\\"module\\\":\\\"CommonJS\\\"}\" prisma/seed-b2b-demo.ts",
     "seed:b2b-roles": "ts-node -O \"{\\\"module\\\":\\\"CommonJS\\\"}\" prisma/seed-b2b-roles.ts",
-    "seed:b2b-tiers": "ts-node -O \"{\\\"module\\\":\\\"CommonJS\\\"}\" prisma/seed-b2b-tiers.ts",
     "seed:last-minute": "ts-node -O \"{\\\"module\\\":\\\"CommonJS\\\"}\" prisma/seed-last-minute.ts"
   },
   "author": "",

@@ -50,7 +50,7 @@ export function RequestsView() {
   ];
   return (
     <div>
-      <PageHeader title="Request tracking" subtitle="On-request bookings and amendments are answered within your tier's response time." />
+      <PageHeader title="Request tracking" subtitle="On-request bookings and amendments are answered by our team. Track their status here." />
       <TableToolbar filters={<Select className="w-48" aria-label="Status" value={status} placeholder="All statuses" options={(["OPEN", "IN_PROGRESS", "ESCALATED", "BREACHED", "RESOLVED"] as const).map((s) => ({ value: s, label: prettySla(s) }))} onChange={(e) => { setStatus(e.target.value as SlaStatus | ""); setPage(1); }} />} />
       <DataTable columns={columns} rows={data?.items ?? []} loading={loading} empty="No requests yet" onRowClick={(t) => router.push(`/b2b/requests/${t.id}`)} />
       {withdrawing && <WithdrawRequest ticket={withdrawing} onClose={() => setWithdrawing(null)} onDone={reload} />}

@@ -104,7 +104,7 @@ export class B2BTeamRepository {
 
       const target = await tx.user.findFirst({
         where: { id: targetUserId, b2bPartnerId: partnerId, deletedAt: null },
-        select: { id: true, b2bRole: true, isActive: true, b2bSeeAllBookings: true },
+        select: { id: true, b2bRole: true, isActive: true },
       });
       if (!target) return { kind: 'not_found' } as const;
 
@@ -123,14 +123,14 @@ export class B2BTeamRepository {
       const roleId = patch.roleId ?? (patch.b2bRole ? (await ensurePartnerRole(tx, patch.b2bRole)).id : undefined);
       const user = await tx.user.update({
         where: { id: target.id },
-        data: { ...(roleId ? { roleId } : {}), b2bRole: nextRole, isActive: nextActive, ...(patch.seeAllBookings !== undefined ? { b2bSeeAllBookings: patch.seeAllBookings } : {}) },
+        data: { ...(roleId ? { roleId } : {}), b2bRole: nextRole, isActive: nextActive },
         select: teamUserSelect,
       });
       await tx.activityLog.create({
         data: buildAuditEntry({
           actorType: 'user', actorId, action: 'team.member_updated', title: 'Team member updated',
           category: 'b2b_partner', categoryId: partnerId,
-          data: { userId: target.id, from: { b2bRole: target.b2bRole, isActive: target.isActive, seeAllBookings: target.b2bSeeAllBookings }, to: { b2bRole: nextRole, isActive: nextActive, seeAllBookings: patch.seeAllBookings === undefined ? target.b2bSeeAllBookings : patch.seeAllBookings } },
+          data: { userId: target.id, from: { b2bRole: target.b2bRole, isActive: target.isActive }, to: { b2bRole: nextRole, isActive: nextActive } },
         }),
       });
       return { kind: 'ok', user } as const;

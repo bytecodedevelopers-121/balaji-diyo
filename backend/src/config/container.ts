@@ -24,6 +24,9 @@ import { B2BAllotmentService } from '../modules/b2b-allotment/b2b-allotment.serv
 import { B2BAllotmentController } from '../modules/b2b-allotment/b2b-allotment.controller';
 import { B2BFinanceRepository } from '../modules/b2b-finance/b2b-finance.repository';
 import { B2BLedgerService } from '../modules/b2b-ledger/b2b-ledger.service';
+import { B2BAuditLogRepository } from '../modules/b2b-audit-log/b2b-audit-log.repository';
+import { B2BAuditLogService } from '../modules/b2b-audit-log/b2b-audit-log.service';
+import { B2BAuditLogController } from '../modules/b2b-audit-log/b2b-audit-log.controller';
 import { B2BAccountService } from '../modules/b2b-account/b2b-account.service';
 import { B2BAccountController } from '../modules/b2b-account/b2b-account.controller';
 import { B2BReportRepository } from '../modules/b2b-report/b2b-report.repository';
@@ -385,6 +388,7 @@ export const b2bPaymentProofController = new B2BPaymentProofController(
 );
 export const b2bTravellerController = new B2BTravellerController(new B2BTravellerService(new B2BTravellerRepository(prisma), b2bFinanceRepository, travellerDocStorage));
 export const b2bReportController = new B2BReportController(new B2BReportService(new B2BReportRepository(prisma)));
+export const b2bAuditLogController = new B2BAuditLogController(new B2BAuditLogService(new B2BAuditLogRepository(prisma)));
 export const b2bAccountController = new B2BAccountController(new B2BAccountService(prisma));
 export const b2bBookingController = new B2BBookingController(b2bBookingService);
 export const b2bBookingAdminController = new B2BBookingAdminController(b2bBookingService);

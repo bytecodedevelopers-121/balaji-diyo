@@ -3,7 +3,6 @@ import { Dec } from '../b2b-common/b2b-money';
 import { B2BPricingRepository } from './b2b-pricing.repository';
 import { B2BInventoryService } from '../b2b-inventory/b2b-inventory.service';
 import { resolveRate } from './pricing.engine';
-import { planPayments } from '../b2b-booking/booking.policy';
 import type { QuoteDtoType } from './dto';
 import type { PolicyIssue } from './pricing.types';
 
@@ -17,7 +16,7 @@ export class B2BPricingService {
 
   /** Partner scope always comes from the session; price, commission and seat counts are never taken from the client. */
   async quote(partnerId: string, dto: QuoteDtoType) {
-    const partner = await this.repository.findPartnerWithTier(partnerId);
+    const partner = await this.repository.findPartner(partnerId);
     if (!partner) throw new ApiError(404, 'Partner not found');
     if (partner.status !== 'ACTIVE') throw new ApiError(403, 'Partner account is not active');
 
@@ -42,7 +41,6 @@ export class B2BPricingService {
 
     const now = new Date();
     const rate = resolveRate({
-      tier: partner.tier,
       pkg,
       priceGroups,
       contracts: contracts.map((c) => c.contract),
@@ -69,22 +67,12 @@ export class B2BPricingService {
       warnings.push({ code: 'CURRENCY_NOTE', message: `Prices are in ${rate.currency}; your settlement currency is ${partner.currency}` });
     }
 
-    // What paying by transfer would look like for this price (advance now, balance later).
-    const plan = planPayments(rate.netPayable, {
-      advancePct: new Dec((partner.tier.advancePct ?? 30).toString()), balanceDueDays: partner.tier.balanceDueDays ?? 30, advanceWindowHours: partner.tier.advanceWindowHours ?? 24,
-    }, travelDate, now);
-    const paymentPlan = {
-      advancePct: partner.tier.advancePct, advanceRequired: plan.advanceRequired, advanceDueAt: plan.advanceDueAt, balanceDueAt: plan.balanceDueAt,
-      balance: rate.netPayable.minus(plan.advanceRequired), fullUpfront: plan.fullUpfront,
-    };
-
     return {
       packageId: pkg.id,
       packageTitle: pkg.title,
       departureId: departure?.id ?? null,
       travelDate,
       ...rate,
-      paymentPlan,
       eligible: reasons.length === 0,
       reasons,
       warnings,

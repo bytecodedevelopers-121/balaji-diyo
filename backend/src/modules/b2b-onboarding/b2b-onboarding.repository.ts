@@ -6,7 +6,6 @@ import { kycDocumentSelect, partnerDetailInclude } from '../b2b-common/b2b-partn
 export interface RegisterPartnerInput {
   partnerId: string;
   partnerCode: string;
-  tierId: string;
   roleId: string;
   partner: {
     legalName: string; tradeName?: string; email: string; phone?: string; country: string;
@@ -20,11 +19,6 @@ const RESUBMITTABLE: B2BPartnerStatus[] = ['PENDING_KYC', 'REJECTED'];
 
 export class B2BOnboardingRepository {
   constructor(private prisma: PrismaClient) {}
-
-  /** Entry tier = active tier with the lowest priorityOrder. */
-  findEntryTier() {
-    return this.prisma.b2BPartnerTier.findFirst({ where: { isActive: true }, orderBy: [{ priorityOrder: 'asc' }, { createdAt: 'asc' }] });
-  }
 
   ensurePartnerRole(b2bRole: B2BUserRole = 'AGENCY_ADMIN') {
     return ensurePartnerRole(this.prisma, b2bRole);
@@ -48,12 +42,11 @@ export class B2BOnboardingRepository {
         data: {
           id: input.partnerId,
           partnerCode: input.partnerCode,
-          tierId: input.tierId,
           ...input.partner,
           status: 'PENDING_KYC',
           kycDocuments: { create: input.documents },
         },
-        select: { id: true, partnerCode: true, legalName: true, status: true, tier: { select: { code: true, name: true } } },
+        select: { id: true, partnerCode: true, legalName: true, status: true },
       });
       const user = await tx.user.create({
         data: {
