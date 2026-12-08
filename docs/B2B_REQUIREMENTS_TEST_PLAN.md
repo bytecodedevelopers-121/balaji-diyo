@@ -7,7 +7,7 @@ Setup, demo accounts and longer step-by-step instructions are in [B2B_TESTING_GU
 "Guide §X" below points there.
 
 **Before you start**
-- Run the setup in Guide §1, including `npx prisma db seed` (it now also creates the **B2B Finance** and **B2B Operations** staff roles), `npm run seed:b2b-tiers` and `npm run seed:b2b-demo`.
+- Run the setup in Guide §1, including `npx prisma db seed` (it now also creates the **B2B Finance** and **B2B Operations** staff roles), `npm run seed:b2b-roles` and `npm run seed:b2b-demo`.
 - Staff app: http://localhost:5173 · Partner portal: http://localhost:3000/b2b · Public site: http://localhost:3000
 - Demo password for all agency users: `Demo@1234`. Staff: `superadmin@example.local` / `SuperAdmin@1234`.
 
@@ -47,7 +47,7 @@ Create two staff users in the admin app (**Users**): one with role **B2B Finance
 | # | Test | Expected | Pass |
 |---|---|---|---|
 | 4.1 | Register a new agency at `/b2b/register` (business name, contact person, address, phone, email, registration no., KYC file) | Lands on `/b2b` with *Pending KYC* | ☐ |
-| 4.2 | Staff → **Partners & KYC** → open it → verify document → pick tier → **Approve & Activate** | Partner becomes Active; portal tabs appear for that agency | ☐ |
+| 4.2 | Staff → **Partners** → open it → verify document → **Approve & Activate** | Partner becomes Active; portal tabs appear for that agency | ☐ |
 | 4.3 | Staff → **Reject** a pending partner (reason required) | Status Rejected; its users can't use the portal | ☐ |
 | 4.4 | Staff → **Suspend** an active partner, then reactivate | Suspended users get blocked; reactivation restores access | ☐ |
 | 4.5 | Staff → **Create agency** directly | Agency starts Active; a one-time setup link is shown once | ☐ |
@@ -69,8 +69,8 @@ Create two staff users in the admin app (**Users**): one with role **B2B Finance
 
 | # | Test | Expected | Pass |
 |---|---|---|---|
-| 5.1 | Compare public package price with portal price for Himalaya (Gold) and Summit (Strategic) | Public: $1,000 list. Himalaya: $700 contract. Summit: its tier price. All different | ☐ |
-| 5.2 | Staff → **Tiers**: change a tier's discount | Agencies in that tier see the new price on their next quote | ☐ |
+| 5.1 | Compare public package price with portal price for Himalaya and Summit | Public: $1,000 list. Himalaya: $700 contract. Summit: the package's all-agents price ($750). All different | ☐ |
+| 5.2 | Staff → package → **Agent B2B Price** tab: change the all-agents price | Agencies without their own price see the new price on their next quote | ☐ |
 | 5.3 | Staff → **Contracts**: add a contract for one agency with a future *valid from* date | Price applies only from that date (quote a departure before and after it) | ☐ |
 | 5.4 | Edit a contract price | New price shows in the portal quote | ☐ |
 | 5.5 | Staff → Activity log after 5.2–5.4 | Each change recorded with who and when | ☐ |

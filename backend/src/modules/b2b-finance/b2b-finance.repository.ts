@@ -1,5 +1,4 @@
 import { Prisma, PrismaClient, SlaTicketStatus } from '@prisma/client';
-import { randomUUID } from 'crypto';
 import { InventoryTx } from '../b2b-inventory/b2b-inventory.repository';
 import { toContractData } from '../b2b-common/b2b-inputs';
 import { Dec } from '../b2b-common/b2b-money';
@@ -115,13 +114,12 @@ export class FinanceTx extends InventoryTx {
 
   // ── pricing context ─────────────────────────────────────────────────────
   async findPricingInputs(partnerId: string, packageId: string) {
-    const [partner, pkg, priceGroups, contracts] = await Promise.all([
-      this.tx.b2BPartner.findFirst({ where: { id: partnerId, deletedAt: null }, select: { tier: { select: { defaultRateType: true, defaultCommissionPct: true, holdDurationMinutes: true, slaResponseHours: true, advancePct: true, balanceDueDays: true, advanceWindowHours: true } } } }),
-      this.tx.package.findFirst({ where: { id: packageId, isActive: true, deletedAt: null }, select: { id: true, title: true, price: true, discount: true, duration: true, durationType: true } }),
+    const [pkg, priceGroups, contracts] = await Promise.all([
+      this.tx.package.findFirst({ where: { id: packageId, isActive: true, deletedAt: null }, select: { id: true, title: true, price: true, discount: true, b2bNetPrice: true, duration: true, durationType: true } }),
       this.tx.priceGroup.findMany({ where: { packageId }, select: { minPeople: true, maxPeople: true, unitPrice: true, offerUnitPrice: true, isDefault: true } }),
       this.tx.b2BPartnerContract.findMany({ where: { partnerId, packageId, isActive: true } }),
     ]);
-    return { tier: partner?.tier ?? null, pkg, priceGroups, contracts: contracts.map(toContractData) };
+    return { pkg, priceGroups, contracts: contracts.map(toContractData) };
   }
 
   findDepartureFull(id: string) {
@@ -226,24 +224,6 @@ export class FinanceTx extends InventoryTx {
     return this.tx.b2BBookingAmendment.update({ where: { id }, data });
   }
 
-  // ── webhook outbox (written in the SAME transaction as the change it announces) ─────────────
-  /** One PENDING delivery per active endpoint subscribed to `type`; the dispatcher sends them after commit. */
-  async enqueueWebhookEvent(partnerId: string, type: string, data: Prisma.InputJsonObject): Promise<number> {
-    const endpoints = await this.tx.b2BWebhookEndpoint.findMany({
-      where: { partnerId, isActive: true, events: { array_contains: type } },
-      select: { id: true },
-    });
-    if (endpoints.length === 0) return 0;
-    const createdAt = new Date().toISOString();
-    await this.tx.b2BWebhookDelivery.createMany({
-      data: endpoints.map((e) => {
-        const id = randomUUID();
-        return { id, endpointId: e.id, partnerId, eventType: type, payload: { id, type, createdAt, data } };
-      }),
-    });
-    return endpoints.length;
-  }
-
   // ── SLA tickets ─────────────────────────────────────────────────────────
   createSlaTicket(data: { partnerId: string; bookingId?: string; customBookingId?: string; subject: string; priority?: string; dueAt: Date }) {
     return this.tx.b2BSlaTicket.create({ data: { ...data, status: 'OPEN' }, select: { id: true } });
@@ -319,6 +299,10 @@ export class B2BFinanceRepository {
     });
   }
 
+  findSlaTicketForPartner(id: string, partnerId: string) {
+    return this.prisma.b2BSlaTicket.findFirst({ where: { id, partnerId } });
+  }
+
   async listSlaTickets(where: Prisma.B2BSlaTicketWhereInput, skip: number, take: number) {
     const [items, total] = await Promise.all([
       this.prisma.b2BSlaTicket.findMany({
@@ -349,6 +333,25 @@ export class B2BFinanceRepository {
       this.prisma.b2BLedgerEntry.count({ where: filter }),
     ]);
     return { items, total };
+  }
+
+  /** Maps ledger entries to the booking they belong to (directly, or via an amendment / instalment). */
+  async findLedgerBookings(entries: { referenceType: string | null; referenceId: string | null }[]): Promise<Map<string, { id: string; reference: string }>> {
+    const idsOf = (type: string) => [...new Set(entries.filter((e) => e.referenceType === type && e.referenceId).map((e) => e.referenceId as string))];
+    const [amendments, payments] = await Promise.all([
+      idsOf('AMENDMENT').length ? this.prisma.b2BBookingAmendment.findMany({ where: { id: { in: idsOf('AMENDMENT') } }, select: { id: true, bookingId: true } }) : [],
+      idsOf('BOOKING_PAYMENT').length ? this.prisma.b2BBookingPayment.findMany({ where: { id: { in: idsOf('BOOKING_PAYMENT') } }, select: { id: true, bookingId: true } }) : [],
+    ]);
+    const bookingOf = new Map<string, string>();
+    for (const e of entries) if (e.referenceType === 'BOOKING' && e.referenceId) bookingOf.set(`BOOKING:${e.referenceId}`, e.referenceId);
+    for (const a of amendments) bookingOf.set(`AMENDMENT:${a.id}`, a.bookingId);
+    for (const p of payments) bookingOf.set(`BOOKING_PAYMENT:${p.id}`, p.bookingId);
+    const bookingIds = [...new Set(bookingOf.values())];
+    const bookings = bookingIds.length ? await this.prisma.booking.findMany({ where: { id: { in: bookingIds } }, select: { id: true, bookingNumber: true } }) : [];
+    const refs = new Map(bookings.map((b) => [b.id, { id: b.id, reference: `BA-${b.bookingNumber}` }]));
+    const out = new Map<string, { id: string; reference: string }>();
+    for (const [key, bookingId] of bookingOf) { const r = refs.get(bookingId); if (r) out.set(key, r); }
+    return out;
   }
 
   async listPartnerBookings(partnerId: string, where: Prisma.BookingWhereInput, skip: number, take: number) {
@@ -423,31 +426,6 @@ export class B2BFinanceRepository {
     return this.prisma.b2BPaymentProof.findMany({
       where: { bookingId }, orderBy: { createdAt: 'desc' },
       select: { id: true, method: true, referenceNo: true, amount: true, currency: true, status: true, receivedAmount: true, reviewNote: true, createdAt: true, fileName: true },
-    });
-  }
-
-  /** Bookings whose advance window has passed without the advance being covered. */
-  findUnpaidPastDeadline(now: Date, take: number) {
-    return this.prisma.booking.findMany({
-      where: { channel: 'B2B', b2bStatus: 'PENDING_PAYMENT', advanceDueAt: { lte: now }, paymentProofs: { none: { status: 'PENDING' } } },
-      select: { id: true, departureId: true, b2bPartnerId: true }, orderBy: { advanceDueAt: 'asc' }, take,
-    });
-  }
-
-  /** Confirmed bookings with money still owed (for balance reminders). */
-  findWithBalanceDue(take: number) {
-    return this.prisma.booking.findMany({
-      where: { channel: 'B2B', b2bStatus: { in: ['CONFIRMED', 'AMENDMENT_REQUESTED'] }, paymentStatus: { in: ['UNPAID', 'PARTIALLY_PAID'] }, balanceDueAt: { not: null } },
-      select: { id: true, b2bPartnerId: true, bookingNumber: true, netPayable: true, amountPaid: true, balanceDueAt: true, lastReminderDays: true, startDate: true }, orderBy: { balanceDueAt: 'asc' }, take,
-    });
-  }
-
-  /** Everything an agency still owes, for its dashboard. */
-  findOpenDues(partnerId: string, take: number, owner?: string) {
-    return this.prisma.booking.findMany({
-      where: { channel: 'B2B', b2bPartnerId: partnerId, ...(owner ? { b2bCreatedById: owner } : {}), b2bStatus: { in: ['PENDING_PAYMENT', 'CONFIRMED', 'AMENDMENT_REQUESTED'] }, paymentStatus: { in: ['UNPAID', 'PARTIALLY_PAID'] } },
-      select: { id: true, bookingNumber: true, b2bStatus: true, netPayable: true, amountPaid: true, advanceRequired: true, advanceDueAt: true, balanceDueAt: true, paymentStatus: true, startDate: true, package: { select: { title: true } } },
-      orderBy: { startDate: 'asc' }, take,
     });
   }
 

@@ -8,6 +8,7 @@ import asyncHandler from '../../common/utils/asyncHandler';
 // Partner — mounted at /api/b2b
 export const partnerSlaRoutes = Router();
 partnerSlaRoutes.get('/sla-tickets', ...partnerOperational(), asyncHandler(b2bSlaController.listMine));
+partnerSlaRoutes.get('/sla-tickets/:id', ...partnerOperational(), asyncHandler(b2bSlaController.getMine));
 
 // Internal — mounted at /api/admin/b2b
 export const adminSlaRoutes = Router();

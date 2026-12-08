@@ -29,7 +29,7 @@ export function printInvoice(b: B2BBooking, company: string): void {
     <p></p>${row("Net payable", money(b.netPayable ?? 0))}
     <h3>Payments</h3><table><tbody>${pays || '<tr><td class="muted">None yet</td></tr>'}</tbody></table>
     ${row("Total paid", money(b.amountPaid))}${row("Balance due", money(b.outstanding))}
-    <div class="tag">${b.paymentStatus === "PAID" ? "Paid in full" : b.overdue ? "Overdue" : "Payment pending"}</div>`);
+    <div class="tag">${b.paymentStatus === "PAID" ? "Paid in full" : "Payment pending"}</div>`);
 }
 
 export function printReceipt(b: B2BBooking, receiptNo: string, company: string): void {

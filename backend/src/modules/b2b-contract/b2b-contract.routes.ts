@@ -9,6 +9,7 @@ const router = Router();
 
 router.get('/contracts', authenticate, requireInternalStaff, authorize('read:b2b_contract'), asyncHandler(b2bContractController.list));
 router.post('/contracts', authenticate, requireInternalStaff, authorize('create:b2b_contract'), asyncHandler(b2bContractController.create));
+router.get('/contracts/:id', authenticate, requireInternalStaff, authorize('read:b2b_contract'), asyncHandler(b2bContractController.get));
 router.patch('/contracts/:id', authenticate, requireInternalStaff, authorize('update:b2b_contract'), asyncHandler(b2bContractController.update));
 
 export default router;

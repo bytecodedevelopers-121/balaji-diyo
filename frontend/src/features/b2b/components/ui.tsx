@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 
 // ── layout ────────────────────────────────────────────────────────────────
 export function Card({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn("rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm", className)}>{children}</div>;
+  return <div className={cn("rounded-xl border border-(--b2b-hairline) bg-white p-5 shadow-(--b2b-shadow)", className)}>{children}</div>;
 }
 
 export interface Crumb { label: string; href?: string }
@@ -32,7 +32,7 @@ export function PageHeader({ title, back, crumbs, action, subtitle }: { title: s
         </div>
       )}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-neutral-900">{title}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">{title}</h1>
         {action && <div className="flex items-center gap-2">{action}</div>}
       </div>
       {subtitle && <p className="mt-1 text-sm text-neutral-500">{subtitle}</p>}
@@ -51,7 +51,7 @@ const TONE = {
 /** Headline number with an optional icon and a small note underneath. */
 export function StatCard({ label, value, icon: Icon, tone = "slate", note }: { label: string; value: ReactNode; icon?: LucideIcon; tone?: keyof typeof TONE; note?: ReactNode }) {
   return (
-    <div className={cn("rounded-xl border p-4 shadow-xs", TONE[tone][0])}>
+    <div className={cn("rounded-xl border p-4", TONE[tone][0])}>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="text-xs font-semibold uppercase tracking-wide text-neutral-500">{label}</p>
@@ -93,14 +93,14 @@ const BADGE = {
 } as const;
 export type BadgeColor = keyof typeof BADGE;
 export const Badge = ({ label, color = "gray" }: { label: string; color?: BadgeColor }) => (
-  <span className={cn("inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium", BADGE[color])}>{label}</span>
+  <span className={cn("inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ring-black/5", BADGE[color])}>{label}</span>
 );
 
 // ── controls ──────────────────────────────────────────────────────────────
 const VARIANT = {
-  primary: "bg-(--b2b-accent) text-white hover:bg-(--b2b-accent-strong)",
+  primary: "bg-(--b2b-accent) text-white shadow-(--b2b-shadow) hover:bg-(--b2b-accent-strong)",
   secondary: "bg-neutral-100 text-neutral-900 hover:bg-neutral-200",
-  outline: "border border-neutral-300 text-neutral-800 hover:bg-neutral-50",
+  outline: "border border-(--b2b-hairline) bg-white text-neutral-800 shadow-(--b2b-shadow) hover:bg-neutral-50",
   danger: "bg-red-600 text-white hover:bg-red-700",
   ghost: "text-neutral-700 hover:bg-neutral-100",
 } as const;
@@ -111,7 +111,7 @@ export function Btn({ variant = "primary", size = "md", loading, className, chil
       type="button"
       {...rest}
       disabled={disabled || loading}
-      className={cn("inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50", size === "sm" ? "px-3 py-1.5 text-sm" : "px-4 py-2 text-sm", VARIANT[variant], className)}
+      className={cn("inline-flex items-center justify-center gap-2 rounded-[10px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50", size === "sm" ? "px-3 py-1.5 text-sm" : "px-4 py-2 text-sm", VARIANT[variant], className)}
     >
       {loading && <Spinner className="size-4 border-white/40 border-t-white" />}
       {children}
@@ -121,7 +121,7 @@ export function Btn({ variant = "primary", size = "md", loading, className, chil
 
 interface FieldShell { label?: string; error?: string; hint?: string; required?: boolean }
 const fieldClass = (error?: string) =>
-  cn("w-full rounded-lg border bg-white px-3 py-2 text-sm text-neutral-900 outline-none transition-colors placeholder:text-neutral-400 focus:ring-2 disabled:cursor-not-allowed disabled:bg-neutral-50", error ? "border-red-400 focus:ring-red-300" : "border-neutral-300 focus:border-(--b2b-accent) focus:ring-(--b2b-accent)/25");
+  cn("w-full rounded-[10px] border bg-white px-3 py-2 text-sm text-neutral-900 outline-none transition-colors placeholder:text-neutral-400 focus:ring-2 disabled:cursor-not-allowed disabled:bg-neutral-50", error ? "border-red-400 focus:ring-red-300" : "border-(--b2b-hairline) hover:border-neutral-300 focus:border-(--b2b-accent) focus:ring-(--b2b-accent)/25");
 
 function Shell({ label, error, hint, required, id, children }: FieldShell & { id?: string; children: ReactNode }) {
   return (
@@ -195,7 +195,7 @@ export function Modal({ open, onClose, title, children, footer, wide }: { open: 
       <div role="region" aria-label={title} className="w-full max-w-[1600px] px-4 py-6 lg:px-8">
         <button type="button" onClick={onClose} className="mb-3 text-sm font-medium text-slate-500 hover:text-slate-900">← Back</button>
         <h1 className="mb-4 text-2xl font-semibold text-slate-900">{title}</h1>
-        <div className={cn("rounded-2xl border border-slate-200 bg-white shadow-sm", wide ? "max-w-3xl" : "max-w-xl")}>
+        <div className={cn("rounded-xl border border-(--b2b-hairline) bg-white shadow-(--b2b-shadow)", wide ? "max-w-3xl" : "max-w-xl")}>
           <div className="px-5 py-5">{children}</div>
           {footer && <div className="border-t border-slate-200 px-5 py-3">{footer}</div>}
         </div>
@@ -221,10 +221,10 @@ export interface Column<T> { key: string; header: string; render: (row: T) => Re
 
 export function DataTable<T>({ columns, rows, loading, empty = "Nothing here yet", emptyAction, skeletonRows = 5, onRowClick }: { columns: Column<T>[]; rows: T[]; loading?: boolean; empty?: string; emptyAction?: ReactNode; skeletonRows?: number; onRowClick?: (row: T) => void }) {
   return (
-    <div className="overflow-x-auto rounded-xl border border-neutral-200 bg-white">
+    <div className="overflow-x-auto rounded-xl border border-(--b2b-hairline) bg-white">
       <table className="w-full min-w-[640px] text-left text-sm">
-        <thead className="bg-(--b2b-accent)"><tr>{columns.map((c) => <th key={c.key} scope="col" className="whitespace-nowrap px-4 py-3 text-xs font-semibold uppercase tracking-wide text-white">{c.header}</th>)}</tr></thead>
-        <tbody className="divide-y divide-neutral-100">
+        <thead className="border-b border-(--b2b-hairline) bg-neutral-50/80"><tr>{columns.map((c) => <th key={c.key} scope="col" className="whitespace-nowrap px-4 py-2.5 text-xs font-medium text-neutral-500">{c.header}</th>)}</tr></thead>
+        <tbody className="divide-y divide-(--b2b-hairline)">
           {loading && rows.length === 0 ? Array.from({ length: skeletonRows }, (_, r) => (
             <tr key={r} aria-hidden="true">{columns.map((c) => <td key={c.key} className="px-4 py-3"><div className="h-4 animate-pulse rounded bg-neutral-100" /></td>)}</tr>
           ))
@@ -267,7 +267,7 @@ export function Pager({ page, totalPages, onChange, total, perPage, onPerPageCha
         {onPerPageChange && perPage && (
           <label className="flex items-center gap-1.5">
             <span className="text-neutral-500">Per page</span>
-            <select value={perPage} onChange={(e) => onPerPageChange(Number(e.target.value))} className="rounded-lg border border-neutral-300 bg-white px-2 py-1 text-sm">
+            <select value={perPage} onChange={(e) => onPerPageChange(Number(e.target.value))} className="rounded-[10px] border border-(--b2b-hairline) bg-white px-2 py-1 text-sm">
               {PER_PAGE_OPTIONS.map((n) => <option key={n} value={n}>{n}</option>)}
             </select>
           </label>
@@ -275,11 +275,11 @@ export function Pager({ page, totalPages, onChange, total, perPage, onPerPageCha
       </div>
       {totalPages > 1 && (
         <nav aria-label="Pagination" className="flex items-center gap-1">
-          <button type="button" aria-label="Previous page" className={cn(btn, "border border-neutral-300 hover:bg-neutral-50")} disabled={page <= 1} onClick={() => onChange(page - 1)}><ChevronLeft className="size-4" /></button>
+          <button type="button" aria-label="Previous page" className={cn(btn, "border border-(--b2b-hairline) hover:bg-neutral-50")} disabled={page <= 1} onClick={() => onChange(page - 1)}><ChevronLeft className="size-4" /></button>
           {pageNumbers(page, totalPages).map((p, i) => p === "gap"
             ? <span key={`g${i}`} className="px-1 text-neutral-400">…</span>
             : <button key={p} type="button" aria-current={p === page ? "page" : undefined} className={cn(btn, p === page ? "bg-(--b2b-accent) text-white" : "hover:bg-neutral-100")} onClick={() => onChange(p)}>{p}</button>)}
-          <button type="button" aria-label="Next page" className={cn(btn, "border border-neutral-300 hover:bg-neutral-50")} disabled={page >= totalPages} onClick={() => onChange(page + 1)}><ChevronRight className="size-4" /></button>
+          <button type="button" aria-label="Next page" className={cn(btn, "border border-(--b2b-hairline) hover:bg-neutral-50")} disabled={page >= totalPages} onClick={() => onChange(page + 1)}><ChevronRight className="size-4" /></button>
         </nav>
       )}
     </div>
@@ -313,4 +313,114 @@ export function Countdown({ expiresAt }: { expiresAt: string }) {
   const t = Math.floor(ms / 1000);
   const h = Math.floor(t / 3600);
   return <span className={cn("font-mono tabular-nums", t < 120 ? "text-red-600" : "text-neutral-800")}>{h > 0 ? `${h}:` : ""}{pad(Math.floor((t % 3600) / 60))}:{pad(t % 60)}</span>;
+}
+
+// ── shared building blocks (reuse these instead of re-rolling markup per screen) ──
+
+/** Large header for a single entity (agency, booking…): icon tile, name, pills, meta line and optional meters on the right. */
+export function EntityHeader({ title, icon: Icon, pills, meta, meters, action }: { title: string; icon?: LucideIcon; pills?: ReactNode; meta?: ReactNode; meters?: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
+      <div className="flex min-w-0 items-center gap-4">
+        {Icon && <span aria-hidden="true" className="flex size-16 shrink-0 items-center justify-center rounded-2xl bg-neutral-800 text-white shadow-(--b2b-shadow)"><Icon className="size-7" /></span>}
+        <div className="min-w-0">
+          <h1 className="truncate text-2xl font-semibold tracking-tight text-neutral-900">{title}</h1>
+          {(pills || meta) && <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-neutral-500">{pills}{meta}</div>}
+        </div>
+      </div>
+      {(meters || action) && <div className="flex flex-wrap items-center gap-6">{meters}{action}</div>}
+    </div>
+  );
+}
+
+/** Small vertical-bar meter with a label and "value / max" readout (the Sales / Profit / Customer cluster). */
+export function Meter({ label, value, max, display, tone = "blue" }: { label: string; value: number; max: number; display?: ReactNode; tone?: "blue" | "red" | "green" | "amber" }) {
+  const pct = max > 0 ? Math.max(0, Math.min(100, (value / max) * 100)) : 0;
+  const fill = { blue: "bg-sky-600", red: "bg-red-500", green: "bg-green-600", amber: "bg-amber-500" }[tone];
+  return (
+    <div className="flex items-center gap-2.5">
+      <div role="meter" aria-label={label} aria-valuenow={value} aria-valuemin={0} aria-valuemax={max} className="relative h-10 w-1.5 overflow-hidden rounded-full bg-neutral-200/80">
+        <div className={cn("absolute inset-x-0 bottom-0 rounded-full", fill)} style={{ height: `${pct}%` }} />
+      </div>
+      <div><p className="text-xs text-neutral-500">{label}</p><p className="text-sm font-semibold text-neutral-900">{display ?? value}</p></div>
+    </div>
+  );
+}
+
+/** Pill-shaped toggle group, e.g. D / M / Y / All. */
+export function SegmentedControl<T extends string>({ value, onChange, options, label }: { value: T; onChange: (v: T) => void; options: { value: T; label: string }[]; label: string }) {
+  return (
+    <div role="group" aria-label={label} className="inline-flex rounded-lg border border-(--b2b-hairline) bg-neutral-50 p-0.5">
+      {options.map((o) => (
+        <button key={o.value} type="button" aria-pressed={o.value === value} onClick={() => onChange(o.value)}
+          className={cn("rounded-md px-3 py-1 text-xs font-medium transition-colors", o.value === value ? "bg-white text-neutral-900 shadow-(--b2b-shadow)" : "text-neutral-500 hover:text-neutral-800")}>
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Row above a table: search + filters on the left, actions (Export, Add new…) on the right. */
+export function TableToolbar({ search, filters, actions }: { search?: ReactNode; filters?: ReactNode; actions?: ReactNode }) {
+  return (
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">{search}{filters}</div>
+      {actions && <div className="flex items-center gap-2">{actions}</div>}
+    </div>
+  );
+}
+
+/** Rounded chip with an initials avatar, used for people / agencies in table cells. */
+export function AvatarChip({ name, sub }: { name: string; sub?: string }) {
+  const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?";
+  return (
+    <span className="inline-flex items-center gap-2 rounded-full border border-(--b2b-hairline) bg-white py-0.5 pl-0.5 pr-3 text-sm shadow-(--b2b-shadow)">
+      <span aria-hidden="true" className="flex size-6 items-center justify-center rounded-full bg-neutral-200 text-[10px] font-semibold text-neutral-700">{initials}</span>
+      <span className="font-medium text-neutral-800">{name}</span>
+      {sub && <span className="text-xs text-neutral-400">{sub}</span>}
+    </span>
+  );
+}
+
+/** Card with a title row (title, optional control on the right) – the frame for charts and tables. */
+export function Panel({ title, description, action, children, className }: { title: string; description?: string; action?: ReactNode; children: ReactNode; className?: string }) {
+  return (
+    <Card className={className}>
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+        <div><h2 className="font-semibold text-neutral-900">{title}</h2>{description && <p className="mt-0.5 text-xs text-neutral-500">{description}</p>}</div>
+        {action}
+      </div>
+      {children}
+    </Card>
+  );
+}
+
+export interface RowAction { label: string; icon: LucideIcon; onClick?: () => void; href?: string; /** Hide entirely (e.g. no permission). */ hidden?: boolean; /** Show greyed out with `reason` as the tooltip (e.g. wrong status). */ disabled?: boolean; reason?: string; tone?: "default" | "danger" }
+
+/** Icon-button cluster for table rows and page headers. Actions the user may not perform are hidden; ones blocked by state are disabled with a tooltip. */
+export function RowActions({ actions, className }: { actions: RowAction[]; className?: string }) {
+  const visible = actions.filter((a) => !a.hidden);
+  if (visible.length === 0) return null;
+  const base = "inline-flex size-8 items-center justify-center rounded-lg text-neutral-500 transition-colors";
+  return (
+    <div className={cn("flex items-center justify-end gap-0.5", className)} onClick={(e) => e.stopPropagation()}>
+      {visible.map((a) => {
+        const Icon = a.icon;
+        const tone = a.tone === "danger" ? "hover:bg-red-50 hover:text-red-600" : "hover:bg-neutral-100 hover:text-neutral-900";
+        const title = a.disabled && a.reason ? `${a.label} — ${a.reason}` : a.label;
+        if (a.href && !a.disabled) return <Link key={a.label} href={a.href} title={title} aria-label={a.label} className={cn(base, tone)}><Icon className="size-4" aria-hidden="true" /></Link>;
+        return <button key={a.label} type="button" title={title} aria-label={a.label} disabled={a.disabled} onClick={a.onClick} className={cn(base, tone, "disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-neutral-500")}><Icon className="size-4" aria-hidden="true" /></button>;
+      })}
+    </div>
+  );
+}
+
+/** Confirmation for destructive or hard-to-undo actions. */
+export function ConfirmDialog({ open, onClose, title, children, confirmLabel, cancelLabel = "Keep", danger, loading, error, onConfirm }: { open: boolean; onClose: () => void; title: string; children?: ReactNode; confirmLabel: string; cancelLabel?: string; danger?: boolean; loading?: boolean; error?: string | null; onConfirm: () => void }) {
+  return (
+    <Modal open={open} onClose={onClose} title={title} footer={<div className="flex justify-end gap-2"><Btn variant="secondary" onClick={onClose}>{cancelLabel}</Btn><Btn variant={danger ? "danger" : "primary"} loading={loading} onClick={onConfirm}>{confirmLabel}</Btn></div>}>
+      <div className="space-y-3 text-sm text-neutral-700">{error && <Alert variant="error">{error}</Alert>}{children}</div>
+    </Modal>
+  );
 }

@@ -16,7 +16,7 @@ export function HoldsList() {
   const [perPage, setPerPage] = useState(10);
   const [status, setStatus] = useState<HoldStatus | "">("");
   const { data, loading, reload } = useQuery<Page<Hold>>(`holds:${page}:${perPage}:${status}`, () => portal.get("inventory/holds", { page, perPage, status }), { refetchMs: 30_000 });
-  const release = useAction((id: string) => portal.send<Hold>("POST", `inventory/holds/${id}/release`), { success: "Hold released" });
+  const release = useAction((id: string) => portal.send<Hold>("POST", `inventory/holds/${id}/release`), { success: "Seat hold released" });
   const [busy, setBusy] = useState<string | null>(null);
 
   const columns: Column<Hold>[] = [
@@ -33,7 +33,7 @@ export function HoldsList() {
       <PageHeader title="Seat holds" />
       <div className="mb-4 max-w-xs"><Select aria-label="Status" value={status} placeholder="All statuses" options={(["ACTIVE", "CONVERTED", "EXPIRED", "RELEASED"] as const).map((s) => ({ value: s, label: label(s) }))} onChange={(e) => { setStatus(e.target.value as HoldStatus | ""); setPage(1); }} /></div>
       {release.error && <div className="mb-4"><Alert variant="error" onClose={release.clearError}>{release.error}</Alert></div>}
-      <DataTable columns={columns} rows={data?.items ?? []} loading={loading} empty="No holds yet" />
+      <DataTable columns={columns} rows={data?.items ?? []} loading={loading} empty="No seat holds yet" />
       {data && <Pager page={data.meta.currentPage} totalPages={data.meta.totalPages} onChange={setPage} total={data.meta.total} perPage={perPage} onPerPageChange={(n) => { setPerPage(n); setPage(1); }} />}
     </div>
   );

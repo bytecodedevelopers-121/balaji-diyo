@@ -61,8 +61,37 @@ export class B2BTravellerRepository {
         ...(q ? { OR: [{ fullName: { contains: q, mode: 'insensitive' } }, { email: { contains: q, mode: 'insensitive' } }, { passportNo: { contains: q, mode: 'insensitive' } }] } : {}),
       },
       orderBy: { createdAt: 'desc' }, take: 3000,
-      include: { booking: { select: { startDate: true, package: { select: { title: true } } } } },
+      include: { booking: { select: { id: true, bookingNumber: true, b2bStatus: true, startDate: true, package: { select: { title: true } } } } },
     });
+  }
+
+  /** Every row (across bookings) for one pilgrim, matched by name case-insensitively; the caller narrows by client key. */
+  findRowsByName(partnerId: string, fullName: string, owner?: string) {
+    return this.prisma.traveller.findMany({
+      where: { fullName: { equals: fullName.trim(), mode: 'insensitive' }, booking: { channel: 'B2B', b2bPartnerId: partnerId, ...(owner ? { b2bCreatedById: owner } : {}) } },
+      orderBy: { createdAt: 'desc' },
+      include: { booking: { select: { id: true, bookingNumber: true, b2bStatus: true, startDate: true, package: { select: { title: true } } } } },
+    });
+  }
+
+  clientStates(partnerId: string) {
+    return this.prisma.b2BClientState.findMany({ where: { partnerId }, select: { clientKey: true, status: true } });
+  }
+
+  clientState(partnerId: string, clientKey: string) {
+    return this.prisma.b2BClientState.findUnique({ where: { partnerId_clientKey: { partnerId, clientKey } } });
+  }
+
+  setClientState(partnerId: string, clientKey: string, status: 'ARCHIVED' | 'DELETED', userId: string) {
+    return this.prisma.b2BClientState.upsert({
+      where: { partnerId_clientKey: { partnerId, clientKey } },
+      update: { status, changedById: userId, changedAt: new Date() },
+      create: { partnerId, clientKey, status, changedById: userId },
+    });
+  }
+
+  clearClientState(partnerId: string, clientKey: string) {
+    return this.prisma.b2BClientState.deleteMany({ where: { partnerId, clientKey } });
   }
 
   findClient(partnerId: string, travellerId: string, owner?: string) {

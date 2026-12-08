@@ -5,6 +5,7 @@ import { z } from "zod";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { TripPlacement } from "@/components/package/TripPlacement";
+import { PackageAgentPrices } from "@/components/package/PackageAgentPrices";
 import { PackageWrittenReviews } from "@/components/package/PackageWrittenReviews";
 import { Textarea } from "@/components/ui/Textarea";
 import { Checkbox } from "@/components/ui/Checkbox";
@@ -138,6 +139,7 @@ const schema = z.object({
   durationType: z.string().min(1, "Duration type is required"),
   groupSize: z.string().optional(),
   discount: optionalNumber(),
+  b2bNetPrice: optionalNumber(),
   maxAltitude: z.string().optional(),
   geoLongitude: z.string().optional(),
   geoLatitude: z.string().optional(),
@@ -293,6 +295,7 @@ export function PackageForm({ defaultValues, initialPlacement, onSubmit, isLoadi
       durationType: defaultValues?.durationType ?? "",
       groupSize: defaultValues?.groupSize ?? "",
       discount: toNumber(defaultValues?.discount),
+      b2bNetPrice: toNumber(defaultValues?.b2bNetPrice),
       maxAltitude: defaultValues?.maxAltitude ?? "",
       geoLongitude: defaultValues?.geoLongitude ?? "",
       geoLatitude: defaultValues?.geoLatitude ?? "",
@@ -437,6 +440,8 @@ export function PackageForm({ defaultValues, initialPlacement, onSubmit, isLoadi
       durationType: values.durationType,
       groupSize: values.groupSize || undefined,
       discount: values.discount,
+      // null (not undefined) so a blanked field actually clears the saved price on update.
+      b2bNetPrice: values.b2bNetPrice ?? null,
       maxAltitude: values.maxAltitude || undefined,
       geoLongitude: values.geoLongitude || undefined,
       geoLatitude: values.geoLatitude || undefined,
@@ -1067,6 +1072,30 @@ export function PackageForm({ defaultValues, initialPlacement, onSubmit, isLoadi
               </FormSection>
             </SectionAnchor>
           </SectionedLayout>
+        </div>
+
+        <div className={tab === "agent-price" ? "space-y-6" : "hidden"}>
+          <FormSection
+            title="All agents price"
+            description="One NET price per person that every active B2B agent pays, unless the agent has their own price below."
+            columns={2}
+          >
+            <Input
+              label="Agent price (all agents)"
+              type="number"
+              step="0.01"
+              hint="Leave blank for no default agent price."
+              error={errors.b2bNetPrice?.message}
+              {...register("b2bNetPrice", { valueAsNumber: true })}
+            />
+          </FormSection>
+          {defaultValues?.id ? (
+            <PackageAgentPrices packageId={defaultValues.id} />
+          ) : (
+            <p className="rounded-xl border border-dashed border-[#e6dccd] px-4 py-8 text-center text-sm text-on-surface-variant">
+              Create the package first, then set agent-wise prices here.
+            </p>
+          )}
         </div>
 
         <div className={tab === "group-price" ? "space-y-6" : "hidden"}>

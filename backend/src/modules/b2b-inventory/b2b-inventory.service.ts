@@ -5,6 +5,7 @@ import { B2BInventoryRepository, InventoryTx, holdInclude } from './b2b-inventor
 import { computeAvailability, type Availability } from './availability';
 import { evaluatePolicy, findApplicableContract } from '../b2b-pricing/pricing.engine';
 import { Dec } from '../b2b-common/b2b-money';
+import { B2B_RULES } from '../b2b-common/b2b.constants';
 import type { CreateHoldDtoType, ListHoldsQueryDtoType } from './dto';
 import type { Prisma } from '@prisma/client';
 
@@ -40,7 +41,7 @@ export class B2BInventoryService {
       if ((await this.expireDue(tx, locked.dep.id, now)) > 0) locked = await this.lockAll(tx, dto.departureId); // reload counters
       const { dep: fresh, allotments: allotmentsFresh } = locked;
 
-      const partner = await tx.findPartnerTier(partnerId);
+      const partner = await tx.findPartnerStatus(partnerId);
       if (!partner) throw new ApiError(404, 'Partner not found');
       if (partner.status !== 'ACTIVE') throw new ApiError(403, 'Partner account is not active');
 
@@ -69,8 +70,8 @@ export class B2BInventoryService {
         throw new ApiError(409, `You can have at most ${MAX_ACTIVE_HOLDS_PER_PARTNER} active holds; release one first`);
       }
 
-      // 5. Expiry = tier hold window, never later than the booking cut-off.
-      const holdEnds = now.getTime() + partner.tier.holdDurationMinutes * 60_000;
+      // 5. Expiry = the standard hold window, never later than the booking cut-off.
+      const holdEnds = now.getTime() + B2B_RULES.holdDurationMinutes * 60_000;
       const expiresAt = new Date(policy.cutoffAt ? Math.min(holdEnds, policy.cutoffAt.getTime()) : holdEnds);
       if (expiresAt.getTime() <= now.getTime()) throw new ApiError(409, 'Booking cut-off has passed');
 

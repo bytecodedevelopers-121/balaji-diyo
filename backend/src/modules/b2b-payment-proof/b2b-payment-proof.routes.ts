@@ -8,10 +8,10 @@ import { uploadPaymentProof } from '../../config/multer';
 
 // Partner routes — mounted at /api/b2b. Same roles as a gateway top-up: agency admin and finance manager.
 export const partnerPaymentProofRoutes = Router();
-partnerPaymentProofRoutes.get('/payments/instructions', ...partnerOperational('AGENCY_ADMIN', 'FINANCE_MANAGER'), asyncHandler(c.instructions));
-partnerPaymentProofRoutes.get('/payments/proofs', ...partnerOperational('AGENCY_ADMIN', 'FINANCE_MANAGER'), asyncHandler(c.listMine));
-partnerPaymentProofRoutes.post('/payments/proofs', ...partnerOperational('AGENCY_ADMIN', 'FINANCE_MANAGER'), uploadPaymentProof.array('receipt', 1), asyncHandler(c.submit));
-partnerPaymentProofRoutes.get('/payments/proofs/:id/receipt', ...partnerOperational('AGENCY_ADMIN', 'FINANCE_MANAGER'), asyncHandler(c.myFile));
+partnerPaymentProofRoutes.get('/payments/instructions', ...partnerOperational('read:portal_finance'), asyncHandler(c.instructions));
+partnerPaymentProofRoutes.get('/payments/proofs', ...partnerOperational('read:portal_finance'), asyncHandler(c.listMine));
+partnerPaymentProofRoutes.post('/payments/proofs', ...partnerOperational('create:portal_finance'), uploadPaymentProof.array('receipt', 1), asyncHandler(c.submit));
+partnerPaymentProofRoutes.get('/payments/proofs/:id/receipt', ...partnerOperational('read:portal_finance'), asyncHandler(c.myFile));
 
 // Internal routes — mounted at /api/admin/b2b
 export const adminPaymentProofRoutes = Router();

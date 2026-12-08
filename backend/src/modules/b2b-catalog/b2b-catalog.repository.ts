@@ -6,7 +6,7 @@ const departureSelect = {
   totalSeats: true, bookedSeats: true, heldSeats: true, allotments: { select: allotmentSelect },
 } as const satisfies Prisma.DepartureSelect;
 
-const summarySelect = { id: true, title: true, abstract: true, duration: true, durationType: true, groupSize: true, price: true, discount: true, isFeatured: true } as const;
+const summarySelect = { id: true, title: true, abstract: true, duration: true, durationType: true, groupSize: true, price: true, discount: true, b2bNetPrice: true, isFeatured: true } as const;
 
 export class B2BCatalogRepository {
   constructor(private prisma: PrismaClient) {}

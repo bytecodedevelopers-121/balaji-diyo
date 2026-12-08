@@ -8,6 +8,7 @@ import asyncHandler from '../../common/utils/asyncHandler';
 // Mounted at /api/admin/b2b
 const router = Router();
 router.get('/allotments', authenticate, requireInternalStaff, authorize('read:b2b_allotment'), asyncHandler(b2bAllotmentController.list));
+router.get('/allotments/:id', authenticate, requireInternalStaff, authorize('read:b2b_allotment'), asyncHandler(b2bAllotmentController.get));
 router.put('/allotments', authenticate, requireInternalStaff, authorize('update:b2b_allotment'), asyncHandler(b2bAllotmentController.upsert));
 
 // Mounted at /api/admin/departures

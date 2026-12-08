@@ -72,17 +72,8 @@ const PageGroupPage = lazy(() => import("@/pages/content/page-content/PageGroupP
 const PageSectionsPage = lazy(() => import("@/pages/content/page-content/PageSectionsPage"));
 const GlobalSettingsPage = lazy(() => import("@/pages/content/global-settings/GlobalSettingsPage"));
 const RedirectsPage = lazy(() => import("@/pages/content/redirects/RedirectsPage"));
-const B2BContractsPage = lazy(() => import("@/pages/admin/b2b/B2BContractsPage"));
-const B2BAllotmentsPage = lazy(() => import("@/pages/admin/b2b/B2BAllotmentsPage"));
-const B2BSlaPage = lazy(() => import("@/pages/admin/b2b/B2BSlaPage"));
-const B2BPaymentProofsPage = lazy(() => import("@/pages/admin/b2b/B2BPaymentProofsPage"));
-const B2BOverviewPage = lazy(() => import("@/pages/admin/b2b/B2BOverviewPage"));
-const B2BDeparturesPage = lazy(() => import("@/pages/admin/b2b/B2BDeparturesPage"));
-const B2BSettlementsPage = lazy(() => import("@/pages/admin/b2b/B2BSettlementsPage"));
-const B2BBookingsPage = lazy(() => import("@/pages/admin/b2b/B2BBookingsPage"));
 const B2BPartnersPage = lazy(() => import("@/pages/admin/b2b/B2BPartnersPage"));
 const B2BPartnerDetailPage = lazy(() => import("@/pages/admin/b2b/B2BPartnerDetailPage"));
-const B2BTiersPage = lazy(() => import("@/pages/admin/b2b/B2BTiersPage"));
 const ActivityLogsPage = lazy(() => import("@/pages/content/activity-logs/ActivityLogsPage"));
 
 // add more as you build them
@@ -322,38 +313,6 @@ export const router = createBrowserRouter([
                   { path: "b2b/partners", element: withSuspense(<B2BPartnersPage />) },
                   { path: "b2b/partners/:id", element: withSuspense(<B2BPartnerDetailPage />) },
                 ],
-              },
-              {
-                element: <PermissionRoute permission="read:b2b_sla" />,
-                children: [{ path: "b2b/sla", element: withSuspense(<B2BSlaPage />) }],
-              },
-              {
-                element: <PermissionRoute permission="read:b2b_booking" />,
-                children: [{ path: "b2b/departures", element: withSuspense(<B2BDeparturesPage />) }],
-              },
-              {
-                element: <PermissionRoute permission="read:b2b_finance" />,
-                children: [
-                  { path: "b2b/settlements", element: withSuspense(<B2BSettlementsPage />) },
-                  { path: "b2b/payment-proofs", element: withSuspense(<B2BPaymentProofsPage />) },
-                  { path: "b2b/overview", element: withSuspense(<B2BOverviewPage />) },
-                ],
-              },
-              {
-                element: <PermissionRoute permission="read:b2b_booking" />,
-                children: [{ path: "b2b/bookings", element: withSuspense(<B2BBookingsPage />) }],
-              },
-              {
-                element: <PermissionRoute permission="read:b2b_contract" />,
-                children: [{ path: "b2b/contracts", element: withSuspense(<B2BContractsPage />) }],
-              },
-              {
-                element: <PermissionRoute permission="read:b2b_allotment" />,
-                children: [{ path: "b2b/allotments", element: withSuspense(<B2BAllotmentsPage />) }],
-              },
-              {
-                element: <PermissionRoute permission="read:b2b_tier" />,
-                children: [{ path: "b2b/tiers", element: withSuspense(<B2BTiersPage />) }],
               },
             ],
           },

@@ -8,7 +8,7 @@ export const formatDate = (iso: string): string =>
 
 export const docTypeLabel = (v: string): string => v.replace(/_/g, " ").toLowerCase().replace(/^\w/, (c) => c.toUpperCase());
 
-export const ROLE_LABELS = { AGENCY_ADMIN: "Agency Admin", BOOKING_AGENT: "Booking Agent", FINANCE_MANAGER: "Finance Manager" } as const;
+export const ROLE_LABELS = { AGENCY_ADMIN: "Agency Admin", BOOKING_AGENT: "Booking Agent", FINANCE_MANAGER: "Finance Manager", SALES_MARKETING: "Sales & Marketing", TOUR_OPERATOR: "Tour Operator" } as const;
 
 export const LEDGER_TYPE_LABEL = {
   WALLET_TOPUP: "Top-up", BOOKING_DEBIT: "Booking (wallet)", CREDIT_LINE_DRAW: "Booking (credit)", CREDIT_LINE_REPAYMENT: "Credit repayment",

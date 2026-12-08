@@ -41,10 +41,7 @@ export function SubmitProofModal({ open, onClose, onDone, booking }: { open: boo
   return (
     <Modal open={open} onClose={close} title={booking ? `Submit a payment for ${booking.reference}` : "Submit a payment you made"} wide footer={<div className="flex justify-end gap-2"><Btn variant="secondary" onClick={close}>Cancel</Btn><Btn onClick={send} loading={submit.pending}>Submit for verification</Btn></div>}>
       <div className="space-y-4">
-        <Alert variant="info" title="How this works">
-          Pay by bank transfer, UPI, remittance or a wallet app, then submit the receipt here. Our finance team verifies it and {booking ? <>applies the verified amount to <strong>{booking.reference}</strong></> : "adds the verified amount to your wallet"} — usually within a couple of office hours.
-          {instructions.data?.instructions && <pre className="mt-2 whitespace-pre-wrap font-sans text-sm">{instructions.data.instructions}</pre>}
-        </Alert>
+        {instructions.data?.instructions && <Alert variant="info"><pre className="whitespace-pre-wrap font-sans text-sm">{instructions.data.instructions}</pre></Alert>}
         {(formError ?? submit.error) && <Alert variant="error">{formError ?? submit.error}</Alert>}
         <div className="grid gap-4 sm:grid-cols-2">
           <Select label="Payment method" required value={f.method} options={PAYMENT_METHODS.map((m) => ({ value: m.value, label: m.label }))} onChange={(e) => setF({ ...f, method: e.target.value as PaymentMethod })} />

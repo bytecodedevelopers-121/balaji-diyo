@@ -21,14 +21,14 @@ export const teamUserSelect = {
   firstName: true,
   lastName: true,
   b2bRole: true,
-  b2bSeeAllBookings: true,
+  roleId: true,
+  role: { select: { id: true, name: true, b2bPartnerId: true } },
   isActive: true,
   lastLoginAt: true,
   createdAt: true,
 } as const satisfies Prisma.UserSelect;
 
 export const partnerDetailInclude = {
-  tier: true,
   kycDocuments: { select: kycDocumentSelect, orderBy: { createdAt: 'desc' } },
 } as const satisfies Prisma.B2BPartnerInclude;
 

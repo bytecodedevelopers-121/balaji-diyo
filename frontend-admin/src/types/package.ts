@@ -113,6 +113,7 @@ export interface Package {
   durationType: string;
   groupSize: string | null;
   discount: string | number | null;
+  b2bNetPrice: string | number | null;
   maxAltitude: string | null;
   geoLongitude: string | null;
   geoLatitude: string | null;
@@ -223,6 +224,7 @@ export interface PackageFormValues {
   durationType: string;
   groupSize?: string;
   discount?: number;
+  b2bNetPrice?: number | null;
   maxAltitude?: string;
   geoLongitude?: string;
   geoLatitude?: string;

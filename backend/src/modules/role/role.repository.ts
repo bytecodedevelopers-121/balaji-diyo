@@ -20,7 +20,8 @@ export class RoleRepository {
 
     async findMany(where: any, options?: { skip?: number; take?: number }) {
         return this.prisma.role.findMany({
-            where,
+            // Agency (partner-scope) roles are managed by each agency in the B2B portal, not here.
+            where: { AND: [where, { scope: 'STAFF' }] },
             include: { permissions: true },
             orderBy: { createdAt: 'desc' },
             ...options,
@@ -40,11 +41,13 @@ export class RoleRepository {
     }
 
     async count(where: any) {
-        return this.prisma.role.count({ where });
+        return this.prisma.role.count({ where: { AND: [where, { scope: 'STAFF' }] } });
     }
 
     async findAllPermissions() {
         return this.prisma.permission.findMany({
+            // `portal_*` permissions belong to agency roles and are not assignable to staff.
+            where: { NOT: { subject: { startsWith: 'portal_' } } },
             orderBy: [{ subject: 'asc' }, { action: 'asc' }],
         });
     }

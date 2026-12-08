@@ -38,19 +38,18 @@ async function parse<T>(res: Response): Promise<Envelope<T>> {
   return body as Envelope<T>;
 }
 
-/** Calls the Express API through the portal proxy: `portal("wallet/summary")` → GET /api/b2b/wallet/summary. */
-export const portal = {
+const makeClient = (base: string) => ({
   get: async <T>(path: string, params?: Record<string, string | number | boolean | undefined>): Promise<T> => {
     const qs = params ? new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== "").map(([k, v]) => [k, String(v)])).toString() : "";
-    return (await parse<T>(await request(`/b2b/api/partner/${path}${qs ? `?${qs}` : ""}`))).data;
+    return (await parse<T>(await request(`${base}/${path}${qs ? `?${qs}` : ""}`))).data;
   },
   send: async <T>(method: "POST" | "PATCH" | "PUT" | "DELETE", path: string, body?: unknown): Promise<T> => {
-    const res = await request(`/b2b/api/partner/${path}`, { method, headers: body === undefined ? undefined : { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+    const res = await request(`${base}/${path}`, { method, headers: body === undefined ? undefined : { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
     return (await parse<T>(res)).data;
   },
-  upload: async <T>(path: string, form: FormData): Promise<T> => (await parse<T>(await request(`/b2b/api/partner/${path}`, { method: "POST", body: form }))).data,
+  upload: async <T>(path: string, form: FormData): Promise<T> => (await parse<T>(await request(`${base}/${path}`, { method: "POST", body: form }))).data,
   download: async (path: string, params: Record<string, string>, filename: string): Promise<void> => {
-    const res = await request(`/b2b/api/partner/${path}?${new URLSearchParams(params)}`);
+    const res = await request(`${base}/${path}?${new URLSearchParams(params)}`);
     if (!res.ok) throw new PortalApiError("Download failed", res.status);
     const url = URL.createObjectURL(await res.blob());
     const a = document.createElement("a");
@@ -59,12 +58,17 @@ export const portal = {
   },
   /** Fetches a protected file with the session cookie and opens it in a new tab. */
   openFile: async (path: string): Promise<void> => {
-    const res = await request(`/b2b/api/partner/${path}`);
+    const res = await request(`${base}/${path}`);
     if (!res.ok) throw new PortalApiError("Could not open the file", res.status);
     const url = URL.createObjectURL(await res.blob());
     window.open(url, "_blank", "noopener");
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
   },
+});
+
+/** Calls the Express API through the portal proxy: `portal.get("wallet/summary")` → GET /api/b2b/wallet/summary. */
+export const portal = {
+  ...makeClient("/b2b/api/partner"),
   session: async <T>(): Promise<T> => {
     const res = await request("/b2b/api/auth/me");
     return (await parse<T>(res)).data;
@@ -72,6 +76,9 @@ export const portal = {
   login: async (email: string, password: string) => parse<{ user: unknown }>(await request("/b2b/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password }) })),
   logout: async () => { await request("/b2b/api/auth/logout", { method: "POST" }).catch(() => undefined); },
 };
+
+/** Internal-staff operations: `staff.get("bookings")` → GET /api/admin/b2b/bookings; `lookup/packages|departures` are read-only lookups. */
+export const staff = makeClient("/b2b/api/staff");
 
 /** The signed-in user's own profile and password, through `/b2b/api/account/*`. */
 export const account = {

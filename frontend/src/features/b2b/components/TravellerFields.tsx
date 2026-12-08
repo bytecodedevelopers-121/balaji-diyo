@@ -5,7 +5,7 @@ import { portal, useQuery, type Page } from "../lib/api";
 import { Input, Select } from "./ui";
 import type { IdType, SavedClient, TravellerInput } from "../types";
 
-const ID_TYPES: { value: IdType; label: string }[] = [
+export const ID_TYPES: { value: IdType; label: string }[] = [
   { value: "PASSPORT", label: "Passport" }, { value: "AADHAAR", label: "Aadhaar" }, { value: "VOTER_ID", label: "Voter ID" }, { value: "NATIONAL_ID", label: "National ID" },
 ];
 

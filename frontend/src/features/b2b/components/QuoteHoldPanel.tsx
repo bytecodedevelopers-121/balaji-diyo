@@ -18,7 +18,7 @@ export function QuoteHoldPanel({ packageId, departures }: { packageId: string; d
   const now = useNow(1000);
   const quoteA = useAction((body: Record<string, unknown>) => portal.send<Quote>("POST", "pricing/quote", body));
   const holdA = useAction((body: { departureId: string; seatsHeld: number }) => portal.send<Hold>("POST", "inventory/holds", body), { success: "Seats held" });
-  const releaseA = useAction((id: string) => portal.send<Hold>("POST", `inventory/holds/${id}/release`), { success: "Hold released" });
+  const releaseA = useAction((id: string) => portal.send<Hold>("POST", `inventory/holds/${id}/release`), { success: "Seat hold released" });
 
   const [departureId, setDepartureId] = useState((departures.find((d) => d.bookable) ?? departures[0])?.id ?? "");
   const [pax, setPax] = useState("2");
@@ -44,7 +44,7 @@ export function QuoteHoldPanel({ packageId, departures }: { packageId: string; d
 
   return (
     <Card>
-      <h2 className="mb-3 font-semibold text-neutral-900">Quote &amp; hold seats</h2>
+      <h2 className="mb-3 font-semibold text-neutral-900">Quote &amp; seat hold</h2>
       {error && <div className="mb-3"><Alert variant="error" onClose={() => { quoteA.clearError(); holdA.clearError(); releaseA.clearError(); }}>{error}</Alert></div>}
       <div className="grid gap-3 sm:grid-cols-2">
         <Select label="Departure" value={departureId} options={departures.map((d) => ({ value: d.id, label: `${formatDate(d.departureDate)}${d.bookable ? "" : " (not bookable)"}` }))} onChange={(e) => { setDepartureId(e.target.value); reset(); }} />
@@ -83,11 +83,11 @@ export function QuoteHoldPanel({ packageId, departures }: { packageId: string; d
       {hold && (
         <div className={`mt-4 rounded-xl border p-4 ${holdActive ? "border-green-200 bg-green-50" : "border-neutral-200 bg-neutral-50"}`}>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="text-sm"><p className="font-semibold text-neutral-900">{holdActive ? "Seats held" : "Hold expired"} — {hold.seatsHeld} seat{hold.seatsHeld > 1 ? "s" : ""}</p><p className="text-neutral-600">{hold.departure.package.title} · {formatDate(hold.departure.departureDate)}</p></div>
+            <div className="text-sm"><p className="font-semibold text-neutral-900">{holdActive ? "Seats held" : "Seat hold expired"} — {hold.seatsHeld} seat{hold.seatsHeld > 1 ? "s" : ""}</p><p className="text-neutral-600">{hold.departure.package.title} · {formatDate(hold.departure.departureDate)}</p></div>
             <div className="flex items-center gap-3">
               <Countdown expiresAt={hold.expiresAt} />
               {holdActive && <Link href={`/b2b/checkout?holdId=${hold.id}${markup !== "" ? `&markup=${markup}&mode=${mode}` : ""}`} className="rounded-lg bg-(--b2b-accent) px-3 py-1.5 text-sm font-medium text-white hover:bg-(--b2b-accent-strong)">Checkout</Link>}
-              {holdActive && <Btn variant="outline" size="sm" loading={releaseA.pending} onClick={async () => { if (await releaseA.run(hold.id)) setHold(null); }}>Release hold</Btn>}
+              {holdActive && <Btn variant="outline" size="sm" loading={releaseA.pending} onClick={async () => { if (await releaseA.run(hold.id)) setHold(null); }}>Release seat hold</Btn>}
             </div>
           </div>
         </div>

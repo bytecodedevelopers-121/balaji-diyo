@@ -42,13 +42,16 @@ function UploadModal({ bookingId, t, initial, onClose, onDone }: { bookingId: st
   );
 }
 
-function EditModal({ bookingId, t, onClose, onDone }: { bookingId: string; t: BookingTraveller; onClose: () => void; onDone: () => void }) {
+export type EditableTraveller = Pick<BookingTraveller, "fullName" | "email" | "gender" | "nationality" | "countryCode" | "mobileNumber" | "passportNo" | "dateOfBirth" | "passportExpiry" | "idType" | "emergencyContact" | "dietary">;
+
+/** Edit form shared by a booking's traveller and a saved client; `path` is the PATCH endpoint. */
+export function TravellerEditModal({ path, t, onClose, onDone }: { path: string; t: EditableTraveller; onClose: () => void; onDone: () => void }) {
   const [f, setF] = useState<TravellerInput>({
     fullName: t.fullName, email: t.email, gender: t.gender ?? "", nationality: t.nationality, countryCode: t.countryCode, mobileNumber: t.mobileNumber ?? "", passportNo: t.passportNo ?? "",
     dateOfBirth: day(t.dateOfBirth), passportExpiry: day(t.passportExpiry), idType: t.idType ?? undefined, emergencyContact: t.emergencyContact ?? "", dietary: t.dietary ?? "",
   });
   const [formError, setFormError] = useState<string | null>(null);
-  const save = useAction((body: Record<string, unknown>) => portal.send("PATCH", `bookings/${bookingId}/travellers/${t.id}`, body), { success: "Details saved" });
+  const save = useAction((body: Record<string, unknown>) => portal.send("PATCH", path, body), { success: "Details saved" });
 
   const submit = async () => {
     setFormError(null);
@@ -133,7 +136,7 @@ export function TravellerPanel({ b, canEdit, onChanged }: { b: B2BBooking; canEd
         })}
       </ul>
       {upload && <UploadModal bookingId={b.id} t={upload.t} initial={upload.type} onClose={() => setUpload(null)} onDone={onChanged} />}
-      {edit && <EditModal bookingId={b.id} t={edit} onClose={() => setEdit(null)} onDone={onChanged} />}
+      {edit && <TravellerEditModal path={`bookings/${b.id}/travellers/${edit.id}`} t={edit} onClose={() => setEdit(null)} onDone={onChanged} />}
     </Card>
   );
 }

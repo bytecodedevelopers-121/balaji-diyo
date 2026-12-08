@@ -27,10 +27,9 @@ export async function POST(request: Request) {
   const accessToken = body.data.accessToken;
   const refreshToken = readRefreshToken(login);
 
-  // This portal is for agency accounts only; staff sign in to the admin panel.
   const me = await fetch(backendUrl("/auth/me"), { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" });
   const meBody = (await me.json().catch(() => ({}))) as Envelope<Me>;
-  if (!me.ok || !meBody.data?.b2bPartnerId) return fail(403, "This sign-in is for partner agencies. Staff accounts use the admin panel.");
+  if (!me.ok || !meBody.data) return fail(401, "Invalid email or password");
 
   const res = NextResponse.json({ status: "success", statusCode: 200, message: "Signed in", data: { user: meBody.data } });
   res.cookies.set(ACCESS_COOKIE, accessToken, accessCookieOptions());

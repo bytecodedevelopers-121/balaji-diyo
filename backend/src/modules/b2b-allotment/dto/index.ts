@@ -30,3 +30,4 @@ export const SetCapacityDto = z.object({
 export type SetCapacityDtoType = z.infer<typeof SetCapacityDto>;
 
 export const DepartureParamsDto = z.object({ id });
+export const AllotmentParamsDto = z.object({ id });

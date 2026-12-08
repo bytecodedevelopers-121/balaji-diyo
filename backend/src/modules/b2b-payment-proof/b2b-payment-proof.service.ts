@@ -27,7 +27,7 @@ export class B2BPaymentProofService {
     private ledger: B2BLedgerService,
     private storage: KycStorage,
     // Applies an approved receipt to a booking (no wallet movement); implemented by the booking service.
-    private bookings: { recordVerifiedTransfer(tx: FinanceTx, a: { bookingId: string; partnerId: string; proofId: string; amount: Dec; adminId: string }): Promise<{ reference: string; confirmedNow: boolean }> },
+    private bookings: { recordVerifiedTransfer(tx: FinanceTx, a: { bookingId: string; partnerId: string; proofId: string; amount: Dec; adminId: string }): Promise<{ reference: string }> },
   ) {}
 
   /** Shown to agents on the "pay by transfer" form. Configured per deployment; empty until the office sets it. */
@@ -47,7 +47,7 @@ export class B2BPaymentProofService {
     if (dto.bookingId) {
       const b = await this.repository.findBookingForProof(partnerId, dto.bookingId, owner);
       if (!b) throw new ApiError(404, 'Booking not found');
-      if (!['PENDING_PAYMENT', 'CONFIRMED', 'AMENDMENT_REQUESTED'].includes(b.b2bStatus ?? '')) throw new ApiError(409, 'This booking does not accept payments');
+      if (!['CONFIRMED', 'AMENDMENT_REQUESTED'].includes(b.b2bStatus ?? '')) throw new ApiError(409, 'This booking does not accept payments');
       const outstanding = new Dec((b.netPayable ?? 0).toString()).minus(new Dec(b.amountPaid.toString()));
       if (dto.amount.gt(outstanding)) throw new ApiError(409, `Only ${outstanding.toString()} is still due on this booking`);
     }
