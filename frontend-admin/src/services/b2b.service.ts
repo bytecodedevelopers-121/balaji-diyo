@@ -6,6 +6,8 @@ import type {
   AdminPartnerDetail,
   AdminPartnerRow,
   B2BPartnerStatus,
+  BookingStatus,
+  AnyB2BBooking,
   KycDocument,
   LedgerEntry,
   PartnerDecisionInput,
@@ -82,4 +84,10 @@ export const b2bContractService = {
     api.get<ApiResponse<PaginatedResponse<AdminContract>>>("/admin/b2b/contracts", { params: { partnerId, isActive: true, perPage: 100 } }).then((r) => r.data),
   create: (data: ContractInput) => api.post<ApiResponse<AdminContract>>("/admin/b2b/contracts", data).then((r) => r.data),
   update: (id: string, data: Partial<ContractInput>) => api.patch<ApiResponse<AdminContract>>(`/admin/b2b/contracts/${id}`, data).then((r) => r.data),
+};
+
+/** Staff-side list of B2B bookings (GET /admin/b2b/bookings) — used by the dashboard's "to approve" count. */
+export const b2bAdminBookingService = {
+  list: (params?: { page?: number; perPage?: number; status?: BookingStatus }) =>
+    api.get<ApiResponse<PaginatedResponse<AnyB2BBooking>>>("/admin/b2b/bookings", { params }).then((r) => r.data),
 };
