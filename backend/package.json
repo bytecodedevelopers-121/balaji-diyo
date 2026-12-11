@@ -19,13 +19,9 @@
     "seed:trips": "ts-node -O \"{\\\"module\\\":\\\"CommonJS\\\"}\" prisma/seed-trips.ts",
     "cleanup:last-minute": "ts-node -O \"{\\\"module\\\":\\\"CommonJS\\\"}\" prisma/cleanup-last-minute.ts",
     "seed:b2b-demo": "ts-node -O \"{\\\"module\\\":\\\"CommonJS\\\"}\" prisma/seed-b2b-demo.ts",
-<<<<<<< HEAD
-    "seed:b2b-tiers": "ts-node -O \"{\\\"module\\\":\\\"CommonJS\\\"}\" prisma/seed-b2b-tiers.ts",
+    "seed:b2b-roles": "ts-node -O \"{\\\"module\\\":\\\"CommonJS\\\"}\" prisma/seed-b2b-roles.ts",
     "seed:gallery": "ts-node -O \"{\\\"module\\\":\\\"CommonJS\\\"}\" prisma/seed-gallery.ts",
     "seed:routes": "ts-node -O \"{\\\"module\\\":\\\"CommonJS\\\"}\" prisma/seed-itinerary-routes.ts",
-=======
-    "seed:b2b-roles": "ts-node -O \"{\\\"module\\\":\\\"CommonJS\\\"}\" prisma/seed-b2b-roles.ts",
->>>>>>> 0136104640b4c868f2084fb68dd0ca347c2e9a84
     "seed:last-minute": "ts-node -O \"{\\\"module\\\":\\\"CommonJS\\\"}\" prisma/seed-last-minute.ts"
   },
   "author": "",
