@@ -37,7 +37,7 @@ export async function getFeaturedTrips(limit = 2): Promise<Trip[]> {
     `/packages?isFeatured=true&perPage=${limit}`,
     { next: { revalidate: 3600, tags: ["trips"] } },
   );
-  return page.items.map((item) => ({ ...item, priceFrom: lowestPrice(item.priceGroups) }));
+  return page.items.map((item) => ({ ...item, priceFrom: item.showPrice === false ? undefined : lowestPrice(item.priceGroups) }));
 }
 
 /**
@@ -52,7 +52,7 @@ export async function getPopularTrips(limit = 10): Promise<Trip[]> {
     `/packages?isPopular=true&perPage=${limit}`,
     { next: { revalidate: 3600, tags: ["trips"] } },
   );
-  return page.items.map((item) => ({ ...item, priceFrom: lowestPrice(item.priceGroups) }));
+  return page.items.map((item) => ({ ...item, priceFrom: item.showPrice === false ? undefined : lowestPrice(item.priceGroups) }));
 }
 
 /**
@@ -74,7 +74,7 @@ export async function getTripsByCategory(
     { next: { revalidate: 3600, tags: ["trips", `category:${categoryId}`] } },
   );
   return {
-    items: result.items.map((item) => ({ ...item, priceFrom: lowestPrice(item.priceGroups) })),
+    items: result.items.map((item) => ({ ...item, priceFrom: item.showPrice === false ? undefined : lowestPrice(item.priceGroups) })),
     meta: result.meta,
   };
 }

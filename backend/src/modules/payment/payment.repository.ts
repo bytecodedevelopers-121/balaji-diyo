@@ -2,6 +2,7 @@ import { Prisma, PrismaClient } from '@prisma/client';
 
 const paymentInclude = {
   package: { select: { id: true, title: true } },
+  booking: { select: { bookingNumber: true } },
 } satisfies Prisma.PaymentInclude;
 
 export class PaymentRepository {

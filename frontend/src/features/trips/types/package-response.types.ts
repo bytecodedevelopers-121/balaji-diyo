@@ -186,6 +186,7 @@ export interface PackageResponse {
   extraFaqs?: ExtraFaqsResponse;
   packingListIntro?: string | null;
   price: number | string;
+  showPrice?: boolean;
   duration: number | string;
   durationType: string;
   groupSize?: string | null;

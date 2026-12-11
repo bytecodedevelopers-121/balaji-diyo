@@ -12,7 +12,6 @@ const LINKS = [
   ["/about-us", "About"],
   ["/gallery", "Gallery"],
   ["/blog", "Blog"],
-  ["/b2b", "B2B Portal"],
 ] as const;
 
 export function SiteHeader({ packages, destinations }: { packages: CardPackage[]; destinations: Pick<Destination, "slug" | "name">[] }) {

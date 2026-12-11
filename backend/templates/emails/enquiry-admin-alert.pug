@@ -1,0 +1,19 @@
+//- Internal alert for a new enquiry/contact-form submission.
+extends layout
+
+block content
+  +heading('New enquiry')
+  +details([
+    ['Type', message.type],
+    ['Name', message.name],
+    ['Email', message.email],
+    ['Phone', message.phone],
+    ['Package id', message.packageId],
+    ['Travellers', message.numberOfTraveller != null ? String(message.numberOfTraveller) : null],
+    ['Page', message.url],
+    ['IP address', message.ipAddress],
+    ['Country', message.country ? message.country + (message.countryCode ? ' (' + message.countryCode + ')' : '') : null],
+  ])
+  h2(style="margin:20px 0 8px;font-size:16px;color:#a81219;") Message
+  div(style="padding:14px 16px;background:#fffaf2;border:1px solid #f0e2c8;border-radius:8px;white-space:pre-wrap;")= message.message
+  p(style="margin:16px 0 0;") Please respond to this enquiry.

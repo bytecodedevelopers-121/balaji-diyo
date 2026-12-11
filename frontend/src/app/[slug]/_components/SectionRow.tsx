@@ -31,7 +31,7 @@ export function SectionRow({
   children: ReactNode;
 }) {
   return (
-    <section id={id} className="grid gap-4 py-6 md:grid-cols-[170px_minmax(0,1fr)] md:gap-10">
+    <section id={id} className="trip-reveal grid gap-4 py-6 md:grid-cols-[170px_minmax(0,1fr)] md:gap-10">
       {/* On desktop the label (title + icon) stays pinned under the tab bar while its section scrolls, then leaves with it. */}
       <div className="md:sticky md:top-[var(--trip-sticky-top,150px)] md:self-start">
         <h2 className="border-l-4 border-[#c8962e] pl-3 text-[22px] leading-tight font-medium text-brand-neutral-900">

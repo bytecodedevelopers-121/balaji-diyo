@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
-import type { PackageDetail } from "../data";
+import type { CostGroup, PackageDetail } from "../data";
+import { InclusionsTabs } from "./InclusionsTabs";
 import { BusIcon, DocumentIcon, FoodIcon, HealthIcon, HikerIcon, HotelIcon, IdCardIcon, InfoIcon, MapIcon, SignpostIcon, UsersIcon } from "./icons";
 
 /**
@@ -54,26 +55,26 @@ function CategoryCard({ category, icon, html, variant }: { category: string; ico
   );
 }
 
+function CategoryList({ groups, variant }: { groups: CostGroup[]; variant: "include" | "exclude" }) {
+  if (groups.length === 0) {
+    return <p className="rounded-2xl bg-white p-5 text-center text-body-l text-brand-neutral-700">Nothing listed yet.</p>;
+  }
+  return (
+    <div className="flex flex-col gap-4">
+      {groups.map((group) => (
+        <CategoryCard key={group.category} category={group.category} icon={group.icon} html={group.html} variant={variant} />
+      ))}
+    </div>
+  );
+}
+
 export function InclusionsSection({ trip }: { trip: PackageDetail }) {
   return (
-    <div className="flex flex-col gap-8">
-      <section id="includes" className="rounded-2xl border border-[#f4dd9a] bg-[#fff0ee] p-4">
-        <h2 className="text-center font-poppins text-raleway-3xl font-medium text-logo-navy">What is included in this trek package?</h2>
-        <div className="mt-4 flex flex-col gap-4">
-          {trip.includes.map((group) => (
-            <CategoryCard key={group.category} category={group.category} icon={group.icon} html={group.html} variant="include" />
-          ))}
-        </div>
-      </section>
-
-      <section id="excludes" className="rounded-2xl border border-[#f4dd9a] bg-[#fff0ee] p-4">
-        <h2 className="text-center font-poppins text-raleway-3xl font-medium text-logo-navy">What is excluded in this trek package?</h2>
-        <div className="mt-4 flex flex-col gap-4">
-          {trip.excludes.map((group) => (
-            <CategoryCard key={group.category} category={group.category} icon={group.icon} html={group.html} variant="exclude" />
-          ))}
-        </div>
-      </section>
-    </div>
+    <InclusionsTabs
+      includedCount={trip.includes.length}
+      excludedCount={trip.excludes.length}
+      included={<CategoryList groups={trip.includes} variant="include" />}
+      excluded={<CategoryList groups={trip.excludes} variant="exclude" />}
+    />
   );
 }

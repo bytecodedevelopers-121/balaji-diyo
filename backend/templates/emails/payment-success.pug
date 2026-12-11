@@ -1,0 +1,19 @@
+//- Sent to the customer once the bank's signed notification confirms the payment.
+extends layout
+
+block content
+  +heading('Payment received')
+  +paragraph
+    | Dear #{customerName},
+  +paragraph
+    | We have successfully received your #{paymentKind} for
+    strong= tripTitle
+    | .
+  +highlight('Amount received', amount)
+  +details([
+    ['Trip', tripTitle],
+    ['Booking code', bookingCode],
+    ['Payment reference', reference],
+  ])
+  +paragraph
+    | Our team will be in touch with the next steps for your journey. Thank you for travelling with us.

@@ -11,6 +11,16 @@ export const usePackages = (params?: PackageListAdminParams) =>
     queryFn: () => packageService.getAll(params),
   });
 
+/** Every package as select options (id → title), e.g. to link a gallery album to a trip. */
+export const usePackageOptions = () =>
+  useQuery({
+    queryKey: ["packages", "options"],
+    queryFn: packageService.getAllForReorder,
+    select: (packages) =>
+      packages.map((p) => ({ value: p.id, label: p.title })).sort((a, b) => a.label.localeCompare(b.label)),
+    staleTime: 5 * 60 * 1000,
+  });
+
 export const usePackagesForReorder = (enabled: boolean) =>
   useQuery({
     queryKey: ["packages", "reorder-all"],

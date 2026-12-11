@@ -5,14 +5,14 @@ import { ApiError } from '../../common/exceptions/api-error';
 import { PaginationDto, PaginationQueryDto } from '../../common/dto/pagination.dto';
 import { sendMail } from '../../lib/mail';
 import { mailConfig } from '../../config/mail';
-import { bookingAdminAlertEmail, bookingConfirmationEmail } from './booking.mail';
+import { bookingAdminAlertEmail, bookingConfirmationEmail, invoiceDocument, invoiceEmail } from './booking.mail';
 
 export class BookingService {
   constructor(private repository: BookingRepository) {}
 
-  // No emails here: the booking confirmation + admin alert only go out once
-  // PACO confirms the payment — see notifyPaid, called from
-  // PaymentService#handlePacoCallback.
+  // The confirmation + admin alert go out as soon as the booking is saved. They used to wait for
+  // PACO's payment webhook, which meant no email at all when that webhook never arrived (localhost,
+  // abandoned payment, offline payment). The payment-success email still follows the webhook.
   async create(dto: CreateBookingDtoType, ipAddress?: string) {
     let booking;
     try {
@@ -24,22 +24,13 @@ export class BookingService {
       throw err;
     }
 
-    return booking;
-  }
-
-  // Mirrors the legacy flow's own booking-notification emails (see
-  // booking.mail.ts's own comments for exactly which flamingo-base
-  // templates/behavior each one comes from) — fire-and-forget, same
-  // shape as revalidateFrontendTags: a failed/unconfigured send must
-  // never fail the payment webhook PACO is waiting on.
-  async notifyPaid(bookingId: string) {
-    const booking = await this.repository.findById(bookingId);
-    if (!booking) return;
-
+    // Fire-and-forget: a slow or failing send must never fail the booking itself.
     void sendMail({ to: booking.email, ...bookingConfirmationEmail(booking) });
     if (mailConfig.adminEmail) {
       void sendMail({ to: mailConfig.adminEmail, ...bookingAdminAlertEmail(booking) });
     }
+
+    return booking;
   }
 
   async findAll(dto: GetBookingsDtoType) {
@@ -57,14 +48,14 @@ export class BookingService {
     return PaginationDto.create({ items, page: pagination.page, perPage: pagination.perPage, total });
   }
 
-  /** Name/email match, plus the customer-facing booking code: "BA-<package title>-<number>"
-   *  (or just "BA-<number>" / "<number>") matches on the number, which is what's stored. */
+  /** Name/email match, plus the customer-facing booking code: "<package title>-<number>"
+   *  (or "#<number>" / "<number>", or the older "BA-…" form) matches on the number, which is what's stored. */
   private searchConditions(search: string): Prisma.BookingWhereInput[] {
     const conditions: Prisma.BookingWhereInput[] = [
       { fullName: { contains: search, mode: 'insensitive' } },
       { email: { contains: search, mode: 'insensitive' } },
     ];
-    const code = /^(?:BA-(?:.*-)?)?(\d{1,9})$/i.exec(search);
+    const code = /^(?:#|BA-)?(?:.*-)?(\d{1,9})$/i.exec(search);
     if (code) conditions.push({ bookingNumber: Number(code[1]) });
     return conditions;
   }
@@ -89,7 +80,30 @@ export class BookingService {
     const existing = await this.repository.findInvoiceByBookingId(bookingId);
     if (existing) throw new ApiError(409, 'This booking already has an invoice');
 
-    return this.repository.createInvoice(bookingId, dto);
+    const invoice = await this.repository.createInvoice(bookingId, dto);
+
+    // Email the new invoice to the customer right away — fire-and-forget, like the booking emails:
+    // a failed send must not fail the invoice. The admin can resend it (sendInvoice).
+    const withInvoice = await this.findById(bookingId);
+    void sendMail({ to: withInvoice.email, ...invoiceEmail(withInvoice) });
+
+    return invoice;
+  }
+
+  /** Printable A4 invoice page (HTML) for the admin's "Print invoice". */
+  async getInvoiceDocument(bookingId: string) {
+    const booking = await this.findById(bookingId);
+    if (!booking.invoice) throw new ApiError(404, 'This booking has no invoice yet');
+    return { html: invoiceDocument(booking) };
+  }
+
+  /** (Re)sends the invoice email to the customer and reports whether it actually went out. */
+  async sendInvoice(bookingId: string) {
+    const booking = await this.findById(bookingId);
+    if (!booking.invoice) throw new ApiError(404, 'This booking has no invoice yet');
+    const sent = await sendMail({ to: booking.email, ...invoiceEmail(booking) });
+    if (!sent) throw new ApiError(502, 'The invoice email could not be sent. Check the SMTP settings and try again.');
+    return { sentTo: booking.email };
   }
 
   private async assertNoB2B(ids: string[]) {

@@ -1,0 +1,21 @@
+//- Internal alert to BOOKING_ADMIN_EMAIL when a payment is confirmed.
+extends layout
+
+block content
+  +heading('New payment received')
+  +paragraph
+    strong= customerName
+    |  has paid for
+    strong= tripTitle
+    | .
+  +highlight('Amount received', amount)
+  +details([
+    ['Customer', customerName],
+    ['Customer email', customerEmail],
+    ['Trip', tripTitle],
+    ['Booking code', bookingCode],
+    ['Payment type', paymentKind],
+    ['Transaction invoice no.', reference],
+  ])
+  +paragraph
+    | Please check the payment status in the admin panel and confirm with the customer.

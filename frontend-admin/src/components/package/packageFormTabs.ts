@@ -33,7 +33,7 @@ export const PACKAGE_ALL_TABS = [
   { value: ITINERARY_TAB, label: "Itinerary" },
   { value: TRIP_MAP_TAB, label: "Trip Map" },
   formTab("inclusion"),
-  { value: AVAILABILITY_TAB, label: "Departures & Add-ons" },
+  { value: AVAILABILITY_TAB, label: "Departures" },
   formTab("group-price"),
   formTab("agent-price"),
   formTab("photos"),

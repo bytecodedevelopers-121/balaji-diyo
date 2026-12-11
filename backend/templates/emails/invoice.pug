@@ -1,0 +1,147 @@
+//- Booking invoice. One template for both uses:
+//-   - email: logoSrc = "cid:brand-logo" (attached by lib/mail.ts), forPrint = false
+//-   - admin "Print invoice": logoSrc = data: URI, forPrint = true (A4 page, print toolbar, opens the print dialog)
+//- Table layout + inline styles so it renders the same in Gmail/Outlook and in the browser.
+- const red = '#e21e26', darkRed = '#a81219', gold = '#c8a032', ink = '#3d2f14', muted = '#8a7a5c', line = '#f0e2c8'
+- const cell = 'padding:10px 12px;border-bottom:1px solid ' + line + ';font-size:13px;vertical-align:top;'
+- const colLine = 'border-left:1px solid #ecd9b8;'
+
+doctype html
+html(lang="en")
+  head
+    meta(charset="utf-8")
+    meta(name="viewport" content="width=device-width, initial-scale=1")
+    title= subject
+    style.
+      @page { size: A4; margin: 12mm; }
+      @media print {
+        body { background: #fff !important; }
+        .sheet { box-shadow: none !important; border: 0 !important; margin: 0 auto !important; }
+        .noprint { display: none !important; }
+        * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      }
+  body(style="margin:0;padding:0;background:#f7f1e8;font-family:Arial,Helvetica,sans-serif;color:" + ink + ";")
+    if forPrint
+      div.noprint(style="text-align:center;padding:16px;")
+        button(type="button" onclick="window.print()" style="background:" + red + ";color:#fff;border:0;border-radius:8px;padding:10px 22px;font-size:14px;font-weight:bold;cursor:pointer;") Print / Save as PDF
+    table(role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f7f1e8;")
+      tr
+        td(align="center" style="padding:20px 10px;")
+          table.sheet(role="presentation" width="680" cellpadding="0" cellspacing="0" border="0" style="max-width:680px;width:100%;background:#fff;border-radius:10px;overflow:hidden;border-top:6px solid " + red + ";box-shadow:0 10px 30px -18px rgba(120,40,20,.4);")
+            //- Header: company (left) + invoice meta (right)
+            tr
+              td(style="padding:26px 30px 18px;")
+                table(role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0")
+                  tr
+                    td(valign="top" style="width:58%;")
+                      img(src=logoSrc width="86" alt=brand.name style="display:block;width:86px;height:auto;border:0;margin-bottom:8px;")
+                      div(style="font-size:15px;font-weight:bold;color:" + darkRed + ";")= brand.legalName
+                      div(style="font-size:12px;line-height:1.6;color:" + muted + ";")
+                        | #{brand.address}
+                        br
+                        | #{brand.phones.join(' · ')}
+                        br
+                        | #{brand.email}
+                    td(valign="top" align="right" style="width:42%;")
+                      div(style="font-size:30px;font-weight:bold;letter-spacing:3px;color:" + red + ";") INVOICE
+                      table(role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:8px;font-size:12px;")
+                        tr
+                          td(align="right" style="color:" + muted + ";padding:2px 8px 2px 0;") Invoice no.
+                          td(align="right" style="font-weight:bold;")= invoiceNo
+                        tr
+                          td(align="right" style="color:" + muted + ";padding:2px 8px 2px 0;") Invoice date
+                          td(align="right" style="font-weight:bold;")= invoiceDate
+                        tr
+                          td(align="right" style="color:" + muted + ";padding:2px 8px 2px 0;") Booking code
+                          td(align="right" style="font-weight:bold;")= bookingCode
+                      div(style="display:inline-block;margin-top:10px;padding:5px 14px;border-radius:999px;font-size:12px;font-weight:bold;letter-spacing:1px;color:#fff;background:" + (fullyPaid ? '#2e8b57' : '#e08a1e') + ";")= fullyPaid ? 'PAID IN FULL' : (amountPaid !== 'USD 0.00' ? 'PARTIALLY PAID' : 'PAYMENT PENDING')
+            tr
+              td(style="padding:0 30px;")
+                div(style="height:2px;line-height:2px;font-size:0;background:" + gold + ";") &nbsp;
+
+            //- Bill to + trip
+            tr
+              td(style="padding:20px 30px 6px;")
+                table(role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0")
+                  tr
+                    td(valign="top" style="width:50%;padding-right:12px;")
+                      div(style="font-size:11px;letter-spacing:1px;text-transform:uppercase;color:" + muted + ";margin-bottom:6px;") Bill to
+                      div(style="font-size:14px;font-weight:bold;")= booking.fullName
+                      div(style="font-size:12px;line-height:1.6;color:" + ink + ";")
+                        | #{booking.email}
+                        if phone
+                          br
+                          | #{phone}
+                        if booking.nationality
+                          br
+                          | #{booking.nationality}
+                    td(valign="top" style="width:50%;padding-left:12px;")
+                      div(style="font-size:11px;letter-spacing:1px;text-transform:uppercase;color:" + muted + ";margin-bottom:6px;") Trip
+                      div(style="font-size:14px;font-weight:bold;")= tripTitle
+                      div(style="font-size:12px;line-height:1.6;")
+                        | #{startDate} – #{endDate}
+                        br
+                        | #{booking.numberOfTraveller} traveller#{booking.numberOfTraveller > 1 ? 's' : ''}
+
+            //- Amounts
+            tr
+              td(style="padding:16px 30px 4px;")
+                table(role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid " + line + ";border-radius:8px;border-collapse:separate;overflow:hidden;")
+                  tr(style="background:#fff5f5;")
+                    td(style=cell + "font-weight:bold;color:" + darkRed + ";") Description
+                    td(align="right" style=colLine + cell + "font-weight:bold;color:" + darkRed + ";width:34%;") Amount
+                  tr
+                    td(style=cell)
+                      strong= tripTitle
+                      br
+                      span(style="color:" + muted + ";") #{booking.numberOfTraveller} traveller#{booking.numberOfTraveller > 1 ? 's' : ''} · #{startDate} – #{endDate}
+                    td(align="right" style=colLine + cell)= totalPrice
+                  tr
+                    td(style=cell + "color:" + muted + ";") Payment type
+                    td(align="right" style=colLine + cell)= payType
+                  if depositAmount
+                    tr
+                      td(style=cell + "color:" + muted + ";")= depositLabel
+                      td(align="right" style=colLine + cell)= depositAmount
+                  if dueNow
+                    tr
+                      td(style=cell + "color:" + muted + ";") Amount due on this invoice
+                      td(align="right" style=colLine + cell)= dueNow
+                  tr
+                    td(style=cell + "color:#2e8b57;font-weight:bold;") Amount paid
+                    td(align="right" style=colLine + cell + "color:#2e8b57;font-weight:bold;")= amountPaid
+                  if fullyPaid
+                    tr(style="background:#f0f9f3;")
+                      td(style="padding:14px 12px;font-size:15px;font-weight:bold;color:#2e8b57;") Paid in full
+                      td(align="right" style=colLine + "padding:14px 12px;font-size:18px;font-weight:bold;color:#2e8b57;") USD 0.00 unpaid
+                  else
+                    tr(style="background:#fff5f5;")
+                      td(style="padding:14px 12px;font-size:15px;font-weight:bold;") Unpaid amount
+                        div(style="font-size:11px;font-weight:normal;color:" + muted + ";margin-top:2px;") Balance still to pay for this trip
+                      td(align="right" style=colLine + "padding:14px 12px;font-size:18px;font-weight:bold;color:" + red + ";")= unpaidAmount
+
+            //- Payment details
+            tr
+              td(style="padding:16px 30px 6px;")
+                table(role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size:12px;")
+                  tr
+                    td(style="color:" + muted + ";padding:3px 0;width:34%;") Transaction code
+                    td(style="font-weight:bold;padding:3px 0;")= invoice.transactionCode
+                  if invoice.invoiceNote
+                    tr
+                      td(valign="top" style="color:" + muted + ";padding:3px 0;") Note
+                      td(style="padding:3px 0;white-space:pre-wrap;")= invoice.invoiceNote
+
+            tr
+              td(style="padding:18px 30px 26px;font-size:13px;line-height:1.6;")
+                p(style="margin:0;") Thank you for travelling with #{brand.name}. For any questions about this invoice, contact us at #{brand.email}.
+                p(style="margin:8px 0 0;font-size:11px;color:" + muted + ";") This is a computer-generated invoice and does not require a signature.
+            tr
+              td(align="center" style="background:" + darkRed + ";color:#fff;padding:12px 30px;font-size:12px;")
+                | #{brand.motto}
+                if brand.siteUrl
+                  |  ·
+                  a(href=brand.siteUrl style="color:#ffd9a0;")= brand.siteUrl.replace(/^https?:\/\//, '')
+    if forPrint
+      script.
+        window.addEventListener('load', function () { setTimeout(function () { window.print(); }, 300); });

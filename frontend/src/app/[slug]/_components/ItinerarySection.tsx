@@ -1,8 +1,9 @@
 import type { ComponentType } from "react";
-import { BedDouble, CarFront, Clock, Footprints, MapPin, Mountain, Route, Utensils } from "lucide-react";
+import { BedDouble, CarFront, ChevronDown, Clock, Footprints, MapPin, Mountain, Route, Utensils } from "lucide-react";
 import { CmsProse } from "@/components/ui/CmsProse";
 import type { ItineraryDay, PackageDetail } from "../data";
 import { DayHighlight } from "./DayHighlight";
+import { ItineraryControls } from "./ItineraryControls";
 import { ItineraryPhotoGallery } from "./ItineraryPhotoGallery";
 
 const METERS_TO_FEET = 3.28084;
@@ -55,12 +56,20 @@ export function ItinerarySection({ trip }: { trip: PackageDetail }) {
 
       <h4 className="mt-9 text-[26px] leading-tight font-medium text-brand-neutral-900">{trip.title} Daily Plan</h4>
 
-      <ol className="mt-6 flex flex-col">
+      <ItineraryControls days={days.map(({ day, title }) => ({ day, title }))} />
+
+      <ol className="mt-5 flex flex-col">
         {days.map((day, index) => {
           const facts = dayFacts(day);
           return (
             <li key={day.day}>
-              <div className="flex items-center gap-3 rounded-pill bg-[#c8962e] py-2 pr-5 pl-2 text-white">
+              {/* A native <details> per day: the text stays in the HTML for search engines; ItineraryControls opens/closes them. */}
+              <details
+                data-itin-day={day.day}
+                open={index === 0}
+                className="group scroll-mt-[calc(var(--trip-sticky-top,150px)+16px)]"
+              >
+              <summary className="flex cursor-pointer list-none items-center gap-3 rounded-pill bg-[#c8962e] py-2 pr-3 pl-2 text-white transition-[background-color,box-shadow] hover:bg-[#b5841f] hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c8962e] [&::-webkit-details-marker]:hidden">
                 <span className="grid size-8 shrink-0 place-items-center rounded-full bg-white text-[#c8962e]">
                   {index === 0 ? (
                     <MapPin aria-hidden="true" className="size-4" strokeWidth={2.5} />
@@ -68,12 +77,21 @@ export function ItinerarySection({ trip }: { trip: PackageDetail }) {
                     <span aria-hidden="true" className="size-3.5 rounded-full border-[3px] border-[#c8962e]" />
                   )}
                 </span>
-                <h5 className="text-[17px] leading-snug font-semibold">
+                <h5 className="min-w-0 flex-1 text-[17px] leading-snug font-semibold">
                   <span className="uppercase">Day {String(day.day).padStart(2, "0")}:</span> {day.title}
                 </h5>
-              </div>
+                {day.altitudeM > 0 ? (
+                  <span className="hidden shrink-0 rounded-pill bg-white/20 px-2.5 py-0.5 text-[12px] font-semibold sm:inline">
+                    {day.altitudeM.toLocaleString()} m
+                  </span>
+                ) : null}
+                <ChevronDown
+                  aria-hidden="true"
+                  className="size-5 shrink-0 transition-transform duration-200 group-open:rotate-180"
+                />
+              </summary>
 
-              <div className="ml-4 border-l border-dashed border-[#c8962e] pt-4 pb-8 pl-6 sm:pl-8">
+              <div className="itin-day-body ml-4 border-l border-dashed border-[#c8962e] pt-4 pb-8 pl-6 sm:pl-8">
                 <p className="text-[16px] leading-[1.75] whitespace-pre-line text-brand-neutral-800">{day.description}</p>
 
                 <ul className="mt-4 flex flex-wrap gap-x-7 gap-y-3 text-[13px] text-brand-neutral-800">
@@ -96,6 +114,11 @@ export function ItinerarySection({ trip }: { trip: PackageDetail }) {
                   />
                 )}
               </div>
+              </details>
+              {/* Keeps the dashed route line running between closed days. */}
+              {index < days.length - 1 ? (
+                <div aria-hidden="true" className="ml-4 h-3 border-l border-dashed border-[#c8962e]" />
+              ) : null}
             </li>
           );
         })}

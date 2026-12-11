@@ -27,7 +27,7 @@ export interface CreateBookingPayload {
 
 export interface CreateBookingResult {
   id: string;
-  /** Human-readable "BA-<number>" reference, shown to the customer —
+  /** Human-readable "<package title>-<number>" reference, shown to the customer —
    *  the number itself, not pre-formatted with the prefix (see
    *  `Booking.bookingNumber`'s own backend schema comment). */
   bookingNumber: number;

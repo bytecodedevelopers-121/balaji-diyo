@@ -28,6 +28,11 @@ export const useCreateInvoice = (bookingId: string) => {
   });
 };
 
+export const useSendInvoice = (bookingId: string) =>
+  useSafeMutation({
+    mutationFn: () => bookingService.sendInvoice(bookingId),
+  });
+
 export const useDeleteBooking = () => {
   const qc = useQueryClient();
   return useSafeMutation({

@@ -8,6 +8,8 @@ export interface DepartureListParams {
   packageId?: string;
   departureStatus?: string;
   lastMinute?: boolean;
+  /** Only departures from today on that are not closed. */
+  upcoming?: boolean;
 }
 
 export const departureService = {

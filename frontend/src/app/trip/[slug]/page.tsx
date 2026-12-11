@@ -5,6 +5,9 @@ import { tripHref } from "@/lib/trip-href";
 import { getAllPackageSlugs, overviewText } from "../../[slug]/data";
 import { resolvePackageBySlug } from "../../[slug]/resolve-content";
 import { PackageDetailView } from "../../[slug]/_components/PackageDetailView";
+import { apiFetch } from "@/lib/api/api-client";
+import { getPageSections, resolveSection } from "@/features/page-content/api";
+import { TRIP_DEFAULTS } from "@/features/page-content/trip-defaults";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -31,10 +34,27 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   });
 }
 
+/** Photos from the admin's gallery albums linked to this package (none when the request fails). */
+async function packageAlbumPhotos(packageId: string): Promise<string[]> {
+  const photos = await apiFetch<{ url: string }[]>(`/gallery-albums/package/${encodeURIComponent(packageId)}/photos`, {
+    next: { revalidate: 900, tags: ["gallery"] },
+  }).catch(() => []);
+  return photos.map((photo) => photo.url);
+}
+
 export default async function TripPage({ params }: PageProps) {
   const { slug } = await params;
   const trip = await resolvePackageBySlug(slug);
   if (!trip) notFound();
 
-  return <PackageDetailView trip={trip} />;
+  // "Add-ons & Options" text, shared by every trip page (Admin → Page Content → Trip Pages).
+  const [albumPhotos, sections] = await Promise.all([packageAlbumPhotos(trip.id), getPageSections("trip")]);
+  const addOns = resolveSection(sections, "addons", TRIP_DEFAULTS.addons, ["title"]);
+  return (
+    <PackageDetailView
+      trip={trip}
+      albumPhotos={albumPhotos}
+      addOnsCopy={addOns.isActive ? addOns.content : { title: "", body: "" }}
+    />
+  );
 }

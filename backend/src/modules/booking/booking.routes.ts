@@ -24,6 +24,8 @@ router.post('/:id/travellers', asyncHandler(bookingController.addTravellers));
 router.get('/', authenticate, authorize('read:booking'), asyncHandler(bookingController.findAll));
 router.get('/:id', authenticate, authorize('read:booking'), asyncHandler(bookingController.findById));
 router.post('/:id/invoice', authenticate, authorize('create:booking'), asyncHandler(bookingController.createInvoice));
+router.get('/:id/invoice/document', authenticate, authorize('read:booking'), asyncHandler(bookingController.getInvoiceDocument));
+router.post('/:id/invoice/send', authenticate, authorize('create:booking'), asyncHandler(bookingController.sendInvoice));
 router.post('/bulk/delete', authenticate, authorize('delete:booking'), asyncHandler(bookingController.bulkRemove));
 router.delete('/:id', authenticate, authorize('delete:booking'), asyncHandler(bookingController.remove));
 

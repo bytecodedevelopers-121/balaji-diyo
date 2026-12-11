@@ -239,7 +239,6 @@ export class PaymentService {
     if (mailConfig.adminEmail) {
       void sendMail({ to: mailConfig.adminEmail, ...paymentSuccessAdminEmail(payment) });
     }
-    if (payment.bookingId) await this.bookingService.notifyPaid(payment.bookingId);
   }
 
   // SECURITY TODO: PACO's callback carries no signature — this trusts

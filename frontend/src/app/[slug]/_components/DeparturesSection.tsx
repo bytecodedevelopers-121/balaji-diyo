@@ -110,10 +110,10 @@ export function DeparturesSection({ trip }: { trip: PackageDetail }) {
 
       <div className="mt-3">
         <div>
-          <div className="hidden grid-cols-[2fr_1fr_1fr_auto] items-center gap-3 rounded-sm bg-[#f0d9b5] px-5 py-4 text-[14px] font-semibold tracking-wide text-brand-neutral-800 uppercase sm:grid">
+          <div className={`hidden ${trip.showPrice ? "grid-cols-[2fr_1fr_1fr_auto]" : "grid-cols-[2fr_1fr_auto]"} items-center gap-3 rounded-sm bg-[#f0d9b5] px-5 py-4 text-[14px] font-semibold tracking-wide text-brand-neutral-800 uppercase sm:grid`}>
             <span>Departure Date</span>
             <span>Status</span>
-            <span>Price</span>
+            {trip.showPrice ? <span>Price</span> : null}
             <span className="w-24" />
           </div>
           <div className="mt-2 flex flex-col gap-2">
@@ -122,7 +122,7 @@ export function DeparturesSection({ trip }: { trip: PackageDetail }) {
               return (
                 <div
                   key={departure.startDate}
-                  className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-sm bg-[#fff5ee] px-4 py-3.5 sm:grid sm:grid-cols-[2fr_1fr_1fr_auto] sm:gap-3 sm:px-5"
+                  className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-sm bg-[#fff5ee] px-4 py-3.5 sm:grid ${trip.showPrice ? "sm:grid-cols-[2fr_1fr_1fr_auto]" : "sm:grid-cols-[2fr_1fr_auto]"} sm:gap-3 sm:px-5`}
                 >
                   <span className="basis-full text-[15px] text-brand-neutral-800 sm:basis-auto">
                     {weekday(departure.startDate)} - {weekday(departure.endDate)}
@@ -131,9 +131,11 @@ export function DeparturesSection({ trip }: { trip: PackageDetail }) {
                     </span>
                   </span>
                   <span className="self-start text-[13px] text-brand-neutral-800">{departure.status}</span>
-                  <span className="text-[18px] text-brand-neutral-900">
-                    {departure.price > 0 ? `US$${departure.price.toLocaleString()}` : "Contact us"}
-                  </span>
+                  {trip.showPrice ? (
+                    <span className="text-[18px] text-brand-neutral-900">
+                      {departure.price > 0 ? `US$${departure.price.toLocaleString()}` : "Contact us"}
+                    </span>
+                  ) : null}
                   <button
                     type="button"
                     disabled={soldOut}

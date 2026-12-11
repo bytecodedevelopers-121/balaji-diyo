@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { buildMetadata } from "@/lib/seo/metadata";
 import { siteConfig } from "@/config/site";
+import { CATEGORIES, CATEGORY_KEYS, getCatalog } from "@/design/catalog";
 import { getAllPackageSlugs } from "../../[slug]/data";
 import { resolvePackageBySlug } from "../../[slug]/resolve-content";
 import { CheckoutView } from "./_components/CheckoutView";
@@ -44,12 +45,22 @@ export default async function BookNowPage({ params, searchParams }: PageProps) {
   }
   const query = await searchParams;
 
+  // Trip types = the site's listing categories (Tours / Trekking / Expedition) that actually have
+  // packages, so the form never offers a type the company doesn't run.
+  const catalog = await getCatalog();
+  const inUse = CATEGORY_KEYS.filter((key) => catalog.some((p) => p.categories.includes(key)));
+  const tripTypes = (inUse.length ? inUse : CATEGORY_KEYS).map((key) => CATEGORIES[key].name);
+  const ownTypes = catalog.find((p) => p.slug === trip.slug)?.categories ?? [];
+  const defaultTripType = ownTypes.length === 1 ? CATEGORIES[ownTypes[0]].name : "";
+
   return (
     <CheckoutView
       trip={trip}
       query={query}
       phone={siteConfig.phone}
       phoneHref={siteConfig.phoneHref}
+      tripTypes={tripTypes}
+      defaultTripType={defaultTripType}
     />
   );
 }

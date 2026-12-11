@@ -25,6 +25,7 @@ export interface Trip {
   reviewCount?: number;
   /** Admin flag: shown in the homepage "Best Sellers" pool. */
   isPopular?: boolean;
+  showPrice?: boolean;
   /** Admin flag: shown in the Featured Trips pool. */
   isFeatured?: boolean;
 }

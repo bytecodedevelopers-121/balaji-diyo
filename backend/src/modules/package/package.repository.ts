@@ -127,6 +127,7 @@ export interface PackageCoreFields {
   additionalField2?: string | null;
   isFeatured?: boolean;
   isPopular?: boolean;
+  showPrice?: boolean;
   isActive?: boolean;
   publishedAt?: Date;
   sortOrder?: number;
@@ -260,6 +261,7 @@ export class PackageRepository {
           additionalField2: data.additionalField2 ?? null,
           isFeatured: data.isFeatured ?? false,
           isPopular: data.isPopular ?? false,
+          showPrice: data.showPrice ?? true,
           isActive: data.isActive ?? true,
           publishedAt: data.publishedAt,
           sortOrder,
@@ -362,6 +364,7 @@ export class PackageRepository {
           additionalField2: data.additionalField2,
           isFeatured: data.isFeatured,
           isPopular: data.isPopular,
+          showPrice: data.showPrice,
           isActive: data.isActive,
           publishedAt: data.publishedAt,
           destinationId: data.destinationId,
