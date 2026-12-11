@@ -1,6 +1,6 @@
 // Copied from frontend-admin/src/types/b2b.ts — keep in sync (shared package is a later cleanup).
 export type B2BPartnerStatus = "PENDING_KYC" | "ACTIVE" | "SUSPENDED" | "REJECTED";
-export type B2BUserRole = "AGENCY_ADMIN" | "BOOKING_AGENT" | "FINANCE_MANAGER";
+export type B2BUserRole = "AGENCY_ADMIN" | "BOOKING_AGENT" | "FINANCE_MANAGER" | "SALES_MARKETING" | "TOUR_OPERATOR";
 export type B2BRateType = "NET" | "COMMISSIONABLE";
 
 export const KYC_DOC_TYPES = [
@@ -11,22 +11,6 @@ export const KYC_DOC_TYPES = [
   { value: "OTHER", label: "Other" },
 ] as const;
 export type KycDocType = (typeof KYC_DOC_TYPES)[number]["value"];
-
-/** Decimal columns arrive as strings. */
-export interface B2BTier {
-  id: string;
-  name: string;
-  code: string;
-  priorityOrder: number;
-  defaultRateType: B2BRateType;
-  defaultCommissionPct: string;
-  defaultCreditLimit: string;
-  creditTermDays: number;
-  holdDurationMinutes: number;
-  slaResponseHours: number;
-  isActive: boolean;
-  _count?: { partners: number };
-}
 
 export interface KycDocument {
   id: string;
@@ -45,11 +29,11 @@ export interface TeamUser {
   firstName: string | null;
   lastName: string | null;
   b2bRole: B2BUserRole | null;
-  /** null = role default (booking agents see only their own bookings; admins and finance see all). */
-  b2bSeeAllBookings?: boolean | null;
   isActive: boolean;
   lastLoginAt: string | null;
   createdAt: string;
+  roleId?: string;
+  role?: { id: string; name: string; b2bPartnerId: string | null };
 }
 
 export interface PartnerWallet {
@@ -77,7 +61,6 @@ export interface B2BPartnerProfile {
   kycVerifiedAt: string | null;
   rejectionReason: string | null;
   currency: string;
-  tier: B2BTier;
   kycDocuments: KycDocument[];
   wallet: PartnerWallet;
   createdAt: string;
@@ -105,25 +88,8 @@ export interface AdminPartnerRow {
   currency: string;
   creditLimit: string;
   createdAt: string;
-  tier: Pick<B2BTier, "id" | "code" | "name">;
   kyc: { total: number; verified: number };
   _count: { users: number };
-}
-
-export interface RegisterPartnerInput {
-  legalName: string;
-  tradeName?: string;
-  email: string;
-  phone?: string;
-  country: string;
-  city?: string;
-  address?: string;
-  website?: string;
-  taxOrRegNumber?: string;
-  adminFirstName: string;
-  adminLastName: string;
-  adminEmail: string;
-  adminPassword: string;
 }
 
 export interface KycUpload {
@@ -134,16 +100,13 @@ export interface KycUpload {
 export interface PartnerDecisionInput {
   status?: Exclude<B2BPartnerStatus, "PENDING_KYC">;
   rejectionReason?: string;
-  tierId?: string;
   creditLimit?: number;
   currency?: string;
 }
 
-export type TierInput = Partial<Omit<B2BTier, "id" | "_count">> & { name: string; code: string };
-
 // ── Phase 2: catalog, quotes, holds, contracts, allotments ─────────────────
 
-export type RateSource = "CONTRACT" | "TIER_PRICE_GROUP" | "DEPARTURE_DEFAULT" | "PACKAGE_DEFAULT";
+export type RateSource = "CONTRACT" | "PACKAGE_B2B_NET" | "TIER_PRICE_GROUP" | "DEPARTURE_DEFAULT" | "PACKAGE_DEFAULT";
 export type MarkupMode = "PER_PAX" | "TOTAL";
 
 export interface PolicyIssue {
@@ -224,7 +187,6 @@ export interface CatalogPackageDetail {
   price: string;
   priceGroups: { packageTier: string; minPeople: number; maxPeople: number; unitPrice: string; offerUnitPrice: string | null }[];
   contracts: PartnerContractView[];
-  tier: { defaultRateType: B2BRateType; defaultCommissionPct: string };
   departures: CatalogDeparture[];
 }
 
@@ -241,7 +203,6 @@ export interface Quote extends RateSummary {
   cutoffAt: string | null;
   warnings: PolicyIssue[];
   availability: { source: "ALLOTMENT" | "POOL"; available: number | null; allotmentReleaseAt: string | null } | null;
-  paymentPlan: { advancePct: string; advanceRequired: string; advanceDueAt: string; balanceDueAt: string; balance: string; fullUpfront: boolean };
 }
 
 export interface QuoteInput {
@@ -317,7 +278,7 @@ export interface AdminAllotment {
 
 // ── Phase 3: bookings, wallet, ledger ──────────────────────────────────────
 
-export type BookingStatus = "DRAFT" | "HELD" | "PENDING_APPROVAL" | "CHANGES_REQUESTED" | "PENDING_PAYMENT" | "CONFIRMED" | "AMENDMENT_REQUESTED" | "CANCELLED" | "EXPIRED" | "COMPLETED";
+export type BookingStatus = "PENDING_APPROVAL" | "CHANGES_REQUESTED" | "CONFIRMED" | "AMENDMENT_REQUESTED" | "CANCELLED" | "COMPLETED";
 export type PaymentStatus = "UNPAID" | "PARTIALLY_PAID" | "PAID" | "PARTIALLY_REFUNDED" | "REFUNDED";
 export type FundingMethod = "WALLET" | "CREDIT" | "WALLET_THEN_CREDIT" | "TRANSFER";
 export type LedgerEntryType = "WALLET_TOPUP" | "BOOKING_DEBIT" | "CREDIT_LINE_DRAW" | "CREDIT_LINE_REPAYMENT" | "REFUND_CREDIT" | "COMMISSION_CREDIT" | "ADJUSTMENT";
@@ -333,6 +294,8 @@ export interface LedgerEntry {
   creditUsedAfter: string;
   referenceType: string | null;
   referenceId: string | null;
+  /** The booking this entry belongs to, when there is one. */
+  booking?: { id: string; reference: string } | null;
   description: string | null;
   createdAt: string;
 }
@@ -391,6 +354,26 @@ export interface SavedClient {
   lastTrip: { title: string | null; startDate: string };
 }
 
+export interface ClientDetail {
+  id: string;
+  status: "ACTIVE" | "ARCHIVED";
+  fullName: string;
+  gender: string | null;
+  email: string;
+  dateOfBirth: string | null;
+  nationality: string;
+  countryCode: string;
+  mobileNumber: string | null;
+  passportNo: string | null;
+  passportExpiry: string | null;
+  idType: IdType | null;
+  emergencyContact: string | null;
+  dietary: string | null;
+  trips: { bookingId: string; reference: string; packageTitle: string | null; startDate: string; status: BookingStatus | null }[];
+  /** False while the client is on an open booking. */
+  canArchive: boolean;
+}
+
 export interface BookingAmendment {
   id: string;
   status: "PENDING" | "APPROVED" | "REJECTED";
@@ -412,6 +395,7 @@ export interface BookingSettlement {
 
 export interface B2BBooking {
   kind: "BOOKING";
+  pickupDetails?: string | null;
   id: string;
   bookingNumber: number;
   reference: string;
@@ -435,12 +419,7 @@ export interface B2BBooking {
   // Payment tracking (separate from the booking status)
   paymentStatus: PaymentStatus | null;
   amountPaid: string;
-  advanceRequired: string | null;
-  advanceDueAt: string | null;
-  balanceDueAt: string | null;
   outstanding: string;
-  advanceOutstanding: string;
-  overdue: boolean;
   payments?: BookingPayment[];
   proofs?: BookingProofLite[];
   docsReady?: { ready: number; total: number };
@@ -646,10 +625,22 @@ export interface BookingProofLite {
   fileName: string;
 }
 
-export interface PaymentsDue {
-  outstandingTotal: string;
-  bookingsOwing: number;
-  overdueCount: number;
-  dueWithin7Days: number;
-  upcoming: { id: string; reference: string; packageTitle: string | null; status: BookingStatus; startDate: string; dueAt: string | null; amountDue: string; outstanding: string; overdue: boolean }[];
+// ── Staff operations (internal users working in the portal) ────────────────
+export interface ReportOverview {
+  period: { from: string; to: string };
+  partners: Partial<Record<B2BPartnerStatus, number>>;
+  bookings: { status: BookingStatus | null; count: number; travellers: number; netPayable: string }[];
+  money: { collected: string; receivable: string; awaitingVerification: { count: number; amount: string } };
+  topPartners: { partnerId: string | null; legalName: string; partnerCode: string; bookings: number; travellers: number; netPayable: string; paid: string; outstanding: string }[];
+  departureFill: { id: string; packageTitle: string; departureDate: string; totalSeats: number | null; booked: number; held: number }[];
 }
+
+export interface DepartureReportRow {
+  id: string; packageTitle: string; departureDate: string; totalSeats: number | null; booked: number; held: number;
+  b2bBookings: number; pilgrims: number; pilgrimsReady: number; outstanding: string;
+}
+
+export interface LookupDeparture { id: string; departureDate: string; totalSeats: number | null; bookedSeats?: number; heldSeats?: number; cutoffHours?: number | null; departureStatus?: string }
+
+export interface AgencyRole { id: string; name: string; description: string | null; builtIn: boolean; permissions: string[]; members: number }
+export interface AgencyRoles { roles: AgencyRole[]; catalogue: string[] }

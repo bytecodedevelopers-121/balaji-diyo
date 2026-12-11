@@ -48,13 +48,13 @@ import b2bContractRoutes from "../modules/b2b-contract/b2b-contract.routes";
 import b2bAllotmentRoutes, { departureCapacityRoutes } from "../modules/b2b-allotment/b2b-allotment.routes";
 
 import { partnerWalletRoutes, adminLedgerRoutes } from "../modules/b2b-ledger/b2b-ledger.routes";
+import b2bAuditLogRoutes, { adminAuditLogRoutes } from "../modules/b2b-audit-log/b2b-audit-log.routes";
 import { publicAccountRoutes, adminAccountRoutes } from "../modules/b2b-account/b2b-account.routes";
 import { adminReportRoutes } from "../modules/b2b-report/b2b-report.routes";
 import { partnerTravellerRoutes, adminTravellerRoutes } from "../modules/b2b-traveller/b2b-traveller.routes";
 import { partnerPaymentProofRoutes, adminPaymentProofRoutes } from "../modules/b2b-payment-proof/b2b-payment-proof.routes";
 import { partnerBookingRoutes, adminBookingRoutes } from "../modules/b2b-booking/b2b-booking.routes";
 
-import { developerRoutes, apiV1Routes } from "../modules/b2b-integration/b2b-integration.routes";
 import { partnerSlaRoutes, adminSlaRoutes } from "../modules/b2b-sla/b2b-sla.routes";
 import { partnerSettlementRoutes, adminSettlementRoutes } from "../modules/b2b-settlement/b2b-settlement.routes";
 
@@ -99,6 +99,7 @@ router.use("/activity-logs", activityLogRoutes);
 router.use("/contacts", contactMessageRoutes);
 router.use("/b2b", publicAccountRoutes);
 router.use("/b2b/team", b2bTeamRoutes);
+router.use("/b2b", b2bAuditLogRoutes);
 router.use("/b2b", b2bOnboardingRoutes);
 router.use("/b2b", b2bPricingRoutes);
 router.use("/b2b", b2bCatalogRoutes);
@@ -107,10 +108,9 @@ router.use("/b2b", partnerWalletRoutes);
 router.use("/b2b", partnerPaymentProofRoutes);
 router.use("/b2b", partnerBookingRoutes);
 router.use("/b2b", partnerTravellerRoutes);
-router.use("/b2b", developerRoutes);
 router.use("/b2b", partnerSlaRoutes);
 router.use("/b2b", partnerSettlementRoutes);
-router.use("/v1/b2b", apiV1Routes);
+router.use("/admin/b2b", adminAuditLogRoutes);
 router.use("/admin/b2b", adminSlaRoutes);
 router.use("/admin/b2b", adminSettlementRoutes);
 router.use("/admin/b2b", adminLedgerRoutes);

@@ -8,7 +8,8 @@ import { toPartnerView } from '../b2b-common/b2b-partner.mapper';
 import bcrypt from 'bcrypt';
 import { createHash, randomBytes, randomUUID } from 'crypto';
 import { sendMail } from '../../lib/mail';
-import type { CreatePartnerDtoType, ListPartnersQueryDtoType, ReviewKycDtoType, PartnerDecisionDtoType, CreateTierDtoType, UpdateTierDtoType } from './dto';
+import type { UploadKycDocumentDtoType } from '../b2b-onboarding/dto';
+import type { CreatePartnerDtoType, ListPartnersQueryDtoType, ReviewKycDtoType, UpdateKycDocumentDtoType, PartnerDecisionDtoType } from './dto';
 
 // from → allowed targets. Re-activating a SUSPENDED partner skips the KYC-document gate (already approved once).
 const TRANSITIONS: Record<B2BPartnerStatus, B2BPartnerStatus[]> = {
@@ -34,18 +35,16 @@ export class B2BAdminService {
   async createPartner(adminId: string, dto: CreatePartnerDtoType) {
     if (await this.repository.findUserByEmail(dto.adminEmail)) throw new ApiError(409, 'An account with this email already exists');
     if (dto.taxOrRegNumber && (await this.repository.findPartnerByTaxNumber(dto.taxOrRegNumber))) throw new ApiError(409, 'A partner with this tax / registration number already exists');
-    const tier = await this.repository.findTier(dto.tierId);
-    if (!tier || !tier.isActive) throw new ApiError(404, 'Tier not found or inactive');
     const role = await this.repository.ensurePartnerRole();
 
     const token = randomBytes(32).toString('base64url');
-    const { adminFirstName, adminLastName, adminEmail, tierId, creditLimit, ...rest } = dto;
+    const { adminFirstName, adminLastName, adminEmail, creditLimit, ...rest } = dto;
     const code = `JT-${Array.from(randomBytes(8), (b) => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b % 32]).join('')}`;
     const result = await this.repository.createActivePartner({
       partnerId: randomUUID(), partnerCode: code, roleId: role.id, adminId,
       passwordHash: await bcrypt.hash(randomBytes(24).toString('base64url'), 12), // unusable until the admin sets their own
       tokenHash: createHash('sha256').update(token).digest('hex'), tokenExpiresAt: new Date(Date.now() + 3 * 86_400_000),
-      partner: { ...Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)), legalName: dto.legalName, email: dto.email, country: dto.country, tierId, creditLimit: (creditLimit ?? tier.defaultCreditLimit).toString() } as never,
+      partner: { ...Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)), legalName: dto.legalName, email: dto.email, country: dto.country, creditLimit: (creditLimit ?? 0).toString() } as never,
       admin: { email: adminEmail, firstName: adminFirstName, lastName: adminLastName },
     });
     const setupLink = `${(process.env.B2B_PORTAL_URL || 'http://localhost:3000').replace(/\/$/, '')}/b2b/reset-password?token=${encodeURIComponent(token)}`;
@@ -62,7 +61,6 @@ export class B2BAdminService {
     const where: Prisma.B2BPartnerWhereInput = {
       deletedAt: null,
       ...(dto.status ? { status: dto.status } : {}),
-      ...(dto.tierId ? { tierId: dto.tierId } : {}),
       ...(q
         ? {
             OR: [
@@ -111,6 +109,58 @@ export class B2BAdminService {
     );
   }
 
+  /** Staff upload on an agency's behalf (any status). Stored unverified; staff verify it explicitly. */
+  async addDocuments(partnerId: string, adminId: string, dto: UploadKycDocumentDtoType, files: Express.Multer.File[]) {
+    if (files.length === 0) throw new ApiError(400, 'At least one document file is required');
+    if (files.length !== dto.docTypes.length) throw new ApiError(400, 'Provide one docTypes entry for each uploaded document file');
+    if (!(await this.repository.findPartnerCore(partnerId))) throw new ApiError(404, 'Partner not found');
+
+    const stored = await Promise.all(files.map((f) => this.storage.save(partnerId, f)));
+    try {
+      return await this.repository.addDocuments(
+        partnerId,
+        stored.map((s, i) => ({ docType: dto.docTypes[i] as string, ...s })),
+        (created) => buildAuditEntry({
+          actorType: 'admin', actorId: adminId, action: 'partner.kyc_uploaded_by_staff', title: 'KYC documents uploaded by staff',
+          category: 'b2b_partner', categoryId: partnerId,
+          data: { documentIds: created.map((c) => c.id), docTypes: created.map((c) => c.docType) } satisfies Prisma.InputJsonValue,
+        }),
+      );
+    } catch (err) {
+      await this.storage.removeQuietly(stored.map((s) => s.fileUrl));
+      throw err;
+    }
+  }
+
+  /** Change a document's type and/or replace its file. A replaced file is a different document, so verification and any rejection note are cleared. */
+  async updateDocument(partnerId: string, docId: string, adminId: string, dto: UpdateKycDocumentDtoType, file?: Express.Multer.File) {
+    const doc = await this.repository.findDocument(partnerId, docId);
+    if (!doc) throw new ApiError(404, 'Document not found');
+    if (!file && (dto.docType === undefined || dto.docType === doc.docType)) throw new ApiError(400, 'Provide a new file or a different document type');
+
+    const stored = file ? await this.storage.save(partnerId, file) : null;
+    const data: Prisma.B2BKycDocumentUncheckedUpdateInput = {
+      ...(dto.docType !== undefined ? { docType: dto.docType } : {}),
+      ...(stored ? { fileUrl: stored.fileUrl, fileName: stored.fileName, isVerified: false, verifiedAt: null, notes: null } : {}),
+    };
+    try {
+      const updated = await this.repository.updateDocument(
+        doc.id,
+        data,
+        buildAuditEntry({
+          actorType: 'admin', actorId: adminId, action: 'partner.kyc_document_updated', title: 'KYC document updated by staff',
+          category: 'b2b_partner', categoryId: partnerId,
+          data: { documentId: doc.id, previousDocType: doc.docType, docType: dto.docType ?? doc.docType, fileReplaced: !!stored },
+        }),
+      );
+      if (stored) await this.storage.removeQuietly([doc.fileUrl]);
+      return updated;
+    } catch (err) {
+      if (stored) await this.storage.removeQuietly([stored.fileUrl]);
+      throw err;
+    }
+  }
+
   async getKycFile(partnerId: string, docId: string) {
     const doc = await this.repository.findDocument(partnerId, docId);
     if (!doc) throw new ApiError(404, 'Document not found');
@@ -127,19 +177,6 @@ export class B2BAdminService {
     const audit: Prisma.ActivityLogUncheckedCreateInput[] = [];
     const log = (action: Parameters<typeof buildAuditEntry>[0]['action'], title: string, d: Prisma.InputJsonValue) =>
       audit.push(buildAuditEntry({ actorType: 'admin', actorId: adminId, action, title, category: 'b2b_partner', categoryId: partnerId, data: d }));
-
-    // Tier
-    let effectiveTier: { defaultCreditLimit: Prisma.Decimal } | null = null;
-    if (dto.tierId) {
-      const tier = await this.repository.findTier(dto.tierId);
-      if (!tier) throw new ApiError(404, 'Tier not found');
-      if (!tier.isActive && tier.id !== partner.tierId) throw new ApiError(409, 'Tier is inactive');
-      effectiveTier = tier;
-      if (tier.id !== partner.tierId) {
-        data.tierId = tier.id;
-        log('partner.tier_assigned', 'Partner tier assigned', { from: partner.tierId, to: tier.id, code: tier.code });
-      }
-    }
 
     // Status
     const firstActivation = dto.status === 'ACTIVE' && !partner.kycVerifiedAt;
@@ -168,14 +205,8 @@ export class B2BAdminService {
       throw new ApiError(400, 'rejectionReason only applies together with a REJECTED or SUSPENDED status');
     }
 
-    // Credit limit — explicit value wins; on first activation an untouched (0) limit inherits the tier default.
-    let creditLimit: Prisma.Decimal | undefined;
-    if (dto.creditLimit !== undefined) {
-      creditLimit = new Prisma.Decimal(dto.creditLimit);
-    } else if (firstActivation && partner.creditLimit.isZero()) {
-      const tier = effectiveTier ?? (await this.repository.findTier(partner.tierId));
-      if (tier && !tier.defaultCreditLimit.isZero()) creditLimit = tier.defaultCreditLimit;
-    }
+    // Credit limit — only changes when given explicitly.
+    const creditLimit = dto.creditLimit !== undefined ? new Prisma.Decimal(dto.creditLimit) : undefined;
     if (creditLimit) {
       if (creditLimit.lessThan(partner.creditUsed)) {
         throw new ApiError(409, 'Credit limit cannot be lower than the credit already in use');
@@ -204,21 +235,5 @@ export class B2BAdminService {
       throw new ApiError(409, 'Partner was modified by someone else. Reload and try again.');
     }
     return this.getPartner(partnerId);
-  }
-
-  // ── Tiers ─────────────────────────────────────────────────────────────────
-
-  listTiers(activeOnly: boolean) {
-    return this.repository.listTiers(activeOnly);
-  }
-
-  createTier(adminId: string, dto: CreateTierDtoType) {
-    return this.repository.createTier(dto, adminId);
-  }
-
-  async updateTier(id: string, adminId: string, dto: UpdateTierDtoType) {
-    const existing = await this.repository.findTier(id);
-    if (!existing) throw new ApiError(404, 'Tier not found');
-    return this.repository.updateTier(id, dto, adminId);
   }
 }

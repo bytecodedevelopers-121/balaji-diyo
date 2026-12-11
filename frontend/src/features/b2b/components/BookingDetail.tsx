@@ -3,27 +3,28 @@
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { portal, useAction, useQuery } from "../lib/api";
-import { PROOF_STATUS, formatDate, formatDateTime, formatMoney } from "../lib/format";
+import { PROOF_STATUS, formatDate, formatMoney } from "../lib/format";
 import { BookingStatusBadge, PaymentStatusBadge } from "./badges";
 import { SubmitProofModal } from "./PaymentProofs";
 import { TravellerPanel } from "./TravellerPanel";
-import { Alert, Badge, Btn, Card, Centered, Input, Modal, PageHeader, Select, Spinner, Textarea } from "./ui";
-import { useCanBook, usePortalUser } from "./session";
+import { Pencil, XCircle } from "lucide-react";
+import { Alert, Badge, Btn, Card, Centered, Input, Modal, PageHeader, RowActions, Select, Spinner, Textarea } from "./ui";
+import { CancelBookingDialog } from "./CancelBookingDialog";
+import { isOpenBooking } from "../lib/booking-rules";
+import { useCan } from "./session";
 import { TravellerFields, cleanTravellers, resizeTravellers, validateTravellers } from "./TravellerFields";
-import type { AnyB2BBooking, B2BBooking, CatalogPackageDetail, FundingMethod, TravellerInput } from "../types";
+import type { AnyB2BBooking, B2BBooking, CatalogPackageDetail, TravellerInput } from "../types";
 
 function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return <div className="flex justify-between gap-4 py-1 text-sm"><dt className="text-neutral-600">{label}</dt><dd className={strong ? "font-semibold text-neutral-900" : "text-neutral-900"}>{value}</dd></div>;
 }
 
-const OPEN_STATUSES = ["PENDING_PAYMENT", "CONFIRMED", "AMENDMENT_REQUESTED"];
+const OPEN_STATUSES = ["CONFIRMED", "AMENDMENT_REQUESTED"];
 const SOURCE: Record<string, string> = { WALLET: "Wallet", CREDIT: "Credit line", MANUAL: "Bank transfer" };
 
 function PayModal({ booking, onClose, onDone }: { booking: B2BBooking; onClose: () => void; onDone: () => void }) {
   const wallet = useQuery<{ walletBalance: string; creditAvailable: string; creditEnabled: boolean }>("pay-wallet", () => portal.get("wallet/summary"));
-  const due = booking.b2bStatus === "PENDING_PAYMENT" && Number(booking.advanceOutstanding) > 0 ? booking.advanceOutstanding : booking.outstanding;
-  const [amount, setAmount] = useState(String(Number(due)));
-  const [method, setMethod] = useState<Exclude<FundingMethod, "TRANSFER">>("WALLET");
+  const [amount, setAmount] = useState(String(Number(booking.outstanding)));
   const [formError, setFormError] = useState<string | null>(null);
   const pay = useAction((body: Record<string, unknown>) => portal.send<B2BBooking>("POST", `bookings/${booking.id}/pay`, body), { success: "Payment recorded" });
   const w = wallet.data;
@@ -33,15 +34,14 @@ function PayModal({ booking, onClose, onDone }: { booking: B2BBooking; onClose: 
     const n = Number(amount);
     if (!(n > 0)) return setFormError("Enter the amount to pay.");
     if (n > Number(booking.outstanding)) return setFormError(`Only ${formatMoney(booking.outstanding)} is still due.`);
-    if (await pay.run({ amount: n, fundingMethod: method })) { onDone(); onClose(); }
+    if (await pay.run({ amount: n, fundingMethod: "WALLET" })) { onDone(); onClose(); }
   };
   return (
     <Modal open onClose={onClose} title={`Pay ${booking.reference}`} footer={<div className="flex justify-end gap-2"><Btn variant="secondary" onClick={onClose}>Cancel</Btn><Btn onClick={submit} loading={pay.pending}>Pay now</Btn></div>}>
       <div className="space-y-3">
         {(formError ?? pay.error) && <Alert variant="error">{formError ?? pay.error}</Alert>}
-        <Input label="Amount (USD)" type="number" min={0.01} step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} hint={`Still due: ${formatMoney(booking.outstanding)}${booking.b2bStatus === "PENDING_PAYMENT" ? ` · advance still needed: ${formatMoney(booking.advanceOutstanding)}` : ""}`} />
-        <Select label="Pay from" value={method} options={[{ value: "WALLET", label: "Wallet" }, { value: "CREDIT", label: "Credit line" }, { value: "WALLET_THEN_CREDIT", label: "Wallet, then credit" }]} onChange={(e) => setMethod(e.target.value as Exclude<FundingMethod, "TRANSFER">)} />
-        {w && <p className="text-xs text-neutral-500">Wallet {formatMoney(w.walletBalance)} · Credit available {w.creditEnabled ? formatMoney(w.creditAvailable) : "—"}</p>}
+        <Input label="Amount (USD)" type="number" min={0.01} step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} hint={`Still due: ${formatMoney(booking.outstanding)}`} />
+        {w && <p className="text-xs text-neutral-500">Paid from your wallet · balance {formatMoney(w.walletBalance)}</p>}
       </div>
     </Modal>
   );
@@ -52,25 +52,16 @@ function PaymentsCard({ b, canPay, onChanged }: { b: B2BBooking; canPay: boolean
   const [paying, setPaying] = useState(false);
   const [proofOpen, setProofOpen] = useState(false);
   const owed = Number(b.outstanding) > 0 && OPEN_STATUSES.includes(b.b2bStatus);
-  const advanceLeft = b.b2bStatus === "PENDING_PAYMENT" ? Number(b.advanceOutstanding) : 0;
   return (
     <Card>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-semibold text-neutral-900">Payments</h2>
-        <PaymentStatusBadge status={b.paymentStatus} overdue={b.overdue} />
+        <PaymentStatusBadge status={b.paymentStatus} />
       </div>
-      {b.b2bStatus === "PENDING_PAYMENT" && b.advanceDueAt && (
-        <div className="mb-3"><Alert variant="warning" title="Advance needed to confirm">
-          Pay {formatMoney(b.advanceOutstanding)} by <strong>{formatDateTime(b.advanceDueAt)}</strong>. Your seats are reserved until then — unpaid bookings are released automatically.
-        </Alert></div>
-      )}
-      {b.overdue && <div className="mb-3"><Alert variant="error" title="Balance overdue">The balance of {formatMoney(b.outstanding)} was due on {formatDate(b.balanceDueAt ?? "")}. Please pay as soon as possible.</Alert></div>}
       <dl className="grid gap-x-8 sm:grid-cols-2">
         <Row label="Total (net payable)" value={formatMoney(b.netPayable ?? 0)} strong />
         <Row label="Paid (verified)" value={formatMoney(b.amountPaid)} />
         <Row label="Balance due" value={formatMoney(b.outstanding)} strong />
-        {b.advanceRequired && <Row label="Advance required" value={formatMoney(b.advanceRequired)} />}
-        {b.balanceDueAt && owed && <Row label={b.b2bStatus === "PENDING_PAYMENT" ? "Balance due by" : "Due by"} value={formatDate(b.balanceDueAt)} />}
       </dl>
       {canPay && owed && (
         <div className="mt-4 flex flex-wrap gap-2">
@@ -105,7 +96,7 @@ function PaymentsCard({ b, canPay, onChanged }: { b: B2BBooking; canPay: boolean
         </div>
       )}
       {paying && <PayModal booking={b} onClose={() => setPaying(false)} onDone={onChanged} />}
-      <SubmitProofModal open={proofOpen} onClose={() => setProofOpen(false)} onDone={onChanged} booking={{ id: b.id, reference: b.reference, outstanding: String(Math.max(Number(b.outstanding), advanceLeft)) }} />
+      <SubmitProofModal open={proofOpen} onClose={() => setProofOpen(false)} onDone={onChanged} booking={{ id: b.id, reference: b.reference, outstanding: b.outstanding }} />
     </Card>
   );
 }
@@ -113,9 +104,9 @@ function PaymentsCard({ b, canPay, onChanged }: { b: B2BBooking; canPay: boolean
 function AmendModal({ booking, onClose, onDone }: { booking: B2BBooking; onClose: () => void; onDone: () => void }) {
   const pkg = useQuery<CatalogPackageDetail>(booking.packageId ? `amend-pkg:${booking.packageId}` : null, () => portal.get(`packages/${booking.packageId}`));
   const amend = useAction((body: Record<string, unknown>) => portal.send<B2BBooking>("POST", `bookings/${booking.id}/amend`, body), { success: "Amendment requested" });
-  const [reason, setReason] = useState("");
   const [pax, setPax] = useState(String(booking.numberOfTraveller));
   const [departureId, setDepartureId] = useState(booking.departureId ?? "");
+  const [reason, setReason] = useState("");
   const [editTravellers, setEditTravellers] = useState(false);
   const [travellers, setTravellers] = useState<TravellerInput[]>(booking.travellers.map((t) => ({ fullName: t.fullName, email: t.email, gender: t.gender ?? "", nationality: t.nationality, countryCode: t.countryCode, mobileNumber: t.mobileNumber ?? "", passportNo: t.passportNo ?? "", isLead: t.isLead })));
   const [formError, setFormError] = useState<string | null>(null);
@@ -155,36 +146,21 @@ function AmendModal({ booking, onClose, onDone }: { booking: B2BBooking; onClose
 
 export function BookingDetail() {
   const { id } = useParams<{ id: string }>();
-  const canAct = useCanBook();
-  const role = usePortalUser().b2bRole;
-  const canPay = role === "AGENCY_ADMIN" || role === "FINANCE_MANAGER";
+  const canAct = useCan("update:portal_booking");
+  const canTravellers = useCan("create:portal_traveller");
+  const canPay = useCan("update:portal_finance");
   const { data, error, loading, reload } = useQuery<AnyB2BBooking>(`booking:${id}`, () => portal.get(`bookings/${id}`));
-  const cancelA = useAction((reason?: string) => portal.send<B2BBooking>("POST", `bookings/${id}/cancel`, { reason }), { success: "Booking cancelled" });
   const [showCancel, setShowCancel] = useState(false);
   const [showAmend, setShowAmend] = useState(false);
   const resubmitA = useAction((message?: string) => portal.send<B2BBooking>("POST", `bookings/${id}/resubmit`, { message }), { success: "Booking resubmitted" });
   const [resubmitNote, setResubmitNote] = useState("");
-  const [reason, setReason] = useState("");
   // The refund breakdown only exists in the cancel response; keep it after the refetch replaces the booking.
   const [cancellation, setCancellation] = useState<B2BBooking["cancellation"]>();
 
   if (loading) return <Centered><Spinner /></Centered>;
   if (error || !data) return <Alert variant="error">{error ?? "Booking not found."}</Alert>;
   const b = data;
-  const doCancel = async () => {
-    const r = await cancelA.run(reason.trim() || undefined);
-    if (r) { setCancellation(r.cancellation); setShowCancel(false); reload(); }
-  };
-
-  const cancelModal = (
-    <Modal open={showCancel} onClose={() => setShowCancel(false)} title={b.kind === "CUSTOM" ? "Withdraw this request?" : "Cancel this booking?"} footer={<div className="flex justify-end gap-2"><Btn variant="secondary" onClick={() => setShowCancel(false)}>Keep</Btn><Btn variant="danger" loading={cancelA.pending} onClick={doCancel}>{b.kind === "CUSTOM" ? "Withdraw" : "Cancel booking"}</Btn></div>}>
-      <div className="space-y-3">
-        {cancelA.error && <Alert variant="error">{cancelA.error}</Alert>}
-        {b.kind === "BOOKING" && b.b2bStatus !== "PENDING_APPROVAL" && b.b2bStatus !== "CHANGES_REQUESTED" && <Alert variant="warning">A cancellation penalty may apply, based on how close the departure is: 30+ days free, 15–29 days 25%, 7–14 days 50%, under 7 days 100%. The refund goes back to where you paid from.</Alert>}
-        <Textarea label="Reason (optional)" value={reason} onChange={(e) => setReason(e.target.value)} />
-      </div>
-    </Modal>
-  );
+  const cancelModal = <CancelBookingDialog booking={b} open={showCancel} onClose={() => setShowCancel(false)} onDone={(r) => { setCancellation(r.cancellation); reload(); }} />;
 
   if (b.kind === "CUSTOM") {
     return (
@@ -210,7 +186,7 @@ export function BookingDetail() {
   const s = b.settlement;
   return (
     <div className="space-y-6">
-      <PageHeader title={b.reference} back={{ href: "/b2b/bookings", label: "Bookings" }} crumbs={[{ label: "Bookings", href: "/b2b/bookings" }, { label: b.reference }]} action={<BookingStatusBadge status={b.b2bStatus} />} />
+      <PageHeader title={b.reference} back={{ href: "/b2b/bookings", label: "Bookings" }} crumbs={[{ label: "Bookings", href: "/b2b/bookings" }, { label: b.reference }]} action={<><BookingStatusBadge status={b.b2bStatus} />{canAct && <RowActions actions={[{ label: "Edit booking", icon: Pencil, href: `/b2b/bookings/${b.id}/edit`, disabled: !isOpenBooking(b.b2bStatus), reason: "This booking is closed" }, { label: "Cancel booking", icon: XCircle, tone: "danger", disabled: !isOpenBooking(b.b2bStatus), reason: "This booking can no longer be cancelled", onClick: () => setShowCancel(true) }]} />}</>} />
       {b.b2bStatus === "CHANGES_REQUESTED" && (
         <Alert variant="warning" title="Changes requested by our team">
           <p className="whitespace-pre-wrap">{b.b2bStatusReason}</p>
@@ -251,7 +227,7 @@ export function BookingDetail() {
 
       <PaymentsCard b={b} canPay={canPay} onChanged={reload} />
 
-      {["PENDING_PAYMENT", "CONFIRMED", "AMENDMENT_REQUESTED", "COMPLETED"].includes(b.b2bStatus) && (
+      {["CONFIRMED", "AMENDMENT_REQUESTED", "COMPLETED"].includes(b.b2bStatus) && (
         <Card>
           <h2 className="mb-2 font-semibold text-neutral-900">Documents</h2>
           <div className="flex flex-wrap gap-2 text-sm">
@@ -263,7 +239,7 @@ export function BookingDetail() {
         </Card>
       )}
 
-      <TravellerPanel b={b} canEdit={canAct && ["PENDING_APPROVAL", "CHANGES_REQUESTED", "PENDING_PAYMENT", "CONFIRMED", "AMENDMENT_REQUESTED"].includes(b.b2bStatus)} onChanged={reload} />
+      <TravellerPanel b={b} canEdit={canTravellers && ["PENDING_APPROVAL", "CHANGES_REQUESTED", "CONFIRMED", "AMENDMENT_REQUESTED"].includes(b.b2bStatus)} onChanged={reload} />
 
       {b.amendments.length > 0 && (
         <Card>
@@ -280,7 +256,6 @@ export function BookingDetail() {
       {canAct && (
         <div className="flex flex-wrap gap-2">
           {b.b2bStatus === "CONFIRMED" && <Btn variant="outline" onClick={() => setShowAmend(true)}>Request amendment</Btn>}
-          {["PENDING_APPROVAL", "CHANGES_REQUESTED", "PENDING_PAYMENT", "CONFIRMED", "AMENDMENT_REQUESTED"].includes(b.b2bStatus) && <Btn variant="danger" onClick={() => setShowCancel(true)}>Cancel booking</Btn>}
         </div>
       )}
       {cancelModal}

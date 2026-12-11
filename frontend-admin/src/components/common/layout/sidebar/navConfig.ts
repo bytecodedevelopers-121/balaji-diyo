@@ -321,6 +321,7 @@ export const NAV_ITEMS: NavItem[] = [
     permission: "read:b2b_partner",
     section: "main",
     children: [
+<<<<<<< HEAD
       {
         label: "Overview",
         path: PATHS.B2B_OVERVIEW,
@@ -363,6 +364,9 @@ export const NAV_ITEMS: NavItem[] = [
         path: PATHS.B2B_ALLOTMENTS,
         permission: "read:b2b_allotment",
       },
+=======
+      { label: "Partners", path: PATHS.B2B_PARTNERS, permission: "read:b2b_partner" },
+>>>>>>> 0136104640b4c868f2084fb68dd0ca347c2e9a84
     ],
   },
   {

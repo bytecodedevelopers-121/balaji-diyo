@@ -25,9 +25,12 @@ export type TravellerDtoType = z.infer<typeof TravellerDto>;
 export const CustomTravellerDto = TravellerDto.extend({ gender: z.string().trim().min(1).max(20) });
 
 const travellerList = z.array(TravellerDto).min(1).max(500);
-const FundingEnum = z.enum(['WALLET', 'CREDIT', 'WALLET_THEN_CREDIT', 'TRANSFER']);
-// Paying part of an existing booking can only draw on the wallet/credit (transfers go through payment proofs).
-const PayFundingEnum = z.enum(['WALLET', 'CREDIT', 'WALLET_THEN_CREDIT']);
+// Agencies pay from the wallet only. The wider union is kept so existing bookings and the internal funding types still
+// compile; anything but WALLET is refused at the API.
+const walletOnly = (v: string): boolean => v === 'WALLET'; // explicit boolean: a type guard would narrow the DTO type
+const WALLET_ONLY_MESSAGE = 'Bookings are paid from the wallet only';
+const FundingEnum = z.enum(['WALLET', 'CREDIT', 'WALLET_THEN_CREDIT', 'TRANSFER']).refine(walletOnly, WALLET_ONLY_MESSAGE);
+const PayFundingEnum = z.enum(['WALLET', 'CREDIT', 'WALLET_THEN_CREDIT']).refine(walletOnly, WALLET_ONLY_MESSAGE);
 const MarkupModeEnum = z.enum(['PER_PAX', 'TOTAL']);
 
 export const InstantBookingDto = z
@@ -96,9 +99,8 @@ export const ListBookingsQueryDto = z.object({
   page: z.coerce.number().int().min(1).default(1),
   perPage: z.coerce.number().int().min(1).max(100).default(10),
   kind: z.enum(['BOOKING', 'CUSTOM']).default('BOOKING'),
-  status: z.enum(['DRAFT', 'HELD', 'PENDING_APPROVAL', 'CHANGES_REQUESTED', 'PENDING_PAYMENT', 'CONFIRMED', 'AMENDMENT_REQUESTED', 'CANCELLED', 'EXPIRED', 'COMPLETED']).optional(),
+  status: z.enum(['PENDING_APPROVAL', 'CHANGES_REQUESTED', 'CONFIRMED', 'AMENDMENT_REQUESTED', 'CANCELLED', 'COMPLETED']).optional(),
   paymentStatus: z.enum(['UNPAID', 'PARTIALLY_PAID', 'PAID', 'PARTIALLY_REFUNDED', 'REFUNDED']).optional(),
-  overdue: z.enum(['true', 'false']).optional().transform((v) => v === 'true'),
   partnerId: id.optional(), // admin only; ignored for partner calls
   packageId: id.optional(),
   departureId: id.optional(),
@@ -127,6 +129,9 @@ export type ApproveBookingDtoType = z.infer<typeof ApproveBookingDto>;
 export const RejectBookingDto = z.object({ reason: z.string().trim().min(3).max(1000) });
 export const RequestChangesDto = z.object({ message: z.string().trim().min(3, 'Tell the agency what to change').max(1000) });
 export type RequestChangesDtoType = z.infer<typeof RequestChangesDto>;
+
+export const UpdateBookingDto = z.object({ pickupDetails: z.string().trim().max(2000) });
+export type UpdateBookingDtoType = z.infer<typeof UpdateBookingDto>;
 
 export const ResubmitBookingDto = z.object({ message: text(1000).optional() });
 export type ResubmitBookingDtoType = z.infer<typeof ResubmitBookingDto>;

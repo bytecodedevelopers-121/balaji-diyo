@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
 import { B2BOnboardingService } from './b2b-onboarding.service';
-import { RegisterPartnerDto, UploadKycDocumentDto, KycDocumentParamsDto } from './dto';
+import { UploadKycDocumentDto, KycDocumentParamsDto } from './dto';
 import { SuccessResponseDto } from '../../common/dto/success-response.dto';
 import { partnerScope } from '../../common/guards/b2b.guard';
 
@@ -8,16 +8,6 @@ const uploadedFiles = (req: Request): Express.Multer.File[] => (Array.isArray(re
 
 export class B2BOnboardingController {
   constructor(private service: B2BOnboardingService) {}
-
-  register = async (req: Request, res: Response) => {
-    const dto = RegisterPartnerDto.parse(req.body);
-    const result = await this.service.register(dto, uploadedFiles(req));
-    SuccessResponseDto.created(res, {
-      message: 'Registration received. Your application is pending KYC review.',
-      data: result,
-      req,
-    });
-  };
 
   me = async (req: Request, res: Response) => {
     const { partnerId, b2bRole } = partnerScope(req.user);

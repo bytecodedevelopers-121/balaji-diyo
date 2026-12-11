@@ -26,17 +26,16 @@ export class B2BReportService {
     const { from, to } = period(query);
     const now = new Date();
     const [partners, bookings, collected, receivables, pending, top, departures] = await Promise.all([
-      this.repository.partnersByStatus(), this.repository.bookingsByStatus(from, to), this.repository.collected(from, to), this.repository.openReceivables(now),
+      this.repository.partnersByStatus(), this.repository.bookingsByStatus(from, to), this.repository.collected(from, to), this.repository.openReceivables(),
       this.repository.pendingProofs(), this.repository.topPartners(from, to),
       this.repository.upcomingDepartures({ departureDate: { gte: now }, totalSeats: { not: null } }, 8),
     ]);
 
     const owedBy = new Map<string, Dec>();
-    let receivable = ZERO, overdueAmount = ZERO, overdueCount = 0;
+    let receivable = ZERO;
     for (const r of receivables) {
       const owed = d(r.netPayable).minus(d(r.amountPaid));
       receivable = receivable.plus(owed);
-      if (r.late) { overdueAmount = overdueAmount.plus(owed); overdueCount += 1; }
       if (r.b2bPartnerId) owedBy.set(r.b2bPartnerId, (owedBy.get(r.b2bPartnerId) ?? ZERO).plus(owed));
     }
     const names = new Map((await this.repository.partnerNames(top.map((t) => t.b2bPartnerId).filter((x): x is string => !!x))).map((p) => [p.id, p]));
@@ -46,7 +45,7 @@ export class B2BReportService {
       partners: Object.fromEntries(partners.map((p) => [p.status, p._count._all])),
       bookings: bookings.map((b) => ({ status: b.b2bStatus, count: b._count._all, travellers: b._sum.numberOfTraveller ?? 0, netPayable: d(b._sum.netPayable) })),
       money: {
-        collected: d(collected.in).minus(d(collected.out)), receivable, overdue: overdueAmount, overdueBookings: overdueCount,
+        collected: d(collected.in).minus(d(collected.out)), receivable,
         awaitingVerification: { count: pending._count._all, amount: d(pending._sum.amount) },
       },
       topPartners: top.map((t) => ({
@@ -114,11 +113,11 @@ export class B2BReportService {
     };
     const rows = await this.repository.bookingsForExport(where, EXPORT_LIMIT + 1);
     const truncated = rows.length > EXPORT_LIMIT;
-    const header = ['Booking', 'Created', 'Agency', 'Agency code', 'Package', 'Departure', 'Travellers', 'Lead', 'Client price', 'Markup', 'Commission', 'Net payable', 'Paid', 'Outstanding', 'Advance required', 'Advance due', 'Balance due', 'Booking status', 'Payment status'];
+    const header = ['Booking', 'Created', 'Agency', 'Agency code', 'Package', 'Departure', 'Travellers', 'Lead', 'Client price', 'Markup', 'Commission', 'Net payable', 'Paid', 'Outstanding', 'Booking status', 'Payment status'];
     const out = rows.slice(0, EXPORT_LIMIT).map((b) => [
       `#${b.bookingNumber}`, day(b.createdAt), b.b2bPartner?.legalName ?? '', b.b2bPartner?.partnerCode ?? '', b.package?.title ?? '', day(b.startDate), b.numberOfTraveller, b.fullName,
       d(b.totalPrice).toString(), d(b.agentMarkup).toString(), d(b.commissionAmount).toString(), d(b.netPayable).toString(), d(b.amountPaid).toString(), d(b.netPayable).minus(d(b.amountPaid)).toString(),
-      d(b.advanceRequired).toString(), day(b.advanceDueAt), day(b.balanceDueAt), b.b2bStatus, b.paymentStatus,
+      b.b2bStatus, b.paymentStatus,
     ]);
     return { csv: toCsv(header, out), truncated };
   }

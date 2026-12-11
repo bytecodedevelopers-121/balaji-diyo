@@ -238,6 +238,8 @@ export class B2BLedgerService {
       ...(dto.from || dto.to ? { createdAt: { ...(dto.from ? { gte: dto.from } : {}), ...(dto.to ? { lte: dto.to } : {}) } } : {}),
     };
     const { items, total } = await this.repository.listLedger(partnerId, where, pagination.skip, pagination.take);
-    return PaginationDto.create({ items, page: pagination.page, perPage: pagination.perPage, total });
+    const bookings = await this.repository.findLedgerBookings(items);
+    const withBooking = items.map((e) => ({ ...e, booking: (e.referenceType && e.referenceId ? bookings.get(`${e.referenceType}:${e.referenceId}`) : undefined) ?? null }));
+    return PaginationDto.create({ items: withBooking, page: pagination.page, perPage: pagination.perPage, total });
   }
 }

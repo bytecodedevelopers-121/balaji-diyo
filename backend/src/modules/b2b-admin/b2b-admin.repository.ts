@@ -1,4 +1,5 @@
-import { Prisma, PrismaClient, B2BPartnerStatus } from '@prisma/client';
+import { ensurePartnerRole } from '../b2b-common/b2b-permissions';
+import { Prisma, PrismaClient, B2BPartnerStatus, B2BUserRole } from '@prisma/client';
 import { buildAuditEntry } from '../b2b-common/b2b-audit';
 import { kycDocumentSelect, partnerDetailInclude, teamUserSelect } from '../b2b-common/b2b-partner.mapper';
 
@@ -9,7 +10,6 @@ export interface DecisionPlan {
 }
 
 const listInclude = {
-  tier: { select: { id: true, code: true, name: true } },
   kycDocuments: { select: { isVerified: true } },
   _count: { select: { users: true } },
 } as const satisfies Prisma.B2BPartnerInclude;
@@ -27,11 +27,8 @@ export class B2BAdminRepository {
     return this.prisma.b2BPartner.findFirst({ where: { taxOrRegNumber: n, deletedAt: null }, select: { id: true } });
   }
 
-  ensurePartnerRole() {
-    return this.prisma.role.upsert({
-      where: { name: 'B2B Partner' }, update: {},
-      create: { name: 'B2B Partner', description: 'B2B agency user (no internal permissions)', isSystem: true },
-    });
+  ensurePartnerRole(b2bRole: B2BUserRole = 'AGENCY_ADMIN') {
+    return ensurePartnerRole(this.prisma, b2bRole);
   }
 
   /** Staff-created agency: already approved (ACTIVE) with its first admin user and a one-time password-setup link. */
@@ -77,7 +74,7 @@ export class B2BAdminRepository {
   findPartnerCore(id: string) {
     return this.prisma.b2BPartner.findFirst({
       where: { id, deletedAt: null },
-      select: { id: true, status: true, tierId: true, currency: true, walletBalance: true, creditLimit: true, creditUsed: true, kycVerifiedAt: true },
+      select: { id: true, status: true, currency: true, walletBalance: true, creditLimit: true, creditUsed: true, kycVerifiedAt: true },
     });
   }
 
@@ -105,6 +102,26 @@ export class B2BAdminRepository {
     });
   }
 
+  addDocuments(
+    partnerId: string,
+    documents: { docType: string; fileUrl: string; fileName: string }[],
+    audit: (created: { id: string; docType: string }[]) => Prisma.ActivityLogUncheckedCreateInput,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      const created = await Promise.all(documents.map((d) => tx.b2BKycDocument.create({ data: { partnerId, ...d }, select: kycDocumentSelect })));
+      await tx.activityLog.create({ data: audit(created) });
+      return created;
+    });
+  }
+
+  updateDocument(docId: string, data: Prisma.B2BKycDocumentUncheckedUpdateInput, audit: Prisma.ActivityLogUncheckedCreateInput) {
+    return this.prisma.$transaction(async (tx) => {
+      const doc = await tx.b2BKycDocument.update({ where: { id: docId }, data, select: kycDocumentSelect });
+      await tx.activityLog.create({ data: audit });
+      return doc;
+    });
+  }
+
   // ── Decisions ─────────────────────────────────────────────────────────────
 
   /**
@@ -121,43 +138,6 @@ export class B2BAdminRepository {
       if (count === 0) return false;
       if (plan.audit.length > 0) await tx.activityLog.createMany({ data: plan.audit });
       return true;
-    });
-  }
-
-  // ── Tiers ─────────────────────────────────────────────────────────────────
-
-  listTiers(activeOnly: boolean) {
-    return this.prisma.b2BPartnerTier.findMany({
-      where: activeOnly ? { isActive: true } : {},
-      orderBy: [{ priorityOrder: 'asc' }, { createdAt: 'asc' }],
-      include: { _count: { select: { partners: true } } },
-    });
-  }
-
-  findTier(id: string) {
-    return this.prisma.b2BPartnerTier.findUnique({ where: { id } });
-  }
-
-  createTier(data: Prisma.B2BPartnerTierCreateInput, actorId: string) {
-    return this.prisma.$transaction(async (tx) => {
-      const tier = await tx.b2BPartnerTier.create({ data });
-      await tx.activityLog.create({
-        data: buildAuditEntry({ actorType: 'admin', actorId, action: 'tier.created', title: 'Partner tier created', category: 'b2b_tier', categoryId: tier.id, data: { code: tier.code } }),
-      });
-      return tier;
-    });
-  }
-
-  updateTier(id: string, data: Prisma.B2BPartnerTierUpdateInput, actorId: string) {
-    return this.prisma.$transaction(async (tx) => {
-      const tier = await tx.b2BPartnerTier.update({ where: { id }, data });
-      await tx.activityLog.create({
-        data: buildAuditEntry({
-          actorType: 'admin', actorId, action: 'tier.updated', title: 'Partner tier updated', category: 'b2b_tier', categoryId: id,
-          data: { changed: Object.keys(data) },
-        }),
-      });
-      return tier;
     });
   }
 }

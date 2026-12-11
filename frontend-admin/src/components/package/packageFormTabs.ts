@@ -14,6 +14,7 @@ export const PACKAGE_FORM_TABS = [
   { value: "facts", label: "Facts & Info" },
   { value: "gear", label: "Gear" },
   { value: "group-price", label: "Group Price" },
+  { value: "agent-price", label: "Agent B2B Price" },
 ];
 
 export const ITINERARY_TAB = "itinerary";
@@ -34,6 +35,7 @@ export const PACKAGE_ALL_TABS = [
   formTab("inclusion"),
   { value: AVAILABILITY_TAB, label: "Departures" },
   formTab("group-price"),
+  formTab("agent-price"),
   formTab("photos"),
   formTab("reviews"),
   formTab("facts"),

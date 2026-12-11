@@ -33,7 +33,7 @@ export class AuthController {
 
   login = async (req: Request, res: Response) => {
     const dto = LoginDto.parse(req.body);
-    const result = await this.authService.login(dto);
+    const result = await this.authService.login(dto, req.ip);
 
     res.cookie(REFRESH_TOKEN_COOKIE, result.refreshToken, refreshCookieOptions);
 

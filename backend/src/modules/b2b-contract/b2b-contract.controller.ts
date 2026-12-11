@@ -17,6 +17,11 @@ export class B2BContractController {
     SuccessResponseDto.paginated(res, { message: 'Contracts retrieved successfully', pagination, req });
   };
 
+  get = async (req: Request, res: Response) => {
+    const { id } = ContractParamsDto.parse(req.params);
+    SuccessResponseDto.send(res, { message: 'Contract retrieved successfully', data: await this.service.get(id), req });
+  };
+
   create = async (req: Request, res: Response) => {
     const data = await this.service.create(adminId(req), CreateContractDto.parse(req.body));
     SuccessResponseDto.created(res, { message: 'Contract created', data, req });

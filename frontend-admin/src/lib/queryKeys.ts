@@ -279,7 +279,6 @@ export const queryKeys = {
     team: ["b2b", "team"] as const,
     partners: (params?: object) => ["b2b", "partners", params] as const,
     partner: (id: string) => ["b2b", "partner", id] as const,
-    tiers: ["b2b", "tiers"] as const,
     catalog: (params?: object) => ["b2b", "catalog", params] as const,
     catalogPackage: (id: string) => ["b2b", "catalog", "package", id] as const,
     holds: (params?: object) => ["b2b", "holds", params] as const,

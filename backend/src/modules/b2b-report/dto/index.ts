@@ -19,7 +19,7 @@ export const BookingsExportQueryDto = z.object({
   partnerId: id.optional(),
   packageId: id.optional(),
   departureId: id.optional(),
-  status: z.enum(['PENDING_APPROVAL', 'PENDING_PAYMENT', 'CONFIRMED', 'AMENDMENT_REQUESTED', 'COMPLETED', 'CANCELLED', 'EXPIRED']).optional(),
+  status: z.enum(['PENDING_APPROVAL', 'CONFIRMED', 'AMENDMENT_REQUESTED', 'COMPLETED', 'CANCELLED']).optional(),
   paymentStatus: z.enum(['UNPAID', 'PARTIALLY_PAID', 'PAID', 'PARTIALLY_REFUNDED', 'REFUNDED']).optional(),
 });
 export type BookingsExportQueryDtoType = z.infer<typeof BookingsExportQueryDto>;

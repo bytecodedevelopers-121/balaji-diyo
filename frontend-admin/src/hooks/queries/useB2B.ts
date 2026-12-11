@@ -1,16 +1,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/queryKeys";
 import { useSafeMutation } from "@/hooks/useSafeMutation";
-import { b2bReportService, b2bPaymentProofService, b2bSettlementService, b2bSlaService, b2bAdminBookingService, b2bAdminService, b2bAllotmentService, b2bContractService, type Period, type PartnerListParams } from "@/services/b2b.service";
-import { departureService } from "@/services/departure.service";
-import type { PaymentStatus, ProofStatus, RecordSettlementInput, SlaPriority, SlaStatus, B2BTier, BookingStatus, ContractInput, FundingMethod, LedgerAdjustmentInput, PartnerDecisionInput } from "@/types/b2b";
-
-// Mutations here change wallet/holds/seats/SLA, so everything under the B2B key is refreshed afterwards.
-const useBookingMutation = <V, R>(fn: (v: V) => Promise<R>) => {
-  const qc = useQueryClient();
-  return useSafeMutation({ mutationFn: fn, onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.b2b.all }) });
-};
-
+import { b2bAdminService, b2bContractService, b2bKycService, b2bPartnerFinanceService, type PartnerListParams } from "@/services/b2b.service";
+import type { ContractInput, PartnerDecisionInput } from "@/types/b2b";
 
 export const useAdminPartners = (params?: PartnerListParams) =>
   useQuery({ queryKey: queryKeys.b2b.partners(params), queryFn: () => b2bAdminService.partners(params) });
@@ -27,6 +19,22 @@ export const useReviewKycDocument = (partnerId: string) => {
   });
 };
 
+export const useUploadKycDocuments = (partnerId: string) => {
+  const qc = useQueryClient();
+  return useSafeMutation({
+    mutationFn: (items: { docType: string; file: File }[]) => b2bKycService.upload(partnerId, items),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.b2b.all }),
+  });
+};
+
+export const useUpdateKycDocument = (partnerId: string) => {
+  const qc = useQueryClient();
+  return useSafeMutation({
+    mutationFn: ({ docId, ...data }: { docId: string; docType?: string; file?: File }) => b2bKycService.update(partnerId, docId, data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.b2b.all }),
+  });
+};
+
 export const usePartnerDecision = (partnerId: string) => {
   const qc = useQueryClient();
   return useSafeMutation({
@@ -35,9 +43,6 @@ export const usePartnerDecision = (partnerId: string) => {
   });
 };
 
-export const useAdminTiers = () =>
-  useQuery({ queryKey: queryKeys.b2b.tiers, queryFn: b2bAdminService.tiers });
-
 export const useIssuePasswordReset = () => useSafeMutation({ mutationFn: ({ partnerId, userId }: { partnerId: string; userId: string }) => b2bAdminService.issuePasswordReset(partnerId, userId) });
 
 export const useCreatePartner = () => {
@@ -45,114 +50,28 @@ export const useCreatePartner = () => {
   return useSafeMutation({ mutationFn: b2bAdminService.createPartner, onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.b2b.all }) });
 };
 
-export const useCreateTier = () => {
-  const qc = useQueryClient();
-  return useSafeMutation({
-    mutationFn: b2bAdminService.createTier,
-    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.b2b.tiers }),
-  });
-};
-
-export const useUpdateTier = () => {
-  const qc = useQueryClient();
-  return useSafeMutation({
-    mutationFn: ({ id, ...data }: { id: string } & Partial<B2BTier>) => b2bAdminService.updateTier(id, data),
-    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.b2b.tiers }),
-  });
-};
-
-// ── Phase 2 ─────────────────────────────────────────────────────────────────
-
-export const useContracts = (params?: { page?: number; perPage?: number; partnerId?: string; packageId?: string; isActive?: boolean }) =>
-  useQuery({ queryKey: queryKeys.b2b.contracts(params), queryFn: () => b2bContractService.list(params) });
-
-export const useSaveContract = () => {
-  const qc = useQueryClient();
-  return useSafeMutation({
-    mutationFn: ({ id, data }: { id?: string; data: ContractInput }) => {
-      if (id) {
-        const { partnerId: _p, packageId: _k, ...patch } = data;
-        void _p; void _k;
-        return b2bContractService.update(id, patch);
-      }
-      return b2bContractService.create(data);
-    },
-    onSuccess: () => qc.invalidateQueries({ queryKey: [...queryKeys.b2b.all, "contracts"] }),
-  });
-};
-
-export const useAllotments = (params?: { page?: number; perPage?: number; partnerId?: string; departureId?: string; packageId?: string }) =>
-  useQuery({ queryKey: queryKeys.b2b.allotments(params), queryFn: () => b2bAllotmentService.list(params) });
-
-export const useDeparturesForPackage = (packageId: string) =>
-  useQuery({
-    queryKey: queryKeys.b2b.departures(packageId),
-    queryFn: () => departureService.getAll({ packageId, perPage: 100 }),
-    enabled: !!packageId,
-  });
-
-export const useUpsertAllotment = () => {
-  const qc = useQueryClient();
-  return useSafeMutation({
-    mutationFn: b2bAllotmentService.upsert,
-    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.b2b.all }),
-  });
-};
-
-export const useSetCapacity = () => {
-  const qc = useQueryClient();
-  return useSafeMutation({
-    mutationFn: ({ departureId, ...data }: { departureId: string; totalSeats: number | null; cutoffHours?: number }) =>
-      b2bAllotmentService.setCapacity(departureId, data),
-    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.b2b.all }),
-  });
-};
-
-// ── Phase 3 ─────────────────────────────────────────────────────────────────
-
-export const useAdminBookings = (params?: { page?: number; perPage?: number; kind?: "BOOKING" | "CUSTOM"; status?: BookingStatus; paymentStatus?: PaymentStatus; overdue?: boolean; partnerId?: string; packageId?: string; departureId?: string; from?: string; to?: string; q?: string }) =>
-  useQuery({ queryKey: queryKeys.b2b.adminBookings(params), queryFn: () => b2bAdminBookingService.list(params) });
-
-export const useAdminBooking = (id: string | null) =>
-  useQuery({ queryKey: queryKeys.b2b.adminBooking(id ?? ""), queryFn: () => b2bAdminBookingService.get(id as string), enabled: !!id });
-
-export const useApproveBooking = () => useBookingMutation(({ id, ...d }: { id: string; note?: string; netPayable?: number; fundingMethod?: FundingMethod }) => b2bAdminBookingService.approve(id, d));
-export const useRequestChanges = () => useBookingMutation(({ id, message }: { id: string; message: string }) => b2bAdminBookingService.requestChanges(id, message));
-export const useRejectBooking = () => useBookingMutation(({ id, reason }: { id: string; reason: string }) => b2bAdminBookingService.reject(id, reason));
-export const useAdminCancelBooking = () => useBookingMutation(({ id, ...d }: { id: string; reason: string; penaltyAmount?: number }) => b2bAdminBookingService.cancel(id, d));
-export const useResolveAmendment = () => useBookingMutation(({ id, ...d }: { id: string; action: "APPROVE" | "REJECT"; note?: string }) => b2bAdminBookingService.resolveAmendment(id, d));
-
+// Read-only view of an agency's wallet and ledger (balance changes are made in the B2B portal).
 export const usePartnerWallet = (partnerId: string) =>
-  useQuery({ queryKey: queryKeys.b2b.partnerWallet(partnerId), queryFn: () => b2bAdminBookingService.partnerWallet(partnerId), enabled: !!partnerId });
+  useQuery({ queryKey: queryKeys.b2b.partnerWallet(partnerId), queryFn: () => b2bPartnerFinanceService.wallet(partnerId), enabled: !!partnerId });
 
 export const usePartnerLedger = (partnerId: string, params?: { page?: number; perPage?: number }) =>
-  useQuery({ queryKey: queryKeys.b2b.partnerLedger(partnerId, params), queryFn: () => b2bAdminBookingService.partnerLedger(partnerId, params), enabled: !!partnerId });
+  useQuery({ queryKey: queryKeys.b2b.partnerLedger(partnerId, params), queryFn: () => b2bPartnerFinanceService.ledger(partnerId, params), enabled: !!partnerId });
 
-export const useLedgerAdjustment = (partnerId: string) =>
-  useBookingMutation((d: LedgerAdjustmentInput) => b2bAdminBookingService.adjust(partnerId, d));
+export const usePackageContracts = (packageId: string) =>
+  useQuery({ queryKey: queryKeys.b2b.contracts({ packageId }), queryFn: () => b2bContractService.forPackage(packageId), enabled: !!packageId });
 
-// ── Phase 4 ─────────────────────────────────────────────────────────────────
+export const usePartnerContracts = (partnerId: string) =>
+  useQuery({ queryKey: queryKeys.b2b.contracts({ partnerId, active: true }), queryFn: () => b2bContractService.forPartner(partnerId), enabled: !!partnerId });
 
-export const useAdminPaymentProofs = (params?: { page?: number; perPage?: number; status?: ProofStatus; q?: string }) =>
-  useQuery({ queryKey: queryKeys.b2b.adminPaymentProofs(params), queryFn: () => b2bPaymentProofService.list(params), refetchInterval: 30_000 });
-export const useApprovePaymentProof = () => useBookingMutation(({ id, ...d }: { id: string; receivedAmount?: number; note?: string }) => b2bPaymentProofService.approve(id, d));
-export const useRejectPaymentProof = () => useBookingMutation(({ id, reason }: { id: string; reason: string }) => b2bPaymentProofService.reject(id, reason));
+export const useCreateContract = () => {
+  const qc = useQueryClient();
+  return useSafeMutation({ mutationFn: b2bContractService.create, onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.b2b.all }) });
+};
 
-export const useB2BOverview = (params?: { from?: string; to?: string }) =>
-  useQuery({ queryKey: ["b2b", "overview", params], queryFn: () => b2bReportService.overview(params), refetchInterval: 60_000 });
-export const useDepartureReport = (params?: { from?: string; to?: string; packageId?: string }) =>
-  useQuery({ queryKey: ["b2b", "departure-report", params], queryFn: () => b2bReportService.departures(params) });
-
-export const useAdminSettlements = (p: Period & { page?: number; perPage?: number }) =>
-  useQuery({ queryKey: queryKeys.b2b.adminSettlements(p), queryFn: () => b2bSettlementService.adminOverview(p) });
-
-export const useAdminPartnerSettlement = (partnerId: string | null, p: Period) =>
-  useQuery({ queryKey: queryKeys.b2b.adminSettlement(partnerId ?? "", p), queryFn: () => b2bSettlementService.adminPartner(partnerId as string, p), enabled: !!partnerId });
-
-export const useRecordSettlement = (partnerId: string) =>
-  useBookingMutation((d: RecordSettlementInput) => b2bSettlementService.record(partnerId, d));
-
-export const useAdminSlaTickets = (params?: { page?: number; perPage?: number; status?: SlaStatus; priority?: SlaPriority; partnerId?: string; overdue?: boolean }) =>
-  useQuery({ queryKey: queryKeys.b2b.adminSla(params), queryFn: () => b2bSlaService.adminList(params), refetchInterval: 30_000 });
-export const useUpdateSlaTicket = () =>
-  useBookingMutation(({ id, ...d }: { id: string; status?: "IN_PROGRESS" | "ESCALATED" | "RESOLVED"; priority?: SlaPriority; notes?: string; dueAt?: string }) => b2bSlaService.adminUpdate(id, d));
+export const useUpdateContract = () => {
+  const qc = useQueryClient();
+  return useSafeMutation({
+    mutationFn: ({ id, ...data }: { id: string } & Partial<ContractInput>) => b2bContractService.update(id, data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.b2b.all }),
+  });
+};

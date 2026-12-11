@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client';
+import { Prisma, PrismaClient } from '@prisma/client';
 import bcrypt from 'bcrypt';
 import { RegisterDtoType } from './dto/register.dto';
 
@@ -36,6 +36,10 @@ export class AuthRepository {
       where: { id: userId },
       data: { lastLoginAt: new Date() },
     });
+  }
+
+  async recordAuthEvent(entry: Prisma.ActivityLogUncheckedCreateInput) {
+    await this.prisma.activityLog.create({ data: entry });
   }
 
   async createUser(data: RegisterDtoType) {

@@ -1,7 +1,6 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { errorMessage, portal } from "../lib/api";
@@ -34,7 +33,7 @@ export function LoginForm() {
       <div className="mb-6 text-center">
         <Image src="/design/logo.png" alt="" width={56} height={56} className="mx-auto mb-3" />
         <h1 className="text-xl font-bold text-neutral-900">Partner sign in</h1>
-        <p className="mt-1 text-sm text-neutral-500">For travel agencies with a partner account.</p>
+        <p className="mt-1 text-sm text-neutral-500">For partner agencies and Balaji Diyo staff.</p>
       </div>
       <form onSubmit={submit} className="space-y-4" noValidate>
         {error && <Alert variant="error">{error}</Alert>}
@@ -43,7 +42,6 @@ export function LoginForm() {
         <Btn type="submit" loading={loading} disabled={!email || !password} className="w-full">Sign in</Btn>
         <p className="text-center text-xs text-neutral-500">Forgot your password? Ask your agency admin or our team to send you a reset link.</p>
       </form>
-      <p className="mt-5 text-center text-sm text-neutral-500">New agency? <Link href="/b2b/register" className="font-medium text-(--b2b-accent) hover:underline">Apply for a partner account</Link></p>
     </Card>
   );
 }

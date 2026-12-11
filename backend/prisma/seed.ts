@@ -163,9 +163,6 @@ const permissionsData = [
   { action: "create", subject: "b2b_partner", name: "create:b2b_partner" },
   { action: "read", subject: "b2b_partner", name: "read:b2b_partner" },
   { action: "update", subject: "b2b_partner", name: "update:b2b_partner" },
-  { action: "read", subject: "b2b_tier", name: "read:b2b_tier" },
-  { action: "create", subject: "b2b_tier", name: "create:b2b_tier" },
-  { action: "update", subject: "b2b_tier", name: "update:b2b_tier" },
   // B2B contracts & allotments (Phase 2)
   { action: "read", subject: "b2b_contract", name: "read:b2b_contract" },
   { action: "create", subject: "b2b_contract", name: "create:b2b_contract" },

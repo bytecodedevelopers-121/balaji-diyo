@@ -117,6 +117,7 @@ export interface PackageCoreFields {
   durationType: string;
   groupSize?: string | null;
   discount?: number | null;
+  b2bNetPrice?: number | null;
   maxAltitude?: string | null;
   geoLongitude?: string | null;
   geoLatitude?: string | null;
@@ -250,6 +251,7 @@ export class PackageRepository {
           durationType: data.durationType,
           groupSize: data.groupSize ?? null,
           discount: data.discount ?? null,
+          b2bNetPrice: data.b2bNetPrice ?? null,
           maxAltitude: data.maxAltitude ?? null,
           geoLongitude: data.geoLongitude ?? null,
           geoLatitude: data.geoLatitude ?? null,
@@ -352,6 +354,7 @@ export class PackageRepository {
           durationType: data.durationType,
           groupSize: data.groupSize,
           discount: data.discount,
+          b2bNetPrice: data.b2bNetPrice,
           maxAltitude: data.maxAltitude,
           geoLongitude: data.geoLongitude,
           geoLatitude: data.geoLatitude,

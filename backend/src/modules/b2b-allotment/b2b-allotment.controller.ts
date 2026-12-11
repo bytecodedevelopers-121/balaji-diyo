@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
 import { B2BAllotmentService } from './b2b-allotment.service';
-import { UpsertAllotmentDto, ListAllotmentsQueryDto, SetCapacityDto, DepartureParamsDto } from './dto';
+import { UpsertAllotmentDto, ListAllotmentsQueryDto, SetCapacityDto, DepartureParamsDto, AllotmentParamsDto } from './dto';
 import { SuccessResponseDto } from '../../common/dto/success-response.dto';
 import { ApiError } from '../../common/exceptions/api-error';
 
@@ -15,6 +15,11 @@ export class B2BAllotmentController {
   list = async (req: Request, res: Response) => {
     const pagination = await this.service.list(ListAllotmentsQueryDto.parse(req.query));
     SuccessResponseDto.paginated(res, { message: 'Allotments retrieved successfully', pagination, req });
+  };
+
+  get = async (req: Request, res: Response) => {
+    const { id } = AllotmentParamsDto.parse(req.params);
+    SuccessResponseDto.send(res, { message: 'Allotment retrieved successfully', data: await this.service.get(id), req });
   };
 
   upsert = async (req: Request, res: Response) => {

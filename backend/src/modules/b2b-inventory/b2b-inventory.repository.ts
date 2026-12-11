@@ -46,13 +46,6 @@ export class InventoryTx {
       FROM b2b_inventory_allotments WHERE "departureId" = ${departureId} ORDER BY id FOR UPDATE`;
   }
 
-  findPartnerTier(partnerId: string) {
-    return this.tx.b2BPartner.findFirst({
-      where: { id: partnerId, deletedAt: null },
-      select: { status: true, tier: { select: { holdDurationMinutes: true } } },
-    });
-  }
-
   async findActiveContracts(partnerId: string, packageId: string) {
     const rows = await this.tx.b2BPartnerContract.findMany({ where: { partnerId, packageId, isActive: true } });
     return rows.map(toContractData);
@@ -170,6 +163,10 @@ export class B2BInventoryRepository {
 
   findHold(partnerId: string, id: string) {
     return this.prisma.b2BInventoryHold.findFirst({ where: { id, partnerId }, include: holdInclude });
+  }
+
+  findAllotmentById(id: string) {
+    return this.prisma.b2BInventoryAllotment.findUnique({ where: { id }, include: allotmentInclude });
   }
 
   async listAllotments(where: Prisma.B2BInventoryAllotmentWhereInput, skip: number, take: number) {

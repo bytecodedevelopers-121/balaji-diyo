@@ -7,7 +7,7 @@ It runs on your normal local database and dev servers. For setup, see [B2B_TESTI
 
 ## Ground rules
 
-1. **Only system configuration is seeded.** That means permissions, the Super Admin, the staff roles (`npx prisma db seed`) and the four partner tiers with the "B2B Partner" role (`npm run seed:b2b-tiers`). Production gets exactly these too. **Do not run `seed:b2b-demo`.**
+1. **Only system configuration is seeded.** That means permissions, the Super Admin, the staff roles (`npx prisma db seed`) and the agency roles (`npm run seed:b2b-roles`). Production gets exactly these too. **Do not run `seed:b2b-demo`.**
 2. **Ignore the demo records already in your database:** the agencies coded `DEMO-…`, the `@…example` users and "Demo Package — 5 Day Himalayan Journey". Don't sign in as them or book them.
 3. **Use email addresses you can open** (Gmail `+` aliases work: `you+agency1@gmail.com`). To receive the setup links, password-reset links and alerts, fill in `SMTP_*` in `backend/.env`. Without SMTP they are only shown on screen, which still works.
 4. **One browser profile per person** (or a normal window plus an incognito window), so staff and agency sessions don't log each other out.
@@ -31,7 +31,7 @@ It runs on your normal local database and dev servers. For setup, see [B2B_TESTI
 
 - [ ] Change the Super Admin password (**Profile**).
 - [ ] **Users → Create**: the finance user with role **B2B Finance** and the operations user with role **B2B Operations**. Sign in as each once and confirm they only see their B2B screens (requirements §2).
-- [ ] **B2B Partners → Tiers**: review Bronze/Silver/Gold/Strategic. Set the commission, credit limit, hold time and advance policy you actually want (§5).
+- [ ] Review the booking rules in `backend/src/modules/b2b-common/b2b.constants.ts` (`B2B_RULES`): hold time, advance %, balance-due days, advance window, SLA hours.
 
 ## Phase 2: Products (Super Admin or Operations)
 
@@ -51,11 +51,11 @@ Create the real trips. The document centres on **Muktinath Darshan** and **Kaila
 **Agency A registers itself**
 - [ ] Public site → **Partner with us** → register at `/b2b/register`: business name, contact person, address, phone, email, registration number and a real KYC document (PDF or photo).
 - [ ] As Agency A: you can sign in but only see the *Pending KYC* dashboard.
-- [ ] Super Admin → **Partners & KYC** → open Agency A → view the document → **Verify** → tier **Silver** → **Approve & Activate**.
+- [ ] Super Admin → **Partners** → open Agency A → view the document → **Verify** → **Approve & Activate**.
 - [ ] Agency A reloads: Catalog, Bookings, Wallet and the other sections appear.
 
 **Agency B is created by staff**
-- [ ] Super Admin → **Create agency**: tier **Gold**, a credit limit, and an admin email you control.
+- [ ] Super Admin → **Create agency**: a credit limit and an admin email you control.
 - [ ] Open the one-time setup link (on screen or by email), set the password and sign in.
 
 **Lifecycle**
@@ -70,7 +70,7 @@ Create the real trips. The document centres on **Muktinath Darshan** and **Kaila
 
 ## Phase 5: Partner pricing (§5)
 
-- [ ] Agency A (Silver) and Agency B (Gold) each open the same package. Each sees their own tier price, and both differ from the public price.
+- [ ] Agency A (with its own agent price) and Agency B (without) each open the same package. A sees its own price, B sees the package's all-agents price, and both differ from the public price.
 - [ ] Super Admin → **Contracts**: give Agency B a special NET price on Kailash, valid from today. Agency B's quote changes; Agency A's does not.
 - [ ] Edit that contract price, then check Agency B sees the new figure.
 - [ ] **Activity log** shows who changed the contract and when.

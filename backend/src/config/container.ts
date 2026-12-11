@@ -24,6 +24,9 @@ import { B2BAllotmentService } from '../modules/b2b-allotment/b2b-allotment.serv
 import { B2BAllotmentController } from '../modules/b2b-allotment/b2b-allotment.controller';
 import { B2BFinanceRepository } from '../modules/b2b-finance/b2b-finance.repository';
 import { B2BLedgerService } from '../modules/b2b-ledger/b2b-ledger.service';
+import { B2BAuditLogRepository } from '../modules/b2b-audit-log/b2b-audit-log.repository';
+import { B2BAuditLogService } from '../modules/b2b-audit-log/b2b-audit-log.service';
+import { B2BAuditLogController } from '../modules/b2b-audit-log/b2b-audit-log.controller';
 import { B2BAccountService } from '../modules/b2b-account/b2b-account.service';
 import { B2BAccountController } from '../modules/b2b-account/b2b-account.controller';
 import { B2BReportRepository } from '../modules/b2b-report/b2b-report.repository';
@@ -39,12 +42,6 @@ import { B2BWalletService } from '../modules/b2b-ledger/b2b-wallet.service';
 import { B2BWalletController, B2BLedgerAdminController } from '../modules/b2b-ledger/b2b-ledger.controller';
 import { B2BBookingService } from '../modules/b2b-booking/b2b-booking.service';
 import { B2BBookingController, B2BBookingAdminController } from '../modules/b2b-booking/b2b-booking.controller';
-import { B2BIntegrationRepository } from '../modules/b2b-integration/b2b-integration.repository';
-import { B2BIntegrationService } from '../modules/b2b-integration/b2b-integration.service';
-import { B2BDeveloperController } from '../modules/b2b-integration/b2b-integration.controller';
-import { WebhookDispatcher } from '../modules/b2b-integration/webhook-dispatcher';
-import { SlidingWindowLimiter } from '../modules/b2b-integration/rate-window';
-import { createApiKeyGuard } from '../modules/b2b-integration/api-key.guard';
 import { B2BSlaService } from '../modules/b2b-sla/b2b-sla.service';
 import { B2BSlaController } from '../modules/b2b-sla/b2b-sla.controller';
 import { B2BSettlementRepository } from '../modules/b2b-settlement/b2b-settlement.repository';
@@ -383,26 +380,21 @@ const b2bLedgerService = new B2BLedgerService(b2bFinanceRepository);
 // Constructing the wallet service registers its idempotent "top-up payment succeeded" listener on paymentService.
 export const b2bWalletController = new B2BWalletController(new B2BWalletService(b2bLedgerService, b2bFinanceRepository, paymentService));
 export const b2bLedgerAdminController = new B2BLedgerAdminController(b2bLedgerService);
-// Webhook outbox sender + API-key limiter (Phase 4). Declared before the booking service, which wakes the sender after commits.
-const b2bIntegrationRepository = new B2BIntegrationRepository(prisma);
-export const apiKeyLimiter = new SlidingWindowLimiter();
-export const webhookDispatcher = new WebhookDispatcher(b2bIntegrationRepository, (err) => console.error('❌ Webhook dispatch failed:', err));
 const travellerDocStorage = new KycStorage('b2b-traveller-docs');
-export const b2bBookingService = new B2BBookingService(b2bFinanceRepository, b2bLedgerService, webhookDispatcher, travellerDocStorage);
+export const b2bBookingService = new B2BBookingService(b2bFinanceRepository, b2bLedgerService, travellerDocStorage);
 // Manual payment proofs: receipts live in their own private folder, apart from KYC documents.
 export const b2bPaymentProofController = new B2BPaymentProofController(
   new B2BPaymentProofService(new B2BPaymentProofRepository(prisma), b2bFinanceRepository, b2bLedgerService, new KycStorage('b2b-payment-proofs'), b2bBookingService),
 );
 export const b2bTravellerController = new B2BTravellerController(new B2BTravellerService(new B2BTravellerRepository(prisma), b2bFinanceRepository, travellerDocStorage));
 export const b2bReportController = new B2BReportController(new B2BReportService(new B2BReportRepository(prisma)));
+export const b2bAuditLogController = new B2BAuditLogController(new B2BAuditLogService(new B2BAuditLogRepository(prisma)));
 export const b2bAccountController = new B2BAccountController(new B2BAccountService(prisma));
 export const b2bBookingController = new B2BBookingController(b2bBookingService);
 export const b2bBookingAdminController = new B2BBookingAdminController(b2bBookingService);
 
 // ─── B2B Phase 4: developer portal, API v1, SLA, settlements ──────────────────
-export const apiKeyAuth = createApiKeyGuard(b2bIntegrationRepository, apiKeyLimiter);
-export const b2bDeveloperController = new B2BDeveloperController(new B2BIntegrationService(b2bIntegrationRepository, webhookDispatcher, apiKeyLimiter));
-export const b2bSlaService = new B2BSlaService(b2bFinanceRepository, webhookDispatcher);
+export const b2bSlaService = new B2BSlaService(b2bFinanceRepository);
 export const b2bSlaController = new B2BSlaController(b2bSlaService);
 const b2bSettlementService = new B2BSettlementService(new B2BSettlementRepository(prisma), b2bFinanceRepository, b2bLedgerService);
 export const b2bSettlementController = new B2BSettlementController(b2bSettlementService);

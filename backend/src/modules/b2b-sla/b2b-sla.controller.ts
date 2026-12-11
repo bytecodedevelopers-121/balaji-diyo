@@ -14,6 +14,11 @@ export class B2BSlaController {
     SuccessResponseDto.paginated(res, { message: 'SLA tickets retrieved', pagination, req });
   };
 
+  getMine = async (req: Request, res: Response) => {
+    const { partnerId } = partnerScope(req.user);
+    SuccessResponseDto.send(res, { message: 'SLA ticket retrieved', data: await this.service.getForPartner(partnerId, SlaParamsDto.parse(req.params).id), req });
+  };
+
   listAdmin = async (req: Request, res: Response) => {
     const pagination = await this.service.listForAdmin(ListSlaQueryDto.parse(req.query));
     SuccessResponseDto.paginated(res, { message: 'SLA tickets retrieved', pagination, req });

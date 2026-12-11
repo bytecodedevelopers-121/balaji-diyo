@@ -13,6 +13,14 @@ export class ActivityLogController {
     SuccessResponseDto.send(res, { message: 'Activity logs retrieved successfully', data: result, req });
   };
 
+  exportCsv = async (req: Request, res: Response) => {
+    const csv = await this.service.exportCsv(GetActivityLogsDto.parse(req.query));
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="audit-log-${new Date().toISOString().slice(0, 10)}.csv"`);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.send(csv);
+  };
+
   findById = async (req: Request, res: Response) => {
     const result = await this.service.findById(req.params.id as string);
 

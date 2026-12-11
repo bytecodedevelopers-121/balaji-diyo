@@ -67,6 +67,12 @@ export class B2BContractService {
     return PaginationDto.create({ items, page: pagination.page, perPage: pagination.perPage, total });
   }
 
+  async get(id: string) {
+    const contract = await this.repository.findOne(id);
+    if (!contract) throw new ApiError(404, 'Contract not found');
+    return contract;
+  }
+
   async create(adminId: string, dto: CreateContractDtoType) {
     const [partner, pkg] = await Promise.all([this.repository.findPartner(dto.partnerId), this.repository.findPackage(dto.packageId)]);
     if (!partner) throw new ApiError(404, 'Partner not found');

@@ -4,17 +4,17 @@ import { toContractData } from '../b2b-common/b2b-inputs';
 export class B2BPricingRepository {
   constructor(private prisma: PrismaClient) {}
 
-  findPartnerWithTier(partnerId: string) {
+  findPartner(partnerId: string) {
     return this.prisma.b2BPartner.findFirst({
       where: { id: partnerId, deletedAt: null },
-      select: { id: true, status: true, currency: true, tier: { select: { defaultRateType: true, defaultCommissionPct: true, holdDurationMinutes: true, advancePct: true, balanceDueDays: true, advanceWindowHours: true } } },
+      select: { id: true, status: true, currency: true },
     });
   }
 
   findPackage(id: string) {
     return this.prisma.package.findFirst({
       where: { id, isActive: true, deletedAt: null },
-      select: { id: true, title: true, price: true, discount: true },
+      select: { id: true, title: true, price: true, discount: true, b2bNetPrice: true },
     });
   }
 

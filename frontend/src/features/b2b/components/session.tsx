@@ -8,7 +8,11 @@ import type { B2BPartnerStatus, B2BUserRole } from "../types";
 export interface PortalUser {
   userId: string;
   email: string;
-  b2bPartnerId: string;
+  /** null for internal staff signed in to the portal. */
+  b2bPartnerId: string | null;
+  isSuperAdmin?: boolean;
+  /** `action:subject` permissions from the user's DB role (staff or agency). */
+  permissions: string[];
   b2bRole: B2BUserRole | null;
   b2bPartnerStatus: B2BPartnerStatus | null;
 }
@@ -29,5 +33,10 @@ export function usePortalUser(): PortalUser {
   return u;
 }
 
-export const useIsPartnerAdmin = () => usePortalUser().b2bRole === "AGENCY_ADMIN";
-export const useCanBook = () => { const r = usePortalUser().b2bRole; return r === "AGENCY_ADMIN" || r === "BOOKING_AGENT"; };
+export const isStaffUser = (u: PortalUser): boolean => !u.b2bPartnerId;
+export const userCan = (u: PortalUser, permission: string): boolean => !!u.isSuperAdmin || u.permissions.includes(permission);
+/** True when the signed-in user holds the permission (super admins hold all). */
+export const useCan = (permission: string): boolean => userCan(usePortalUser(), permission);
+export const useIsStaff = (): boolean => isStaffUser(usePortalUser());
+export const useIsPartnerAdmin = () => useCan("read:portal_team");
+export const useCanBook = () => useCan("create:portal_booking");

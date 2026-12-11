@@ -12,6 +12,8 @@ const ROLE: Record<B2BUserRole, { label: string; variant: BadgeVariant }> = {
   AGENCY_ADMIN: { label: "Agency Admin", variant: "purple" },
   BOOKING_AGENT: { label: "Booking Agent", variant: "blue" },
   FINANCE_MANAGER: { label: "Finance Manager", variant: "teal" },
+  SALES_MARKETING: { label: "Sales & Marketing", variant: "orange" },
+  TOUR_OPERATOR: { label: "Tour Operator", variant: "gray" },
 };
 
 export function PartnerStatusBadge({ status }: { status: B2BPartnerStatus }) {
@@ -26,15 +28,11 @@ export function RoleBadge({ role }: { role: B2BUserRole | null }) {
 }
 
 const BOOKING_STATUS: Record<BookingStatus, { label: string; variant: BadgeVariant }> = {
-  DRAFT: { label: "Draft", variant: "gray" },
-  HELD: { label: "Held", variant: "blue" },
   PENDING_APPROVAL: { label: "Pending approval", variant: "yellow" },
   CHANGES_REQUESTED: { label: "Changes requested", variant: "orange" },
-  PENDING_PAYMENT: { label: "Awaiting advance", variant: "yellow" },
   CONFIRMED: { label: "Confirmed", variant: "green" },
   AMENDMENT_REQUESTED: { label: "Amendment requested", variant: "orange" },
   CANCELLED: { label: "Cancelled", variant: "red" },
-  EXPIRED: { label: "Expired", variant: "gray" },
   COMPLETED: { label: "Completed", variant: "blue" },
 };
 
@@ -51,9 +49,8 @@ const PAYMENT_STATUS: Record<PaymentStatus, { label: string; variant: BadgeVaria
   REFUNDED: { label: "Refunded", variant: "purple" },
 };
 
-/** Money status, kept apart from the booking status. `overdue` replaces an unpaid/part-paid label. */
-export function PaymentStatusBadge({ status, overdue }: { status: PaymentStatus | null; overdue?: boolean }) {
-  if (overdue) return <Badge label="Overdue" variant="red" />;
+/** Money status, kept apart from the booking status. */
+export function PaymentStatusBadge({ status }: { status: PaymentStatus | null }) {
   if (!status) return <span className="text-gray-400">—</span>;
   const s = PAYMENT_STATUS[status];
   return <Badge label={s.label} variant={s.variant} />;

@@ -88,9 +88,9 @@ function Invoice({ b, p }: { b: B2BBooking; p: MyPartner }) {
             {(b.payments ?? []).map((x) => <tr key={x.id} className="border-b border-neutral-100"><td className="py-1.5">{formatDate(x.createdAt)}</td><td className="font-mono text-xs">{x.receiptNo}</td><td>{x.source === "MANUAL" ? "Bank transfer" : x.source === "WALLET" ? "Wallet" : "Credit line"}{x.direction === "OUT" ? " (refund)" : ""}</td><td className="text-right">{x.direction === "OUT" ? "−" : ""}{formatMoney(x.amount, x.currency)}</td></tr>)}
           </tbody></table>
         )}
-        <dl className="mt-2"><Field label="Total paid" value={formatMoney(b.amountPaid)} /><Field label="Balance due" value={<span className="text-base">{formatMoney(b.outstanding)}</span>} />{b.balanceDueAt && Number(b.outstanding) > 0 && <Field label="Due by" value={formatDate(b.balanceDueAt)} />}</dl>
+        <dl className="mt-2"><Field label="Total paid" value={formatMoney(b.amountPaid)} /><Field label="Balance due" value={<span className="text-base">{formatMoney(b.outstanding)}</span>} /></dl>
       </section>
-      <p className={`mt-6 inline-block rounded border-2 px-3 py-1 text-sm font-bold uppercase tracking-wide ${b.paymentStatus === "PAID" ? "border-green-600 text-green-700" : "border-amber-500 text-amber-700"}`}>{b.paymentStatus === "PAID" ? "Paid in full" : b.overdue ? "Overdue" : "Payment pending"}</p>
+      <p className={`mt-6 inline-block rounded border-2 px-3 py-1 text-sm font-bold uppercase tracking-wide ${b.paymentStatus === "PAID" ? "border-green-600 text-green-700" : "border-amber-500 text-amber-700"}`}>{b.paymentStatus === "PAID" ? "Paid in full" : "Payment pending"}</p>
     </Sheet>
   );
 }

@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { B2B_OPS_URL } from "@/lib/partnerPortal";
 import { Alert } from "@/components/ui/Alert";
-import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { PageModal as Modal } from "@/components/ui/PageModal";
@@ -12,7 +12,7 @@ import { DataTable, type DataTableColumn } from "@/components/table/DataTable";
 import { Pagination } from "@/components/table/Pagination";
 import { SearchInput } from "@/components/table/SearchInput";
 import { PartnerStatusBadge } from "@/components/b2b/b2b-ui";
-import { useAdminPartners, useAdminTiers, useCreatePartner } from "@/hooks/queries/useB2B";
+import { useAdminPartners, useCreatePartner } from "@/hooks/queries/useB2B";
 import { usePermission } from "@/hooks/usePermission";
 import { getDetailedErrorMessage, getErrorMessage } from "@/lib/apiError";
 import { formatDate } from "@/lib/formatDate";
@@ -29,20 +29,18 @@ const STATUS_OPTIONS: { value: B2BPartnerStatus; label: string }[] = [
 
 function CreateDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (id: string) => void }) {
   const create = useCreatePartner();
-  const { data: tiers } = useAdminTiers();
-  const [f, setF] = useState({ legalName: "", tradeName: "", email: "", phone: "", country: "", city: "", taxOrRegNumber: "", tierId: "", creditLimit: "", adminFirstName: "", adminLastName: "", adminEmail: "" });
+  const [f, setF] = useState({ legalName: "", tradeName: "", email: "", phone: "", country: "", city: "", taxOrRegNumber: "", creditLimit: "", adminFirstName: "", adminLastName: "", adminEmail: "" });
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<{ link: string; email: string; id: string } | null>(null);
   const set = (k: keyof typeof f, v: string) => setF((s) => ({ ...s, [k]: v }));
-  const tierOptions = (tiers?.data ?? []).filter((t) => t.isActive).map((t) => ({ value: t.id, label: t.name }));
 
   const submit = () => {
     setError(null);
-    const req = [f.legalName, f.email, f.country, f.tierId, f.adminFirstName, f.adminLastName, f.adminEmail];
-    if (req.some((v) => !v.trim())) return setError("Fill in the agency name, email, country, tier and the first admin's name and email.");
+    const req = [f.legalName, f.email, f.country, f.adminFirstName, f.adminLastName, f.adminEmail];
+    if (req.some((v) => !v.trim())) return setError("Fill in the agency name, email, country and the first admin's name and email.");
     const opt = (v: string) => (v.trim() ? v.trim() : undefined);
     create.mutate(
-      { legalName: f.legalName.trim(), email: f.email.trim(), country: f.country.trim(), tierId: f.tierId, adminFirstName: f.adminFirstName.trim(), adminLastName: f.adminLastName.trim(), adminEmail: f.adminEmail.trim(),
+      { legalName: f.legalName.trim(), email: f.email.trim(), country: f.country.trim(), adminFirstName: f.adminFirstName.trim(), adminLastName: f.adminLastName.trim(), adminEmail: f.adminEmail.trim(),
         tradeName: opt(f.tradeName), phone: opt(f.phone), city: opt(f.city), taxOrRegNumber: opt(f.taxOrRegNumber), ...(f.creditLimit.trim() ? { creditLimit: Number(f.creditLimit) } : {}) },
       { onSuccess: (r) => setDone({ link: r.data.setupLink, email: r.data.user.email, id: r.data.partner.id }), onError: (e) => setError(getDetailedErrorMessage(e)) },
     );
@@ -69,8 +67,7 @@ function CreateDialog({ onClose, onCreated }: { onClose: () => void; onCreated: 
             <Input label="Country" required value={f.country} onChange={(e) => set("country", e.target.value)} />
             <Input label="City" value={f.city} onChange={(e) => set("city", e.target.value)} />
             <Input label="Tax / registration no." value={f.taxOrRegNumber} onChange={(e) => set("taxOrRegNumber", e.target.value)} />
-            <Select label="Tier" required value={f.tierId} placeholder="Choose a tier" options={tierOptions} onChange={(e) => set("tierId", e.target.value)} />
-            <Input label="Credit limit (USD)" type="number" min={0} step="0.01" value={f.creditLimit} onChange={(e) => set("creditLimit", e.target.value)} hint="Blank = the tier's default" />
+            <Input label="Credit limit (USD)" type="number" min={0} step="0.01" value={f.creditLimit} onChange={(e) => set("creditLimit", e.target.value)} hint="Blank = 0" />
           </div>
           <p className="pt-1 text-sm font-medium text-gray-900">First agency admin</p>
           <div className="grid gap-3 sm:grid-cols-3">
@@ -84,22 +81,20 @@ function CreateDialog({ onClose, onCreated }: { onClose: () => void; onCreated: 
   );
 }
 
-/** Partner queue — defaults to the KYC review backlog. */
+/** Partner list — all statuses; filter by status to see pending applications. */
 export default function B2BPartnersPage() {
   const navigate = useNavigate();
   const [page, setPage] = useState(1);
   const [q, setQ] = useState("");
-  const [status, setStatus] = useState<B2BPartnerStatus | "">("PENDING_KYC");
-  const [tierId, setTierId] = useState("");
+  const [status, setStatus] = useState<B2BPartnerStatus | "">("");
   const [creating, setCreating] = useState(false);
   const canCreate = usePermission("create:b2b_partner");
 
   useEffect(() => { document.title = `B2B Partners | ${COMPANY_INFO.name} Admin`; }, []);
 
   const { data, isLoading, isError, error, isFetching, refetch } = useAdminPartners({
-    page, perPage: 15, q: q || undefined, status: status || undefined, tierId: tierId || undefined,
+    page, perPage: 15, q: q || undefined, status: status || undefined,
   });
-  const { data: tiers } = useAdminTiers();
   const items = data?.data.items ?? [];
   const meta = data?.data.meta;
 
@@ -108,7 +103,6 @@ export default function B2BPartnersPage() {
       <div><p className="font-medium text-gray-900">{p.legalName}</p><p className="text-xs text-gray-500">{p.partnerCode} · {p.email}</p></div>
     ) },
     { key: "country", header: "Country", render: (p) => p.country },
-    { key: "tier", header: "Tier", render: (p) => <Badge label={p.tier.name} variant="indigo" /> },
     { key: "status", header: "Status", render: (p) => <PartnerStatusBadge status={p.status} /> },
     { key: "kyc", header: "KYC docs", render: (p) => <span className="text-gray-700">{p.kyc.verified}/{p.kyc.total} verified</span> },
     { key: "users", header: "Users", render: (p) => p._count.users },
@@ -117,12 +111,11 @@ export default function B2BPartnersPage() {
 
   return (
     <div>
-      <PageHeader title="B2B Partners" action={<div className="flex items-center gap-2">{canCreate && <Button size="sm" onClick={() => setCreating(true)}>Create agency</Button>}<RefreshButton isFetching={isFetching} onRefresh={refetch} /></div>} />
+      <PageHeader title="B2B Partners" action={<div className="flex items-center gap-2"><a href={B2B_OPS_URL} target="_blank" rel="noreferrer" className="text-sm font-medium text-blue-700 hover:underline">Bookings, finance &amp; operations → B2B portal</a>{canCreate && <Button size="sm" onClick={() => setCreating(true)}>Create agency</Button>}<RefreshButton isFetching={isFetching} onRefresh={refetch} /></div>} />
       {creating && <CreateDialog onClose={() => setCreating(false)} onCreated={(id) => navigate(`/b2b/partners/${id}`)} />}
-      <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_200px_200px]">
+      <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_200px]">
         <SearchInput value={q} onChange={(v) => { setQ(v); setPage(1); }} placeholder="Search name, code, email, tax no…" />
         <Select aria-label="Status" value={status} placeholder="All statuses" options={STATUS_OPTIONS} onChange={(e) => { setStatus(e.target.value as B2BPartnerStatus | ""); setPage(1); }} />
-        <Select aria-label="Tier" value={tierId} placeholder="All tiers" options={(tiers?.data ?? []).map((t) => ({ value: t.id, label: t.name }))} onChange={(e) => { setTierId(e.target.value); setPage(1); }} />
       </div>
       {isError && <div className="mb-4"><Alert variant="error" message={getErrorMessage(error)} /></div>}
       <DataTable columns={columns} data={items} isLoading={isLoading} emptyMessage="No partners match these filters" onRowClick={(p) => navigate(PATHS.B2B_PARTNER_DETAIL(p.id))} />
