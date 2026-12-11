@@ -45,7 +45,7 @@ export interface BookingPayment {
 
 export interface Booking {
   id: string;
-  /** Auto-incrementing number backing the customer-facing "BA-<number>"
+  /** Auto-incrementing number backing the customer-facing "<package title>-<number>"
    *  code (2026-09-07 direct client request) — format it with that
    *  prefix wherever it's shown; the raw number is what's stored. */
   bookingNumber: number;

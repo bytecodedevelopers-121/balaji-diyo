@@ -1,0 +1,30 @@
+//- Sent to the customer (and the admin, same content) as soon as a booking is submitted.
+extends layout
+
+block content
+  +heading('Booking received — thank you!')
+  +paragraph
+    | Namaste #{booking.fullName},
+  +paragraph
+    | Thank you for booking
+    strong= tripTitle
+    |  with us. We have received your booking and our team will contact you shortly to confirm the details.
+  +highlight('Your booking code', bookingCode)
+  +paragraph
+    | Please quote this code in any correspondence with us about this booking.
+  +details([
+    ['Trip', tripTitle],
+    ['Travel dates', startDate + ' – ' + endDate],
+    ['Travellers', String(booking.numberOfTraveller)],
+    ['Lead traveller', booking.fullName],
+    ['Email', booking.email],
+    ['Phone', phone],
+    ['Nationality', booking.nationality],
+    ['Pickup details', booking.pickupDetails],
+    ['Total trip price', totalPrice],
+    ['Payment option', paymentOption],
+  ])
+  +paragraph
+    | If you chose to pay online, you will receive a separate email once your payment is confirmed.
+  +paragraph
+    | Have a question? Just reply to this email or call us — we are happy to help.

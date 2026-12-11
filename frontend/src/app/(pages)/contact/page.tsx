@@ -5,6 +5,7 @@ import { Icon, PageHero } from "@/design/components/ui";
 import { getSiteSettings } from "@/features/site-settings/api/get-site-settings";
 import { buildMetadata } from "@/lib/seo/metadata";
 import { Reveal } from "@/design/components/Reveal";
+import { SocialIcons } from "@/design/components/SocialIcons";
 
 export const metadata: Metadata = buildMetadata({ title: "Contact Us", description: "Reach our Kathmandu, Pokhara and Varanasi offices.", path: "/contact" });
 
@@ -39,9 +40,7 @@ export default async function ContactPage() {
               ))}
               <div className="panel" style={{ padding: 20 }}>
                 <b>Follow us</b>
-                <p style={{ display: "flex", gap: 14, flexWrap: "wrap", marginTop: 8 }}>
-                  {socialLinks.map((s) => <a key={s.label} href={s.href} target="_blank" rel="noopener noreferrer">{s.label}</a>)}
-                </p>
+                <SocialIcons links={socialLinks} />
               </div>
             </Reveal>
           </div>

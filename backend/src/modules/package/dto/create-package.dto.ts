@@ -96,6 +96,7 @@ export const CreatePackageDto = z.object({
   additionalField2: z.string().optional(),
   isFeatured: z.boolean().optional(),
   isPopular: z.boolean().optional(),
+  showPrice: z.boolean().optional(),
   isActive: z.boolean().optional(),
   // Admin-editable "Published" date shown on the Packages list — see the
   // matching comment on the Prisma field. Accepts an ISO date/datetime

@@ -61,8 +61,16 @@ export const NAV_ITEMS: NavItem[] = [
     section: "main",
     children: [
       { label: "All Blogs", path: PATHS.BLOGS, permission: "read:blog" },
-      { label: "Create Blog", path: PATHS.BLOG_CREATE, permission: "create:blog" },
-      { label: "Blog Authors", path: PATHS.BLOG_AUTHORS, permission: "read:blog" },
+      {
+        label: "Create Blog",
+        path: PATHS.BLOG_CREATE,
+        permission: "create:blog",
+      },
+      {
+        label: "Blog Authors",
+        path: PATHS.BLOG_AUTHORS,
+        permission: "read:blog",
+      },
     ],
   },
   {
@@ -73,7 +81,11 @@ export const NAV_ITEMS: NavItem[] = [
     section: "main",
     children: [
       { label: "All Pages", path: PATHS.PAGES, permission: "read:page" },
-      { label: "Create Page", path: PATHS.PAGE_CREATE, permission: "create:page" },
+      {
+        label: "Create Page",
+        path: PATHS.PAGE_CREATE,
+        permission: "create:page",
+      },
     ],
   },
   {
@@ -90,8 +102,16 @@ export const NAV_ITEMS: NavItem[] = [
     permission: "read:category",
     section: "main",
     children: [
-      { label: "Categories", path: PATHS.CATEGORIES, permission: "read:category" },
-      { label: "Category Types", path: PATHS.CATEGORY_TYPES, permission: "read:category" },
+      {
+        label: "Categories",
+        path: PATHS.CATEGORIES,
+        permission: "read:category",
+      },
+      {
+        label: "Category Types",
+        path: PATHS.CATEGORY_TYPES,
+        permission: "read:category",
+      },
     ],
   },
   {
@@ -108,8 +128,17 @@ export const NAV_ITEMS: NavItem[] = [
     permission: "read:contact",
     section: "main",
     children: [
-      { label: "All Inquiries", path: PATHS.INQUIRIES, permission: "read:contact", end: true },
-      ...INQUIRY_TYPES.map((t) => ({ label: t.label, path: `${PATHS.INQUIRIES}/${t.slug}`, permission: "read:contact" })),
+      {
+        label: "All Inquiries",
+        path: PATHS.INQUIRIES,
+        permission: "read:contact",
+        end: true,
+      },
+      ...INQUIRY_TYPES.map((t) => ({
+        label: t.label,
+        path: `${PATHS.INQUIRIES}/${t.slug}`,
+        permission: "read:contact",
+      })),
     ],
   },
   {
@@ -131,7 +160,11 @@ export const NAV_ITEMS: NavItem[] = [
     section: "main",
     children: [
       { label: "All Places", path: PATHS.PLACES, permission: "read:place" },
-      { label: "Add Place", path: PATHS.PLACE_CREATE, permission: "create:place" },
+      {
+        label: "Add Place",
+        path: PATHS.PLACE_CREATE,
+        permission: "create:place",
+      },
     ],
   },
   {
@@ -140,10 +173,6 @@ export const NAV_ITEMS: NavItem[] = [
     icon: Images,
     permission: "read:gallery",
     section: "main",
-    children: [
-      { label: "All Albums", path: PATHS.GALLERY_ALBUMS, permission: "read:gallery" },
-      { label: "Add Album", path: PATHS.GALLERY_ALBUM_CREATE, permission: "create:gallery" },
-    ],
   },
   {
     label: "Team",
@@ -152,8 +181,16 @@ export const NAV_ITEMS: NavItem[] = [
     permission: "read:team",
     section: "main",
     children: [
-      { label: "All Members", path: PATHS.TEAM_MEMBERS, permission: "read:team" },
-      { label: "Add Member", path: PATHS.TEAM_MEMBER_CREATE, permission: "create:team" },
+      {
+        label: "All Members",
+        path: PATHS.TEAM_MEMBERS,
+        permission: "read:team",
+      },
+      {
+        label: "Add Member",
+        path: PATHS.TEAM_MEMBER_CREATE,
+        permission: "create:team",
+      },
     ],
   },
   {
@@ -163,8 +200,16 @@ export const NAV_ITEMS: NavItem[] = [
     permission: "read:document",
     section: "main",
     children: [
-      { label: "All Documents", path: PATHS.COMPANY_DOCUMENTS, permission: "read:document" },
-      { label: "Add Document", path: PATHS.COMPANY_DOCUMENT_CREATE, permission: "create:document" },
+      {
+        label: "All Documents",
+        path: PATHS.COMPANY_DOCUMENTS,
+        permission: "read:document",
+      },
+      {
+        label: "Add Document",
+        path: PATHS.COMPANY_DOCUMENT_CREATE,
+        permission: "create:document",
+      },
     ],
   },
   {
@@ -174,8 +219,16 @@ export const NAV_ITEMS: NavItem[] = [
     permission: "read:testimonial",
     section: "main",
     children: [
-      { label: "All Testimonials", path: PATHS.TESTIMONIALS, permission: "read:testimonial" },
-      { label: "Add Testimonial", path: PATHS.TESTIMONIAL_CREATE, permission: "create:testimonial" },
+      {
+        label: "All Testimonials",
+        path: PATHS.TESTIMONIALS,
+        permission: "read:testimonial",
+      },
+      {
+        label: "Add Testimonial",
+        path: PATHS.TESTIMONIAL_CREATE,
+        permission: "create:testimonial",
+      },
     ],
   },
   {
@@ -185,13 +238,33 @@ export const NAV_ITEMS: NavItem[] = [
     permission: "read:travel",
     section: "main",
     children: [
-      { label: "All Packages", path: PATHS.PACKAGES, permission: "read:travel" },
-      { label: "Create Package", path: PATHS.PACKAGE_CREATE, permission: "create:travel" },
+      {
+        label: "All Packages",
+        path: PATHS.PACKAGES,
+        permission: "read:travel",
+      },
+      {
+        label: "Create Package",
+        path: PATHS.PACKAGE_CREATE,
+        permission: "create:travel",
+      },
       { label: "Trip Maps", path: PATHS.TRIP_MAPS, permission: "read:travel" },
       { label: "Trip Info", path: PATHS.TRIP_INFOS, permission: "read:travel" },
-      { label: "Include / Exclude", path: PATHS.COST_CATEGORIES, permission: "read:travel" },
-      { label: "Destinations", path: PATHS.DESTINATIONS, permission: "read:travel" },
-      { label: "Tour Types", path: PATHS.TOUR_TYPES, permission: "read:travel" },
+      {
+        label: "Include / Exclude",
+        path: PATHS.COST_CATEGORIES,
+        permission: "read:travel",
+      },
+      {
+        label: "Destinations",
+        path: PATHS.DESTINATIONS,
+        permission: "read:travel",
+      },
+      {
+        label: "Tour Types",
+        path: PATHS.TOUR_TYPES,
+        permission: "read:travel",
+      },
     ],
   },
   {
@@ -201,8 +274,16 @@ export const NAV_ITEMS: NavItem[] = [
     permission: "read:booking",
     section: "main",
     children: [
-      { label: "All Bookings", path: PATHS.BOOKINGS, permission: "read:booking" },
-      { label: "Custom Bookings", path: PATHS.CUSTOM_BOOKINGS, permission: "read:booking" },
+      {
+        label: "All Bookings",
+        path: PATHS.BOOKINGS,
+        permission: "read:booking",
+      },
+      {
+        label: "Custom Bookings",
+        path: PATHS.CUSTOM_BOOKINGS,
+        permission: "read:booking",
+      },
     ],
   },
   {
@@ -240,16 +321,48 @@ export const NAV_ITEMS: NavItem[] = [
     permission: "read:b2b_partner",
     section: "main",
     children: [
-      { label: "Overview", path: PATHS.B2B_OVERVIEW, permission: "read:b2b_finance" },
-      { label: "Partners & KYC", path: PATHS.B2B_PARTNERS, permission: "read:b2b_partner" },
+      {
+        label: "Overview",
+        path: PATHS.B2B_OVERVIEW,
+        permission: "read:b2b_finance",
+      },
+      {
+        label: "Partners & KYC",
+        path: PATHS.B2B_PARTNERS,
+        permission: "read:b2b_partner",
+      },
       { label: "Tiers", path: PATHS.B2B_TIERS, permission: "read:b2b_tier" },
-      { label: "Bookings & approvals", path: PATHS.B2B_BOOKINGS, permission: "read:b2b_booking" },
+      {
+        label: "Bookings & approvals",
+        path: PATHS.B2B_BOOKINGS,
+        permission: "read:b2b_booking",
+      },
       { label: "SLA tickets", path: PATHS.B2B_SLA, permission: "read:b2b_sla" },
-      { label: "Departures & manifests", path: PATHS.B2B_DEPARTURES, permission: "read:b2b_booking" },
-      { label: "Payment verification", path: PATHS.B2B_PAYMENT_PROOFS, permission: "read:b2b_finance" },
-      { label: "Settlements", path: PATHS.B2B_SETTLEMENTS, permission: "read:b2b_finance" },
-      { label: "Contracts", path: PATHS.B2B_CONTRACTS, permission: "read:b2b_contract" },
-      { label: "Allotments & capacity", path: PATHS.B2B_ALLOTMENTS, permission: "read:b2b_allotment" },
+      {
+        label: "Departures & manifests",
+        path: PATHS.B2B_DEPARTURES,
+        permission: "read:b2b_booking",
+      },
+      {
+        label: "Payment verification",
+        path: PATHS.B2B_PAYMENT_PROOFS,
+        permission: "read:b2b_finance",
+      },
+      {
+        label: "Settlements",
+        path: PATHS.B2B_SETTLEMENTS,
+        permission: "read:b2b_finance",
+      },
+      {
+        label: "Contracts",
+        path: PATHS.B2B_CONTRACTS,
+        permission: "read:b2b_contract",
+      },
+      {
+        label: "Allotments & capacity",
+        path: PATHS.B2B_ALLOTMENTS,
+        permission: "read:b2b_allotment",
+      },
     ],
   },
   {
@@ -267,7 +380,11 @@ export const NAV_ITEMS: NavItem[] = [
     section: "system",
     children: [
       { label: "User List", path: PATHS.USERS, permission: "read:user" },
-      { label: "Create User", path: PATHS.USER_CREATE, permission: "create:user" },
+      {
+        label: "Create User",
+        path: PATHS.USER_CREATE,
+        permission: "create:user",
+      },
     ],
   },
   {
@@ -278,7 +395,11 @@ export const NAV_ITEMS: NavItem[] = [
     section: "system",
     children: [
       { label: "View Roles", path: PATHS.ROLES, permission: "read:role" },
-      { label: "Create Role", path: PATHS.ROLE_CREATE, permission: "create:role" },
+      {
+        label: "Create Role",
+        path: PATHS.ROLE_CREATE,
+        permission: "create:role",
+      },
     ],
   },
 

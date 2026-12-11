@@ -34,7 +34,7 @@ const AmendmentPayload = z.object({
 
 const DAY_MS = 86_400_000;
 
-const bookingRef = (n: number): string => `BA-${n}`;
+const bookingRef = (n: number): string => `#${n}`;
 
 /** Exactly one lead traveller; defaults to the first. */
 const toTravellerRows = (list: TravellerDtoType[]): TravellerRow[] => {

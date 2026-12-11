@@ -638,11 +638,17 @@ model GalleryAlbum {
   destinationId String
   destination   Category @relation("GalleryAlbumDestination", fields: [destinationId], references: [id])
 
+  // Optional: the trip this album's photos belong to. The album keeps its own
+  // photos (uploaded here), separate from the package's own images.
+  packageId String?
+  package   Package? @relation("GalleryAlbumPackage", fields: [packageId], references: [id], onDelete: SetNull)
+
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
 
   @@index([destinationId, displayOrder])
+  @@index([packageId])
   @@map("gallery_albums")
 }
 
@@ -789,6 +795,8 @@ model Package {
   // package `isPopular` and set its `popularSortOrder` without touching
   // `sortOrder` or the Featured list at all.
   isPopular        Boolean  @default(false)
+  // Admin toggle: when false the public site hides this package's prices.
+  showPrice        Boolean  @default(true)
   popularSortOrder Int      @default(0)
   // Admin-editable "Published" date shown on the Packages list — distinct
   // from `createdAt` (which never changes) so an admin can set/backdate it
@@ -837,9 +845,10 @@ model Package {
   customBookings CustomBooking[]
   payments       Payment[]
 
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
-  deletedAt DateTime?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  deletedAt     DateTime?
+  galleryAlbums GalleryAlbum[] @relation("GalleryAlbumPackage")
 
   @@index([isFeatured, sortOrder])
   @@index([isPopular, popularSortOrder])

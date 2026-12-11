@@ -12,13 +12,18 @@ import { AttachmentField } from "@/components/media/AttachmentField";
 import { AttachmentGallery } from "@/components/media/AttachmentGallery";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { useCategoriesByTypeKey } from "@/hooks/useCategoriesByTypeKey";
-import type { GalleryAlbum, GalleryAlbumFormValues } from "@/types/gallery-album";
+import { usePackageOptions } from "@/hooks/queries/usePackages";
+import type {
+  GalleryAlbum,
+  GalleryAlbumFormValues,
+} from "@/types/gallery-album";
 
 const schema = z.object({
   title: z.string().min(3, "Title must be at least 3 characters"),
   slug: z.string().optional(),
   description: z.string().optional(),
   destinationId: z.string().min(1, "Destination is required"),
+  packageId: z.string(),
   displayOrder: z.number().int().min(0),
   isFeatured: z.boolean(),
   isActive: z.boolean(),
@@ -36,9 +41,17 @@ interface GalleryAlbumFormProps {
   submitLabel: string;
 }
 
-export function GalleryAlbumForm({ defaultValues, onSubmit, isLoading, submitLabel }: GalleryAlbumFormProps) {
+export function GalleryAlbumForm({
+  defaultValues,
+  onSubmit,
+  isLoading,
+  submitLabel,
+}: GalleryAlbumFormProps) {
   const { isOnline } = useOnlineStatus();
-  const { options: destinationOptions, categoryType: destinationType } = useCategoriesByTypeKey("destination");
+  const { options: destinationOptions, categoryType: destinationType } =
+    useCategoriesByTypeKey("destination");
+  const { data: packageOptions = [], isLoading: packagesLoading } =
+    usePackageOptions();
 
   const {
     register,
@@ -52,6 +65,7 @@ export function GalleryAlbumForm({ defaultValues, onSubmit, isLoading, submitLab
       slug: defaultValues?.slug ?? "",
       description: defaultValues?.description ?? "",
       destinationId: defaultValues?.destinationId ?? "",
+      packageId: defaultValues?.packageId ?? "",
       displayOrder: defaultValues?.displayOrder ?? 0,
       isFeatured: defaultValues?.isFeatured ?? false,
       isActive: defaultValues?.isActive ?? true,
@@ -67,6 +81,7 @@ export function GalleryAlbumForm({ defaultValues, onSubmit, isLoading, submitLab
       slug: values.slug || undefined,
       description: values.description || undefined,
       destinationId: values.destinationId,
+      packageId: values.packageId || null,
       displayOrder: values.displayOrder,
       isFeatured: values.isFeatured,
       isActive: values.isActive,
@@ -78,19 +93,28 @@ export function GalleryAlbumForm({ defaultValues, onSubmit, isLoading, submitLab
 
   return (
     <form onSubmit={handleSubmit(submit)} className="space-y-6">
-      {!isOnline && <Alert variant="warning" message="You are offline. Changes are disabled." />}
+      {!isOnline && (
+        <Alert
+          variant="warning"
+          message="You are offline. Changes are disabled."
+        />
+      )}
 
       <fieldset disabled={!isOnline} className="space-y-6">
-        <FormSection title="Album" columns={2}>
+        <FormSection
+          title="1. About this album"
+          description="Albums group your photos on the website, e.g. “Pokhara” or “Everest Base Camp Trek”."
+          columns={2}
+        >
           <div className="sm:col-span-2">
-            <Input label="Title" required error={errors.title?.message} {...register("title")} />
+            <Input
+              label="Album name"
+              placeholder="e.g. Pokhara"
+              required
+              error={errors.title?.message}
+              {...register("title")}
+            />
           </div>
-          <Input
-            label="Slug"
-            hint="Leave blank to auto-generate from the title"
-            error={errors.slug?.message}
-            {...register("slug")}
-          />
           <Controller
             name="destinationId"
             control={control}
@@ -98,7 +122,12 @@ export function GalleryAlbumForm({ defaultValues, onSubmit, isLoading, submitLab
               <Select
                 label="Destination"
                 required
-                placeholder={destinationType ? "Select a destination" : "Create the destination category type first"}
+                hint="Where these photos were taken."
+                placeholder={
+                  destinationType
+                    ? "Select a destination"
+                    : "Create the destination category type first"
+                }
                 options={destinationOptions}
                 disabled={!destinationType}
                 error={errors.destinationId?.message}
@@ -106,54 +135,114 @@ export function GalleryAlbumForm({ defaultValues, onSubmit, isLoading, submitLab
               />
             )}
           />
+          <Controller
+            name="packageId"
+            control={control}
+            render={({ field }) => (
+              <Select
+                label="Show on a trip page too? (optional)"
+                hint="Pick a trip to also show these photos on that trip's page."
+                options={[
+                  {
+                    value: "",
+                    label: packagesLoading
+                      ? "Loading trips…"
+                      : "No — gallery page only",
+                  },
+                  ...packageOptions,
+                ]}
+                {...field}
+              />
+            )}
+          />
           <div className="sm:col-span-2">
-            <Textarea label="Description" rows={2} error={errors.description?.message} {...register("description")} />
+            <Textarea
+              label="Short description (optional)"
+              rows={2}
+              error={errors.description?.message}
+              {...register("description")}
+            />
           </div>
           <Input
-            label="Listing order"
+            label="Position"
             type="number"
             min={0}
-            hint="Lower numbers appear first"
+            hint="Albums with a smaller number show first (0 = first)."
             error={errors.displayOrder?.message}
             {...register("displayOrder", { valueAsNumber: true })}
           />
-          <div className="flex items-end gap-4">
-            <Checkbox label="Featured" {...register("isFeatured")} />
-            <Checkbox label="Active" {...register("isActive")} />
-          </div>
-        </FormSection>
-
-        <FormSection title="Images" description="Cover shows on gallery cards; photos are the album's full set" columns={2}>
-          <AttachmentField
-            label="Cover Image"
-            hint="Shown as a wide tile on the gallery page and as the full-width banner on the album's own page (cropped to fit). 1600 × 960 px — 5:3."
-            ownerType="gallery-album"
-            ownerId={defaultValues?.id}
-            role="FEATURED"
-          />
-          <div className="sm:col-span-2">
-            <AttachmentGallery
-              label="Photos"
-              hint="Shown as 4:3 tiles inside the opened album (cropped to fit). 1200 × 900 px — 4:3."
-              ownerType="gallery-album"
-              ownerId={defaultValues?.id}
-              role="GALLERY"
+          <div className="space-y-2 pt-6">
+            <Checkbox label="Show on the website" {...register("isActive")} />
+            <Checkbox
+              label="Highlight this album (featured)"
+              {...register("isFeatured")}
             />
           </div>
         </FormSection>
 
-        <FormSection title="SEO" description="Overrides for search engines" columns={2}>
-          <Input label="Meta Title" error={errors.metaTitle?.message} {...register("metaTitle")} />
-          <Input label="Meta Keywords" error={errors.metaKeywords?.message} {...register("metaKeywords")} />
-          <div className="sm:col-span-2">
-            <Textarea
-              label="Meta Description"
-              rows={2}
-              error={errors.metaDescription?.message}
-              {...register("metaDescription")}
-            />
-          </div>
+        <FormSection
+          title="2. Photos"
+          description="These are this album's own photos, separate from the trip's own images. Tip: you can also add photos from Gallery → “+ Add Photos”."
+          columns={2}
+        >
+          {defaultValues?.id ? (
+            <>
+              <div className="sm:col-span-2">
+                <AttachmentGallery
+                  label="Album photos"
+                  hint="Click + to upload or pick photos. Use the arrows to change their order and × to remove one."
+                  ownerType="gallery-album"
+                  ownerId={defaultValues.id}
+                  role="GALLERY"
+                />
+              </div>
+              <AttachmentField
+                label="Cover photo (optional)"
+                hint="The picture shown on the album card. If you leave it empty, the first photo is used."
+                ownerType="gallery-album"
+                ownerId={defaultValues.id}
+                role="FEATURED"
+              />
+            </>
+          ) : (
+            <p className="rounded-xl border border-dashed border-gray-300 bg-gray-50 px-4 py-6 text-center text-sm text-gray-600 sm:col-span-2">
+              Click <b>{submitLabel}</b> below first — you can add photos
+              straight after.
+            </p>
+          )}
         </FormSection>
+
+        <details className="group rounded-xl border border-gray-200 bg-white">
+          <summary className="cursor-pointer select-none px-5 py-4 text-sm font-semibold text-gray-700">
+            Advanced settings (optional) — web address and search engines
+          </summary>
+          <div className="grid gap-4 border-t border-gray-100 p-5 sm:grid-cols-2">
+            <Input
+              label="Web address (slug)"
+              hint="Leave blank to create it from the album name."
+              error={errors.slug?.message}
+              {...register("slug")}
+            />
+            <Input
+              label="Search engine title"
+              error={errors.metaTitle?.message}
+              {...register("metaTitle")}
+            />
+            <Input
+              label="Search keywords"
+              error={errors.metaKeywords?.message}
+              {...register("metaKeywords")}
+            />
+            <div className="sm:col-span-2">
+              <Textarea
+                label="Search engine description"
+                rows={2}
+                error={errors.metaDescription?.message}
+                {...register("metaDescription")}
+              />
+            </div>
+          </div>
+        </details>
 
         <div className="flex justify-end">
           <Button type="submit" isLoading={isLoading} disabled={!isOnline}>

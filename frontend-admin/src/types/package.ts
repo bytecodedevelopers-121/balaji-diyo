@@ -124,6 +124,7 @@ export interface Package {
   // Independent of `isFeatured`/`sortOrder` — drives the homepage's "Most
   // Popular Journeys" section instead of the Featured carousel/Lineup.
   isPopular: boolean;
+  showPrice: boolean;
   isActive: boolean;
   // Manual display order — drives both the admin Packages list and the
   // public homepage's featured carousel. Read-only here; only changed via
@@ -232,6 +233,7 @@ export interface PackageFormValues {
   additionalField2?: string;
   isFeatured?: boolean;
   isPopular?: boolean;
+  showPrice?: boolean;
   isActive?: boolean;
   publishedAt?: string;
 

@@ -91,8 +91,10 @@ export function BookingSidebar({ trip }: { trip: PackageDetail }) {
       <aside style={{ top: stickyTop }} className="md:sticky">
         <div className="overflow-hidden rounded-md bg-[#8a0f15] text-white shadow-card-strong">
           <div className="px-6 pt-6 pb-5">
+            {trip.showPrice ? (<>
             <p className="text-[19px]">Price from</p>
             <p className="mt-1 text-[28px] leading-none font-semibold">US${trip.priceFrom.toLocaleString()}</p>
+            </>) : null}
             <a href="#departures" className="mt-3 inline-flex items-center gap-2 text-[15px] underline underline-offset-4">
               <span aria-hidden="true" className="grid size-5 place-items-center rounded-full bg-[#c8962e] text-[12px] font-bold text-logo-navy-dark italic">
                 i
@@ -101,7 +103,7 @@ export function BookingSidebar({ trip }: { trip: PackageDetail }) {
             </a>
           </div>
 
-          {trip.costTiers.length > 0 ? (
+          {trip.showPrice && trip.costTiers.length > 0 ? (
             <div className="bg-white px-5 pb-5 text-brand-neutral-900">
               <div className="flex items-center justify-between py-4 text-[18px] font-medium text-brand-neutral-1000">
                 Group Discount Price

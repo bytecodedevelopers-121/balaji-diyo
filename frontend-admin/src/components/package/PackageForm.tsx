@@ -147,6 +147,7 @@ const schema = z.object({
   additionalField2: z.string().optional(),
   isFeatured: z.boolean(),
   isPopular: z.boolean(),
+  showPrice: z.boolean(),
   isActive: z.boolean(),
   publishedAt: z.string().optional(),
 
@@ -302,6 +303,7 @@ export function PackageForm({ defaultValues, initialPlacement, onSubmit, isLoadi
       additionalField2: defaultValues?.additionalField2 ?? "",
       isFeatured: defaultValues?.isFeatured ?? false,
       isPopular: defaultValues?.isPopular ?? false,
+      showPrice: defaultValues?.showPrice ?? true,
       isActive: defaultValues?.isActive ?? true,
       publishedAt: defaultValues?.publishedAt?.slice(0, 10) ?? "",
 
@@ -446,6 +448,7 @@ export function PackageForm({ defaultValues, initialPlacement, onSubmit, isLoadi
       additionalField2: values.additionalField2 || undefined,
       isFeatured: values.isFeatured,
       isPopular: values.isPopular,
+      showPrice: values.showPrice,
       isActive: values.isActive,
       publishedAt: values.publishedAt || undefined,
 
@@ -730,6 +733,13 @@ export function PackageForm({ defaultValues, initialPlacement, onSubmit, isLoadi
                       <span>
                         <span className="block text-sm font-semibold text-on-surface">Sacred Journey, Beyond Borders</span>
                         <span className="block text-xs text-on-surface-variant">Shows in the sliding section of this name on the home page</span>
+                      </span>
+                    </label>
+                    <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-white p-3 ring-1 ring-[#efe6da]">
+                      <Checkbox {...register("showPrice")} />
+                      <span>
+                        <span className="block text-sm font-semibold text-on-surface">Show price</span>
+                        <span className="block text-xs text-on-surface-variant">Untick to hide this package's price on the website</span>
                       </span>
                     </label>
                   </div>

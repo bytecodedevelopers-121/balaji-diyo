@@ -99,7 +99,7 @@ export class B2BReportService {
     for (const b of bookings) {
       for (const t of b.travellers) {
         n += 1;
-        rows.push([n, `BA-${b.bookingNumber}`, b.b2bPartner?.legalName ?? '', t.fullName, t.isLead ? 'Yes' : '', t.gender, day(t.dateOfBirth), t.nationality, t.idType, t.passportNo, day(t.passportExpiry), t.mobileNumber, t.email, t.emergencyContact, t.dietary, b.b2bStatus, b.paymentStatus]);
+        rows.push([n, `#${b.bookingNumber}`, b.b2bPartner?.legalName ?? '', t.fullName, t.isLead ? 'Yes' : '', t.gender, day(t.dateOfBirth), t.nationality, t.idType, t.passportNo, day(t.passportExpiry), t.mobileNumber, t.email, t.emergencyContact, t.dietary, b.b2bStatus, b.paymentStatus]);
       }
     }
     return { csv: toCsv(header, rows), filename: `manifest-${day(dep.departureDate)}-${dep.id.slice(-6)}.csv` };
@@ -116,7 +116,7 @@ export class B2BReportService {
     const truncated = rows.length > EXPORT_LIMIT;
     const header = ['Booking', 'Created', 'Agency', 'Agency code', 'Package', 'Departure', 'Travellers', 'Lead', 'Client price', 'Markup', 'Commission', 'Net payable', 'Paid', 'Outstanding', 'Advance required', 'Advance due', 'Balance due', 'Booking status', 'Payment status'];
     const out = rows.slice(0, EXPORT_LIMIT).map((b) => [
-      `BA-${b.bookingNumber}`, day(b.createdAt), b.b2bPartner?.legalName ?? '', b.b2bPartner?.partnerCode ?? '', b.package?.title ?? '', day(b.startDate), b.numberOfTraveller, b.fullName,
+      `#${b.bookingNumber}`, day(b.createdAt), b.b2bPartner?.legalName ?? '', b.b2bPartner?.partnerCode ?? '', b.package?.title ?? '', day(b.startDate), b.numberOfTraveller, b.fullName,
       d(b.totalPrice).toString(), d(b.agentMarkup).toString(), d(b.commissionAmount).toString(), d(b.netPayable).toString(), d(b.amountPaid).toString(), d(b.netPayable).minus(d(b.amountPaid)).toString(),
       d(b.advanceRequired).toString(), day(b.advanceDueAt), day(b.balanceDueAt), b.b2bStatus, b.paymentStatus,
     ]);

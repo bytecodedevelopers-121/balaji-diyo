@@ -33,6 +33,10 @@ interface CheckoutViewProps {
   /** Passed down from the Server Component page rather than importing `@/config/site` here — that module pulls in `server-only` code (see `src/lib/env.ts`), which a Client Component can't import at all. */
   phone: string;
   phoneHref: string;
+  /** Trip types the site actually runs (listing categories with packages), from the page. */
+  tripTypes: string[];
+  /** This package's own type, preselected when it has exactly one. */
+  defaultTripType: string;
 }
 
 const inputClassName =
@@ -40,14 +44,12 @@ const inputClassName =
 const cardClassName = "rounded-md bg-white p-6 shadow-card-strong md:p-10";
 const sectionHeadingClassName = "font-poppins text-heading-2xl font-semibold text-primary-500";
 
-const tripTypeOptions = ["Trekking", "Tour", "Peak Climbing", "Expedition", "Helicopter Tour", "Other"];
 const sourceOptions = ["Google", "Facebook", "Instagram", "TripAdvisor", "Friend or Family", "Travel Agent", "Other"];
 
 interface LeadFormValues {
   firstName: string;
   lastName: string;
   country: string;
-  whatsapp: string;
   tripType: string;
   source: string;
 }
@@ -147,7 +149,7 @@ function isPaymentOption(value: string | undefined): value is PaymentOption {
  * `POST /bookings/:id/travellers` reuses that same contact info, since
  * the per-traveler DTO still requires `email`/`countryCode` on each row.
  */
-export function CheckoutView({ trip, query, phone, phoneHref }: CheckoutViewProps) {
+export function CheckoutView({ trip, query, phone, phoneHref, tripTypes, defaultTripType }: CheckoutViewProps) {
   const idPrefix = useId();
   const durationDays = tripDurationDays(trip);
 
@@ -163,8 +165,7 @@ export function CheckoutView({ trip, query, phone, phoneHref }: CheckoutViewProp
     firstName: "",
     lastName: "",
     country: "",
-    whatsapp: "",
-    tripType: "",
+    tripType: defaultTripType,
     source: "",
   });
   const [acceptedTerms, setAcceptedTerms] = useState(false);
@@ -179,18 +180,18 @@ export function CheckoutView({ trip, query, phone, phoneHref }: CheckoutViewProp
   const [contact, setContact] = useState({ email: "", contactNumber: "", specialRequests: "" });
   const [status, setStatus] = useState<"idle" | "submitting" | "redirecting" | "success" | "error">("idle");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  // Customer-facing "BA-<number>" reference (direct client request
+  // Customer-facing "<number>" reference (direct client request
   // 2026-09-07) — see `CreateBookingResult.bookingNumber`'s own doc
   // comment. This replaces what used to be a `bookingId` state holding
   // the raw cuid for display — the travellers follow-up call below never
   // actually read that state, it closes over its own local
   // `newBookingId` instead, so there was nothing else keeping it alive.
   const [bookingNumber, setBookingNumber] = useState<number | null>(null);
-  // "BA-<package title>-<number>" — mirrors the backend's own
+  // "<package title>-<number>" — mirrors the backend's own
   // `bookingCode()` in `booking.mail.ts`. Built from `trip.title` (this
   // checkout is always for one specific package) rather than stored, so
   // it stays correct even if the package is later renamed.
-  const bookingCode = bookingNumber !== null ? `BA-${trip.title}-${bookingNumber}` : null;
+  const bookingCode = bookingNumber !== null ? `${trip.title}-${bookingNumber}` : null;
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const captchaRef = useRef<CaptchaHandle>(null);
   // Same "unconfigured = not required" read every captcha call site uses —
@@ -329,7 +330,6 @@ export function CheckoutView({ trip, query, phone, phoneHref }: CheckoutViewProp
     );
     const pickupDetailsParts: string[] = [];
     pickupDetailsParts.push(`Trip type: ${lead.tripType}`, `Found us via: ${lead.source}`);
-    if (lead.whatsapp.trim()) pickupDetailsParts.push(`WhatsApp: ${lead.whatsapp.trim()}`);
     if (addOnsList.length > 0) {
       pickupDetailsParts.push(`Add-ons: ${addOnsList.map((a) => `${a.label} x ${a.qty}`).join(", ")}`);
     }
@@ -568,7 +568,7 @@ export function CheckoutView({ trip, query, phone, phoneHref }: CheckoutViewProp
             </div>
           </section>
 
-          {trip.addOns.length > 0 ? (
+          {trip.showPrice && trip.addOns.length > 0 ? (
             <section className={cardClassName}>
               <h2 className={sectionHeadingClassName}>Add-Ons and Extra Options</h2>
               <ul className="mt-6 border-t border-brand-neutral-300">
@@ -653,18 +653,10 @@ export function CheckoutView({ trip, query, phone, phoneHref }: CheckoutViewProp
                 type="tel"
                 required
                 autoComplete="tel"
-                placeholder="Country Code + Phone Number *"
-                aria-label="Country code and phone number"
+                placeholder="Phone / WhatsApp Number (with country code) *"
+                aria-label="Phone or WhatsApp number with country code"
                 value={contact.contactNumber}
                 onChange={(event) => updateContact("contactNumber", event.target.value)}
-                className={inputClassName}
-              />
-              <input
-                type="tel"
-                placeholder="WhatsApp Number"
-                aria-label="WhatsApp number"
-                value={lead.whatsapp}
-                onChange={(event) => updateLead("whatsapp", event.target.value)}
                 className={inputClassName}
               />
               <select
@@ -677,7 +669,7 @@ export function CheckoutView({ trip, query, phone, phoneHref }: CheckoutViewProp
                 <option value="" disabled>
                   Trip Type * — Choose One Option
                 </option>
-                {tripTypeOptions.map((option) => (
+                {tripTypes.map((option) => (
                   <option key={option} value={option}>
                     {option}
                   </option>
@@ -766,28 +758,7 @@ export function CheckoutView({ trip, query, phone, phoneHref }: CheckoutViewProp
               className={`${inputClassName} mt-4 resize-y`}
             />
 
-            <div className="mt-4">
-              <FileUploadField
-                id={`${idPrefix}-lead-passport`}
-                placeholder="Attach Your Passport (optional)"
-                ariaLabel="Lead traveler — attach your passport"
-                fileName={travellers[0]?.passportFileName ?? null}
-                onChange={handleFileChange(0, "passport")}
-              />
-              {travellers[0]?.passportStatus === "uploading" ? (
-                <p className="mt-1.5 font-poppins text-body-s text-brand-neutral-700">Uploading…</p>
-              ) : null}
-              {travellers[0]?.passportStatus === "uploaded" ? (
-                <p className="mt-1.5 flex items-center gap-1.5 font-poppins text-body-s text-success-900">
-                  <CheckIcon className="size-3.5" />
-                  Passport uploaded.
-                </p>
-              ) : null}
-              {travellers[0]?.passportStatus === "error" ? (
-                <p className="mt-1.5 font-poppins text-body-s text-error-700">Upload failed — please try again.</p>
-              ) : null}
-            </div>
-
+            {trip.showPrice ? (
             <fieldset className="mt-6">
               <legend className="font-poppins text-body-l font-medium text-brand-neutral-1000">
                 How would you like to pay?
@@ -827,6 +798,7 @@ export function CheckoutView({ trip, query, phone, phoneHref }: CheckoutViewProp
                 </button>
               </div>
             </fieldset>
+            ) : null}
 
             <label className="mt-6 flex cursor-pointer items-center gap-3 font-poppins text-body-m text-brand-neutral-900">
               <input
@@ -881,7 +853,7 @@ export function CheckoutView({ trip, query, phone, phoneHref }: CheckoutViewProp
               </div>
             </div>
 
-            {trip.costTiers.length > 0 ? (
+            {trip.showPrice && trip.costTiers.length > 0 ? (
               <div className="mt-4 rounded-md bg-[#fff7ec]">
                 <button
                   type="button"
@@ -921,6 +893,7 @@ export function CheckoutView({ trip, query, phone, phoneHref }: CheckoutViewProp
               </div>
             </dl>
 
+            {trip.showPrice ? (<>
             <div className="mt-4 flex flex-col gap-3 border-t border-brand-neutral-300 pt-4">
               <div className="flex items-center justify-between gap-4">
                 <div>
@@ -959,6 +932,7 @@ export function CheckoutView({ trip, query, phone, phoneHref }: CheckoutViewProp
                 US${deposit.toLocaleString()} due now, US${(total - deposit).toLocaleString()} due before departure.
               </p>
             ) : null}
+            </>) : null}
           </div>
         </aside>
       </form>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { PackageDetail } from "../data";
 import { TrendingUpIcon, DownloadIcon } from "./icons";
 
@@ -8,8 +8,11 @@ type Unit = "m" | "ft";
 
 const METERS_TO_FEET = 3.28084;
 
-const POINT_WIDTH = 120;
-const CHART_HEIGHT = 220;
+/** Narrowest gap between two stops that keeps their labels readable; wider when the box has room. */
+const MIN_POINT_WIDTH = 92;
+const PLOT_HEIGHT = 220;
+const DAY_AREA = 30;
+const CHART_HEIGHT = PLOT_HEIGHT + DAY_AREA;
 const LABEL_AREA = 56;
 const AXIS_PADDING = 12;
 const SIDE_PADDING = 40;
@@ -47,27 +50,43 @@ export function AltitudeChart({ trip, bare = false }: { trip: PackageDetail; bar
   const [unit, setUnit] = useState<Unit>("m");
   const points = trip.altitudeProfile;
 
+  // Spread the stops across the box's real width; past that, keep a readable gap and scroll.
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [boxWidth, setBoxWidth] = useState(0);
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const observer = new ResizeObserver(([entry]) => setBoxWidth(entry.contentRect.width));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
   if (points.length === 0) return null;
+
+  const gaps = Math.max(points.length - 1, 1);
+  const POINT_WIDTH = Math.max(MIN_POINT_WIDTH, (boxWidth - SIDE_PADDING * 2) / gaps);
+  const overflows = boxWidth > 0 && SIDE_PADDING * 2 + MIN_POINT_WIDTH * gaps > boxWidth;
+  const lastDay = Math.max(...points.map((point) => point.day));
 
   const altitudes = points.map((point) => point.altitudeM);
   const min = Math.min(...altitudes);
   const max = Math.max(...altitudes);
   const range = max - min || 1;
 
-  const chartWidth = SIDE_PADDING * 2 + POINT_WIDTH * Math.max(points.length - 1, 1);
+  const chartWidth = SIDE_PADDING * 2 + POINT_WIDTH * gaps;
 
   const coords = points.map((point, index) => {
     const x = SIDE_PADDING + index * POINT_WIDTH;
     const y =
       LABEL_AREA +
       AXIS_PADDING +
-      (CHART_HEIGHT - LABEL_AREA - AXIS_PADDING * 2) -
-      ((point.altitudeM - min) / range) * (CHART_HEIGHT - LABEL_AREA - AXIS_PADDING * 2);
+      (PLOT_HEIGHT - LABEL_AREA - AXIS_PADDING * 2) -
+      ((point.altitudeM - min) / range) * (PLOT_HEIGHT - LABEL_AREA - AXIS_PADDING * 2);
     return { x, y };
   });
 
   const linePoints = coords.map((c) => `${c.x},${c.y}`).join(" ");
-  const areaPoints = `${SIDE_PADDING},${CHART_HEIGHT} ${linePoints} ${chartWidth - SIDE_PADDING},${CHART_HEIGHT}`;
+  const areaPoints = `${SIDE_PADDING},${PLOT_HEIGHT} ${linePoints} ${chartWidth - SIDE_PADDING},${PLOT_HEIGHT}`;
 
   return (
     <section className="flex min-w-0 flex-col gap-4">
@@ -117,11 +136,18 @@ export function AltitudeChart({ trip, bare = false }: { trip: PackageDetail; bar
           </button>
         </div>
 
-        <div className="mt-3 overflow-x-auto [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-primary-300 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-brand-neutral-200 [&::-webkit-scrollbar]:h-1.5">
+        {overflows ? (
+          <p className="mt-2 font-poppins text-body-s text-brand-neutral-500">
+            All {lastDay} days · scroll sideways to see the whole route →
+          </p>
+        ) : null}
+
+        <div ref={scrollRef} className="mt-3 overflow-x-auto [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-primary-300 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-brand-neutral-200 [&::-webkit-scrollbar]:h-1.5">
           <svg
             viewBox={`0 0 ${chartWidth} ${CHART_HEIGHT}`}
             width={chartWidth}
             height={CHART_HEIGHT}
+            style={{ maxWidth: "none", height: CHART_HEIGHT }}
             className="block"
             role="img"
             aria-label="Altitude profile across the trek, in meters, by stop"
@@ -161,22 +187,26 @@ export function AltitudeChart({ trip, bare = false }: { trip: PackageDetail; bar
                 </g>
               );
             })}
-          </svg>
-
-          <div
-            className="relative mt-2 h-5 font-poppins text-body-s font-medium text-brand-neutral-700"
-            style={{ width: chartWidth }}
-          >
-            {points.map((point, index) => (
-              <span
-                key={index}
-                className="absolute -translate-x-1/2 text-center whitespace-nowrap"
-                style={{ left: coords[index].x }}
+            <line
+              x1={SIDE_PADDING / 2}
+              x2={chartWidth - SIDE_PADDING / 2}
+              y1={PLOT_HEIGHT + 1}
+              y2={PLOT_HEIGHT + 1}
+              stroke="var(--color-brand-neutral-300)"
+            />
+            {coords.map((c, index) => (
+              <text
+                key={`day-${index}`}
+                x={c.x}
+                y={PLOT_HEIGHT + 21}
+                textAnchor="middle"
+                className="font-poppins text-[13px] font-medium"
+                fill="var(--color-brand-neutral-700)"
               >
-                Day {point.day || "–"}
-              </span>
+                Day {points[index].day || "–"}
+              </text>
             ))}
-          </div>
+          </svg>
         </div>
       </div>
     </section>

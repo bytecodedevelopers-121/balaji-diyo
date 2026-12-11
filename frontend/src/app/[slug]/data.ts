@@ -118,6 +118,8 @@ export interface PackageDetail {
   reviewCount: number;
   quickFacts: { label: string; value: string }[];
   priceFrom: number;
+  /** Admin "Show price" toggle: false hides every price on the detail page. */
+  showPrice: boolean;
   /** Short lead paragraph shown in its own card above the quick-facts grid. */
   intro: string;
   highlights: string[];

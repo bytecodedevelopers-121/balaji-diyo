@@ -20,13 +20,14 @@ import { TableActions } from "@/components/table/TableActions";
 import { Pagination } from "@/components/table/Pagination";
 import { SearchInput } from "@/components/table/SearchInput";
 import { usePermission } from "@/hooks/usePermission";
-import { useBookings, useCreateInvoice, useDeleteBooking, useBulkDeleteBookings } from "@/hooks/queries/useBookings";
+import { useBookings, useCreateInvoice, useDeleteBooking, useBulkDeleteBookings, useSendInvoice } from "@/hooks/queries/useBookings";
+import { bookingService } from "@/services/booking.service";
 import { usePackages } from "@/hooks/queries/usePackages";
 import { getErrorMessage } from "@/lib/apiError";
 import { formatDate } from "@/lib/formatDate";
 import { toNumber } from "@/lib/decimal";
 import { COMPANY_INFO } from "@/constants";
-import type { Booking, BookingPayment } from "@/types/booking";
+import type { Booking, BookingPayment, Invoice } from "@/types/booking";
 
 const invoiceSchema = z.object({
   invoiceAmount: z.number().min(0),
@@ -37,11 +38,11 @@ const invoiceSchema = z.object({
 });
 type InvoiceFormValues = z.infer<typeof invoiceSchema>;
 
-/** "BA-<package title>-<number>" — mirrors the backend's own `bookingCode()`
+/** "<package title>-<number>" — mirrors the backend's own `bookingCode()`
  *  in `booking.mail.ts`. Built from the package title live off `booking.package`
  *  each render (not stored), so a later package rename shows up automatically. */
 function bookingCode(booking: Booking): string {
-  return `BA-${booking.package?.title ?? "Custom Booking"}-${booking.bookingNumber}`;
+  return `${booking.package?.title ?? "Custom Booking"}-${booking.bookingNumber}`;
 }
 
 const PAYMENT_STATUS_VARIANT: Record<BookingPayment["status"], "yellow" | "green" | "red" | "gray"> = {
@@ -73,7 +74,7 @@ function DetailTable({ rows }: { rows: [string, React.ReactNode][] }) {
   );
 }
 
-function InvoiceForm({ booking, onCancel }: { booking: Booking; onCancel: () => void }) {
+function InvoiceForm({ booking, onCancel, onCreated }: { booking: Booking; onCancel: () => void; onCreated: (invoice: Invoice) => void }) {
   const [error, setError] = useState<string | null>(null);
   const createInvoice = useCreateInvoice(booking.id);
   const {
@@ -83,7 +84,11 @@ function InvoiceForm({ booking, onCancel }: { booking: Booking; onCancel: () => 
   } = useForm<InvoiceFormValues>({
     resolver: zodResolver(invoiceSchema),
     defaultValues: {
-      invoiceAmount: toNumber(booking.totalPrice) ?? 0,
+      // A deposit booking is invoiced for its deposit (e.g. 20% of the total), not the full price.
+      invoiceAmount:
+        booking.paymentOptions === "deposit" && booking.payablePercentage
+          ? Math.round((toNumber(booking.totalPrice) ?? 0) * booking.payablePercentage) / 100
+          : (toNumber(booking.totalPrice) ?? 0),
       invoicePayType: booking.paymentOptions || "full",
       invoiceStatus: "0",
       transactionCode: "",
@@ -101,7 +106,7 @@ function InvoiceForm({ booking, onCancel }: { booking: Booking; onCancel: () => 
         transactionCode: values.transactionCode,
         invoiceNote: values.invoiceNote || undefined,
       },
-      { onError: (err) => setError(getErrorMessage(err)) },
+      { onSuccess: (res) => onCreated(res.data), onError: (err) => setError(getErrorMessage(err)) },
     );
   };
 
@@ -152,6 +157,60 @@ function InvoiceForm({ booking, onCancel }: { booking: Booking; onCancel: () => 
   );
 }
 
+/** Print + email buttons for a booking's invoice. */
+function InvoiceActions({ booking, justCreated }: { booking: Booking; justCreated: boolean }) {
+  const sendInvoice = useSendInvoice(booking.id);
+  const [printing, setPrinting] = useState(false);
+  const [message, setMessage] = useState<{ variant: "success" | "error"; text: string } | null>(
+    justCreated ? { variant: "success", text: `Invoice generated. It is being emailed to ${booking.email}.` } : null,
+  );
+
+  const print = async () => {
+    // Open the window inside the click, before the request, so pop-up blockers allow it.
+    const win = window.open("", "_blank");
+    if (!win) {
+      setMessage({ variant: "error", text: "Allow pop-ups for this site to print the invoice." });
+      return;
+    }
+    win.document.write("<p style=\"font-family:sans-serif;padding:24px\">Preparing invoice…</p>");
+    setPrinting(true);
+    setMessage(null);
+    try {
+      const { data } = await bookingService.getInvoiceDocument(booking.id);
+      win.document.open();
+      win.document.write(data.html);
+      win.document.close();
+    } catch (err) {
+      win.close();
+      setMessage({ variant: "error", text: getErrorMessage(err) });
+    } finally {
+      setPrinting(false);
+    }
+  };
+
+  const email = () => {
+    setMessage(null);
+    sendInvoice.mutate(undefined, {
+      onSuccess: (res) => setMessage({ variant: "success", text: `Invoice emailed to ${res.data.sentTo}.` }),
+      onError: (err) => setMessage({ variant: "error", text: getErrorMessage(err) }),
+    });
+  };
+
+  return (
+    <div className="mt-3 space-y-2">
+      {message ? <Alert variant={message.variant} message={message.text} onClose={() => setMessage(null)} /> : null}
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" variant="outline" onClick={print} isLoading={printing}>
+          Print invoice
+        </Button>
+        <Button size="sm" variant="outline" onClick={email} isLoading={sendInvoice.isPending}>
+          Email invoice to customer
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 export default function BookingsPage() {
   const canCreateInvoice = usePermission("create:booking");
   const canDelete = usePermission("delete:booking");
@@ -161,6 +220,7 @@ export default function BookingsPage() {
   const [packageId, setPackageId] = useState("");
   const [viewTarget, setViewTarget] = useState<Booking | null>(null);
   const [showInvoiceForm, setShowInvoiceForm] = useState(false);
+  const [invoiceJustCreated, setInvoiceJustCreated] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Booking | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [showBulkDelete, setShowBulkDelete] = useState(false);
@@ -188,6 +248,7 @@ export default function BookingsPage() {
   const handleView = (booking: Booking) => {
     setViewTarget(booking);
     setShowInvoiceForm(false);
+    setInvoiceJustCreated(false);
   };
 
   const handleDelete = () => {
@@ -511,10 +572,20 @@ export default function BookingsPage() {
                     <dd className="text-gray-700">{viewTarget.invoice.invoiceStatus === 1 ? "Paid" : "Pending"}</dd>
                   </div>
                 </dl>
+                <InvoiceActions key={viewTarget.id} booking={viewTarget} justCreated={invoiceJustCreated} />
               </div>
             ) : canCreateInvoice ? (
               showInvoiceForm ? (
-                <InvoiceForm booking={viewTarget} onCancel={() => setShowInvoiceForm(false)} />
+                <InvoiceForm
+                  booking={viewTarget}
+                  onCancel={() => setShowInvoiceForm(false)}
+                  onCreated={(invoice) => {
+                    // Show the new invoice (and its print/email buttons) straight away.
+                    setViewTarget({ ...viewTarget, invoice });
+                    setShowInvoiceForm(false);
+                    setInvoiceJustCreated(true);
+                  }}
+                />
               ) : (
                 <Button variant="outline" onClick={() => setShowInvoiceForm(true)}>
                   Generate Invoice

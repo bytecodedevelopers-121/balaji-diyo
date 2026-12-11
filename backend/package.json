@@ -20,6 +20,8 @@
     "cleanup:last-minute": "ts-node -O \"{\\\"module\\\":\\\"CommonJS\\\"}\" prisma/cleanup-last-minute.ts",
     "seed:b2b-demo": "ts-node -O \"{\\\"module\\\":\\\"CommonJS\\\"}\" prisma/seed-b2b-demo.ts",
     "seed:b2b-tiers": "ts-node -O \"{\\\"module\\\":\\\"CommonJS\\\"}\" prisma/seed-b2b-tiers.ts",
+    "seed:gallery": "ts-node -O \"{\\\"module\\\":\\\"CommonJS\\\"}\" prisma/seed-gallery.ts",
+    "seed:routes": "ts-node -O \"{\\\"module\\\":\\\"CommonJS\\\"}\" prisma/seed-itinerary-routes.ts",
     "seed:last-minute": "ts-node -O \"{\\\"module\\\":\\\"CommonJS\\\"}\" prisma/seed-last-minute.ts"
   },
   "author": "",
@@ -52,6 +54,7 @@
     "node-cron": "^4.6.0",
     "nodemailer": "^9.0.1",
     "pg": "^8.21.0",
+    "pug": "^3.0.4",
     "sharp": "^0.35.2",
     "zod": "^4.4.3"
   },
@@ -71,6 +74,7 @@
     "@types/node-cron": "^3.0.11",
     "@types/nodemailer": "^8.0.1",
     "@types/pg": "^8.20.0",
+    "@types/pug": "^2.0.10",
     "@types/sharp": "^0.31.1",
     "eslint": "^10.6.0",
     "globals": "^17.7.0",

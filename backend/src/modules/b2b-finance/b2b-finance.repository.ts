@@ -335,7 +335,7 @@ export class B2BFinanceRepository {
       bookingIds.length ? this.prisma.booking.findMany({ where: { id: { in: bookingIds } }, select: { id: true, bookingNumber: true } }) : [],
       customIds.length ? this.prisma.customBooking.findMany({ where: { id: { in: customIds } }, select: { id: true } }) : [],
     ]);
-    return { bookings: new Map(bookings.map((b) => [b.id, `BA-${b.bookingNumber}`])), customs: new Set(customs.map((c) => c.id)) };
+    return { bookings: new Map(bookings.map((b) => [b.id, `#${b.bookingNumber}`])), customs: new Set(customs.map((c) => c.id)) };
   }
 
   findPartnerContact(partnerId: string) {

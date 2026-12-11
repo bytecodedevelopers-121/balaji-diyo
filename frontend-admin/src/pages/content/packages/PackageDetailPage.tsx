@@ -79,7 +79,7 @@ export default function PackageDetailPage() {
         ) : tab === TRIP_MAP_TAB ? (
           <TripMapTab packageId={pkg.id} />
         ) : tab === AVAILABILITY_TAB ? (
-          <DeparturesTab packageId={pkg.id} />
+          <DeparturesTab packageId={pkg.id} durationDays={Math.max(1, Math.round(Number(pkg.duration) || 1))} />
         ) : (
           <PackageForm
             activeTab={tab}

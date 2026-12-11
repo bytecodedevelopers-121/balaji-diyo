@@ -19,11 +19,16 @@ export interface PacoConfig {
   publicSiteUrl: string;
   // Default currency PACO charges in; prices stay USD and are converted when 'NPR'.
   chargeCurrency: PacoCurrency;
+  // 'Y' forces 3-D Secure on card payments; 'N' lets the gateway decide.
+  request3ds: 'Y' | 'N';
 }
 
 export const pacoConfig: PacoConfig = {
   enabled: process.env.PACO_ENABLED === 'true',
-  apiBaseUrl: process.env.PACO_API_BASE_URL || 'https://core.paco.2c2p.com/',
+  // PACO_DEMO=true points at Himalayan Bank's PACO sandbox unless PACO_API_BASE_URL overrides it.
+  apiBaseUrl:
+    process.env.PACO_API_BASE_URL ||
+    (process.env.PACO_DEMO === 'true' ? 'https://core.demo-paco.2c2p.com/' : 'https://core.paco.2c2p.com/'),
   merchantId: process.env.PACO_MERCHANT_ID ?? '',
   accessToken: process.env.PACO_ACCESS_TOKEN ?? '',
   encryptionKeyId: process.env.PACO_ENCRYPTION_KEY_ID ?? '',
@@ -33,6 +38,7 @@ export const pacoConfig: PacoConfig = {
   signingPublicKey: process.env.PACO_SIGNING_PUBLIC_KEY ?? '',
   publicSiteUrl: process.env.PUBLIC_SITE_URL || 'http://localhost:3000',
   chargeCurrency: process.env.PACO_CHARGE_CURRENCY === 'NPR' ? 'NPR' : 'USD',
+  request3ds: process.env.PACO_REQUEST_3DS === 'N' ? 'N' : 'Y',
 };
 
 export const isPacoConfigured = Boolean(

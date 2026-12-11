@@ -1,0 +1,18 @@
+{
+  "seo": {
+    "title": "Destinations",
+    "description": "Sacred cities, Himalayan valleys and jungle trails."
+  },
+  "hero": {
+    "title": "Destinations",
+    "subtitle": "Sacred cities, Himalayan valleys and jungle trails.",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fc/Nagarkot_Himalayas.jpg/1920px-Nagarkot_Himalayas.jpg"
+  },
+  "grid": {
+    "eyebrow": "Where we travel",
+    "title": "Sacred places &",
+    "titleAccent": "Himalayan trails",
+    "text": "Pick a destination to see every pilgrimage tour, trek and holiday we run there.",
+    "buttonLabel": "Explore"
+  }
+}

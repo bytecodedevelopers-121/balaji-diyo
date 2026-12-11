@@ -18,6 +18,14 @@ export const bookingService = {
   createInvoice: (id: string, data: CreateInvoiceDto) =>
     api.post<ApiResponse<Invoice>>(`/bookings/${id}/invoice`, data).then((r) => r.data),
 
+  /** The invoice as a printable A4 HTML page (rendered by the backend's invoice.pug). */
+  getInvoiceDocument: (id: string) =>
+    api.get<ApiResponse<{ html: string }>>(`/bookings/${id}/invoice/document`).then((r) => r.data),
+
+  /** (Re)sends the invoice email to the customer. */
+  sendInvoice: (id: string) =>
+    api.post<ApiResponse<{ sentTo: string }>>(`/bookings/${id}/invoice/send`).then((r) => r.data),
+
   remove: (id: string) => api.delete<ApiResponse<null>>(`/bookings/${id}`).then((r) => r.data),
 
   bulkRemove: (ids: string[]) =>

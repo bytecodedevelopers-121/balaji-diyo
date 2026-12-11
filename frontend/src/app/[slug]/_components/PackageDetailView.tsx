@@ -19,6 +19,7 @@ import { StoriesAndSimilar } from "./StoriesAndSimilar";
 import { CalendarClock, Map, MessagesSquare } from "lucide-react";
 import { SectionRow } from "./SectionRow";
 import { AddOnsSection } from "./AddOnsSection";
+import type { TripPageContent } from "@/features/page-content/trip-defaults";
 import { MediaGallerySection } from "./MediaGallerySection";
 
 /**
@@ -40,7 +41,17 @@ import { MediaGallerySection } from "./MediaGallerySection";
  * come from the root layout, so this only owns the <main> content
  * between them.
  */
-export function PackageDetailView({ trip }: { trip: PackageDetail }) {
+/** `albumPhotos`: photos from the admin's gallery albums linked to this package. */
+export function PackageDetailView({
+  trip,
+  albumPhotos = [],
+  addOnsCopy,
+}: {
+  trip: PackageDetail;
+  albumPhotos?: string[];
+  /** "Add-ons & Options" text from Page Content (built-in text when absent). */
+  addOnsCopy?: TripPageContent["addons"];
+}) {
   const touristTripJsonLd = {
     "@context": "https://schema.org",
     "@type": "TouristTrip",
@@ -55,11 +66,11 @@ export function PackageDetailView({ trip }: { trip: PackageDetail }) {
         name: day.title,
       })),
     },
-    offers: {
+    ...(trip.showPrice ? { offers: {
       "@type": "Offer",
       priceCurrency: "USD",
       price: trip.priceFrom,
-    },
+    } } : {}),
   };
 
   return (
@@ -117,14 +128,14 @@ export function PackageDetailView({ trip }: { trip: PackageDetail }) {
                 <SectionRow label="Service Details & Add-Ons">
                   <div className="flex flex-col gap-8">
                     <InclusionsSection trip={trip} />
-                    <AddOnsSection trip={trip} />
-                    <CostSection trip={trip} />
+                    <AddOnsSection trip={trip} copy={addOnsCopy} />
+                    {trip.showPrice ? <CostSection trip={trip} /> : null}
                   </div>
                 </SectionRow>
                 <SectionRow id="departures" label="Trip Booking" icon={<CalendarClock aria-hidden="true" className="size-14" strokeWidth={1} />}>
                   <DeparturesSection trip={trip} />
                 </SectionRow>
-                <MediaGallerySection trip={trip} />
+                <MediaGallerySection trip={trip} albumPhotos={albumPhotos} />
                 <SectionRow id="itinerary" label="Roadmap" icon={<Map aria-hidden="true" className="size-14" strokeWidth={1} />}>
                   <ItinerarySection trip={trip} />
                 </SectionRow>

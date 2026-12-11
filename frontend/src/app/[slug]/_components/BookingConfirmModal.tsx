@@ -167,6 +167,7 @@ export function BookingConfirmModal({ trip, selection, onChangeSelection, onClos
           Free cancellation
         </p>
 
+        {trip.showPrice ? (
         <div className="flex flex-col gap-1 border-t border-[#f4dd9a] pt-4">
           <div className="flex items-center justify-between">
             <span className="font-poppins text-body-m font-medium text-brand-neutral-700">
@@ -181,6 +182,7 @@ export function BookingConfirmModal({ trip, selection, onChangeSelection, onClos
             <span className="font-poppins text-2xl font-medium text-primary-500">${total.toLocaleString()}</span>
           </div>
         </div>
+        ) : null}
 
         <button
           type="button"
