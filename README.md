@@ -3,6 +3,7 @@
 Website for Balaji Diyo Pvt. Ltd., a Kathmandu-based trekking, tour and travel company.
 ## Project structure
 
+
 | Folder | What it is |
 | --- | --- |
 | `frontend/` | Public website (Next.js, React, Tailwind CSS) |
