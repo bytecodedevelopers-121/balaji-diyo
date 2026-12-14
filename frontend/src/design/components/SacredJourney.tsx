@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { tripHref } from "@/lib/trip-href";
+import { enquireHref, tripHref } from "@/lib/trip-href";
 import type { CardPackage } from "../catalog.shared";
 
 const INTERVAL_MS = 2000;
@@ -23,11 +23,8 @@ function PackageSlide({ pkg, eyebrow }: { pkg: CardPackage; eyebrow: string }) {
         <h2 className="title">{pkg.title}</h2>
         {pkg.summary ? <p className="lead">{pkg.summary}</p> : null}
         {facts.length ? <p style={{ marginTop: 16, color: "var(--gold-d)", fontWeight: 600 }}>{facts.join("  ·  ")}</p> : null}
-        {pkg.price ? (
-          <p style={{ marginTop: 12, fontSize: "1.5rem", fontWeight: 800, color: "var(--red)" }}>From US${pkg.price.toLocaleString("en-US")}</p>
-        ) : null}
         <div style={{ marginTop: 26, display: "flex", gap: 12, flexWrap: "wrap" }}>
-          <Link className="btn gold wt" href={`/book-now/${pkg.slug}`}>Book Now</Link>
+          <Link className="btn gold wt" href={enquireHref(pkg.id)}>Enquire Now</Link>
           <Link className="btn ghost" href={href}>View Details</Link>
         </div>
       </div>

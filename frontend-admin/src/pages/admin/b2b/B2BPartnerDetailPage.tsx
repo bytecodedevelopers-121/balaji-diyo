@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/Textarea";
 import { PageModal as Modal } from "@/components/ui/PageModal";
 import { Spinner } from "@/components/ui/Spinner";
 import { PartnerFinancePanel } from "@/components/b2b/PartnerFinancePanel";
+import { PartnerContactsCard } from "@/components/b2b/PartnerContactsCard";
 import { PartnerPackagePrices } from "@/components/b2b/PartnerPackagePrices";
 import { KycEditDialog, KycUploadForm } from "@/components/b2b/PartnerKycTools";
 import { PartnerStatusBadge, RoleBadge } from "@/components/b2b/b2b-ui";
@@ -101,6 +102,8 @@ export default function B2BPartnerDetailPage() {
           <Field label="KYC verified" value={p.kycVerifiedAt ? formatDate(p.kycVerifiedAt) : null} />
         </dl>
       </PageCard>
+
+      <PartnerContactsCard partnerId={p.id} contacts={p.contacts ?? []} canEdit={canUpdate} />
 
       <PageCard>
         <h2 className="mb-3 font-semibold text-gray-900">KYC documents</h2>

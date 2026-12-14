@@ -44,7 +44,24 @@ export const PartnerDecisionDto = z
     message: 'rejectionReason is required when rejecting a partner',
     path: ['rejectionReason'],
   });
+export const ContactPersonDto = z
+  .object({
+    id: z.string().min(1).max(64).optional(), // present = update that contact; absent = new
+    name: z.string().trim().min(1).max(150),
+    designation: z.string().trim().min(1).max(150),
+    phone: z.string().trim().max(40).optional(),
+    email: z.string().trim().email().max(254).optional().or(z.literal('').transform(() => undefined)),
+    isPrimary: z.boolean().optional(),
+  })
+  .refine((c) => !!c.phone || !!c.email, { message: 'Add a phone number or an email for each contact', path: ['phone'] });
+export type ContactPersonDtoType = z.infer<typeof ContactPersonDto>;
+
+const contactList = z.array(ContactPersonDto).max(20);
+export const SaveContactsDto = z.object({ contacts: contactList });
+export type SaveContactsDtoType = z.infer<typeof SaveContactsDto>;
+
 export const CreatePartnerDto = z.object({
+  contacts: contactList.optional(),
   legalName: z.string().trim().min(2).max(200),
   tradeName: z.string().trim().max(200).optional(),
   email: z.string().trim().email().max(254),

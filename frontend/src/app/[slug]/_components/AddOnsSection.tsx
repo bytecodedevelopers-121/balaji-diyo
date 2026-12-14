@@ -31,13 +31,13 @@ export function AddOnsSection({ trip }: { trip: PackageDetail }) {
         <p className="mt-4">
           <strong className="text-brand-neutral-900">Solo Private Trek:</strong> We organize a{" "}
           <strong className="text-brand-neutral-900">solo private trek</strong>, available on any date of the year. You can
-          choose any of the fixed dates or check availability if the given date is not suitable for you. Additional costs
-          apply to do a solo trek. Please select the Solo Private Trek option at checkout if you prefer this option.
+          choose any of the fixed dates or enquire if the given date is not suitable for you. Additional costs
+          apply to do a solo trek. Mention it in your enquiry if you prefer this option.
         </p>
         <p className="mt-4">
           <strong className="text-brand-neutral-900">Private Trek:</strong> If you are two or more and want to do a{" "}
-          <strong className="text-brand-neutral-900">private trek</strong>, an additional fee applies. Please tick to make it
-          private at checkout time, or check availability. This type of trip is available on any date of the year.
+          <strong className="text-brand-neutral-900">private trek</strong>, an additional fee applies. Mention it in your enquiry to make it
+          private. This type of trip is available on any date of the year.
         </p>
 
         {trip.addOns.length > 0 ? (
@@ -45,12 +45,7 @@ export function AddOnsSection({ trip }: { trip: PackageDetail }) {
             <p className="font-bold text-brand-neutral-900">Optional add-ons</p>
             <ul className="mt-2 flex flex-col gap-1.5">
               {trip.addOns.map((addOn) => (
-                <li key={addOn.label} className="flex flex-wrap items-baseline justify-between gap-x-4">
-                  <span>{addOn.label}</span>
-                  <span className="font-semibold text-brand-neutral-900">
-                    US${addOn.price.toLocaleString()} / {addOn.unit}
-                  </span>
-                </li>
+                <li key={addOn.label}>{addOn.label}</li>
               ))}
             </ul>
           </div>

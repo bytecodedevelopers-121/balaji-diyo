@@ -17,6 +17,12 @@ import { B2BInventoryController } from '../modules/b2b-inventory/b2b-inventory.c
 import { B2BCatalogRepository } from '../modules/b2b-catalog/b2b-catalog.repository';
 import { B2BCatalogService } from '../modules/b2b-catalog/b2b-catalog.service';
 import { B2BCatalogController } from '../modules/b2b-catalog/b2b-catalog.controller';
+import { B2BPackagePriceRepository } from '../modules/b2b-package-price/b2b-package-price.repository';
+import { B2BPackagePriceService } from '../modules/b2b-package-price/b2b-package-price.service';
+import { B2BPackagePriceController } from '../modules/b2b-package-price/b2b-package-price.controller';
+import { B2BBookingDashboardRepository } from '../modules/b2b-booking-dashboard/b2b-booking-dashboard.repository';
+import { B2BBookingDashboardService } from '../modules/b2b-booking-dashboard/b2b-booking-dashboard.service';
+import { B2BBookingDashboardController } from '../modules/b2b-booking-dashboard/b2b-booking-dashboard.controller';
 import { B2BContractRepository } from '../modules/b2b-contract/b2b-contract.repository';
 import { B2BContractService } from '../modules/b2b-contract/b2b-contract.service';
 import { B2BContractController } from '../modules/b2b-contract/b2b-contract.controller';
@@ -371,6 +377,8 @@ export const b2bInventoryService = new B2BInventoryService(b2bInventoryRepositor
 export const b2bInventoryController = new B2BInventoryController(b2bInventoryService);
 export const b2bPricingController = new B2BPricingController(new B2BPricingService(b2bPricingRepository, b2bInventoryService));
 export const b2bCatalogController = new B2BCatalogController(new B2BCatalogService(new B2BCatalogRepository(prisma), b2bPricingRepository));
+export const b2bPackagePriceController = new B2BPackagePriceController(new B2BPackagePriceService(new B2BPackagePriceRepository(prisma)));
+export const b2bBookingDashboardController = new B2BBookingDashboardController(new B2BBookingDashboardService(new B2BBookingDashboardRepository(prisma)));
 export const b2bContractController = new B2BContractController(new B2BContractService(new B2BContractRepository(prisma)));
 export const b2bAllotmentController = new B2BAllotmentController(new B2BAllotmentService(b2bInventoryRepository));
 

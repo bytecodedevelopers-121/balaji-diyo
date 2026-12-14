@@ -50,7 +50,6 @@ const FALLBACK_TRIPS = [
     image: "/images/trips/featured-heli-tour.jpg",
     duration: "03 Days",
     title: "Everest Base Camp Helicopter Tour",
-    priceFrom: "USD 1150",
   },
   {
     id: "fallback-annapurna-trek",
@@ -58,7 +57,6 @@ const FALLBACK_TRIPS = [
     image: "/images/trips/featured-annapurna-trek.jpg",
     duration: "11 Days",
     title: "Annapurna Base Camp Trek",
-    priceFrom: "USD 580",
   },
 ];
 
@@ -85,7 +83,6 @@ export async function PopularTripsSection({
           image: trip.imageUrl ?? "/images/trips/featured-heli-tour.jpg",
           duration: trip.duration && trip.durationType ? `${trip.duration} ${trip.durationType}` : undefined,
           title: trip.title,
-          priceFrom: trip.priceFrom !== undefined ? `USD ${trip.priceFrom}` : undefined,
         }))
       : FALLBACK_TRIPS;
 

@@ -155,7 +155,6 @@ export function HeroSearch({ packages }: { packages: SearchPackage[] }) {
                 <b style={{ display: "block", color: "var(--red)", fontSize: ".94rem", lineHeight: 1.3 }}>{p.title}</b>
                 <small style={{ color: "#7a5410" }}>{[`${p.days} ${p.durationType}`, p.region].filter(Boolean).join(" · ")}</small>
               </span>
-              {p.price ? <b style={{ color: "#7a5410", fontSize: ".9rem", whiteSpace: "nowrap" }}>US${p.price.toLocaleString("en-US")}</b> : null}
             </Link>
           ))}
           {shown.length === 0 ? <p style={{ padding: 10, color: "#7a5410" }}>No matching packages.</p> : null}

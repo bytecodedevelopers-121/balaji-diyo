@@ -2,13 +2,16 @@
 
 import { useParams } from "next/navigation";
 import { portal, useQuery } from "../lib/api";
-import { formatDate, formatMoney } from "../lib/format";
+import { formatDate, formatLabelledMoney, formatMoney, sortPrices } from "../lib/format";
 import { Alert, Badge, Card, Centered, PageHeader, Spinner } from "./ui";
+import Link from "next/link";
+import { useCanBook } from "./session";
 import { QuoteHoldPanel } from "./QuoteHoldPanel";
 import type { CatalogPackageDetail } from "../types";
 
 export function PackageDetail() {
   const { id } = useParams<{ id: string }>();
+  const canBook = useCanBook();
   const { data: p, error, loading } = useQuery<CatalogPackageDetail>(`catalog-detail:${id}`, () => portal.get(`packages/${id}`));
   if (loading) return <Centered><Spinner /></Centered>;
   if (error || !p) return <Alert variant="error">{error ?? "Package not found"}</Alert>;
@@ -17,6 +20,15 @@ export function PackageDetail() {
     <div className="space-y-6">
       <PageHeader title={p.title} back={{ href: "/b2b/packages", label: "Packages" }} crumbs={[{ label: "Packages", href: "/b2b/packages" }, { label: p.title }]} />
       {p.abstract && <p className="max-w-3xl text-sm text-neutral-700">{p.abstract}</p>}
+
+      {p.agentPrices?.length > 0 && (
+        <Card>
+          <h2 className="mb-2 font-semibold text-neutral-900">Your package price</h2>
+          <ul className="flex flex-wrap gap-x-6 gap-y-1 text-sm tabular-nums">
+            {sortPrices(p.agentPrices).map((a) => <li key={a.currency}><span className="font-medium">{formatLabelledMoney(a.price, a.currency)}</span> <span className="text-xs text-neutral-500">/ person</span></li>)}
+          </ul>
+        </Card>
+      )}
 
       {p.contracts.length > 0 && (
         <Card>
@@ -56,6 +68,15 @@ export function PackageDetail() {
           </div>
         )}
       </Card>
+
+      {canBook && (
+        <Card>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div><h2 className="font-semibold text-neutral-900">Custom itinerary</h2><p className="text-sm text-neutral-600">Need your own dates? Submit a custom booking and enter each client&apos;s details.</p></div>
+            <Link href={`/b2b/custom-booking?packageId=${p.id}`} className="inline-flex items-center rounded-lg border border-neutral-300 px-4 py-2 text-sm font-medium text-neutral-800 hover:bg-neutral-50">Start custom booking</Link>
+          </div>
+        </Card>
+      )}
 
       {p.departures.length > 0 && <QuoteHoldPanel packageId={p.id} departures={p.departures} />}
     </div>

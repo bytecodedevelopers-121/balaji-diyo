@@ -57,6 +57,7 @@ export function TripEnquiryModal({ trip, onClose }: TripEnquiryModalProps) {
         <ContactForm
           heading={`Enquire about ${trip.title}`}
           type="trip-enquiry"
+          packageId={trip.id}
           maxWidthClassName="max-w-full"
           redirectOnSuccess={`/thank-you?trip=${encodeURIComponent(trip.title)}`}
         />

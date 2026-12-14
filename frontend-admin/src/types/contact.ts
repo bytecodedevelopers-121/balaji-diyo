@@ -7,6 +7,8 @@ export interface ContactMessage {
   phone: string | null;
   message: string;
   packageId: string | null;
+  /** Resolved server-side from `packageId` (null if none/deleted). */
+  packageTitle?: string | null;
   numberOfTraveller: number | null;
   ipAddress: string | null;
   /** Resolved server-side from `ipAddress` at submission time — see the

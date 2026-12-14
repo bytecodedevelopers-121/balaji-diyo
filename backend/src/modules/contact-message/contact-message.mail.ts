@@ -26,7 +26,7 @@ export interface EmailContent {
  * together whenever the lookup didn't resolve (private/local IP in dev,
  * lookup service down) rather than shown as blank/misleading fields.
  */
-export function enquiryAdminAlertEmail(message: ContactMessage): EmailContent {
+export function enquiryAdminAlertEmail(message: ContactMessage & { packageTitle?: string | null }): EmailContent {
   const html = `
     <body style="font-family: Verdana, sans-serif; font-size:12pt;">
       <br/>
@@ -37,7 +37,7 @@ export function enquiryAdminAlertEmail(message: ContactMessage): EmailContent {
         <strong>Name:</strong> ${message.name}<br/>
         <strong>Email:</strong> ${message.email}<br/>
         <strong>Phone:</strong> ${message.phone ?? ''}<br/>
-        ${message.packageId ? `<strong>Package Id:</strong> ${message.packageId}<br/>` : ''}
+        ${message.packageId ? `<strong>Package:</strong> ${message.packageTitle ? `${message.packageTitle} (${message.packageId})` : message.packageId}<br/>` : ''}
         ${message.numberOfTraveller != null ? `<strong>Number of Traveller:</strong> ${message.numberOfTraveller}<br/>` : ''}
         <strong>Page:</strong> ${message.url}<br/>
         ${message.ipAddress ? `<strong>IP Address:</strong> ${message.ipAddress}<br/>` : ''}

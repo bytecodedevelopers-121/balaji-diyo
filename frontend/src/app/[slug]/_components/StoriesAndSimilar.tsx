@@ -47,9 +47,6 @@ export function StoriesAndSimilar({ trip }: { trip: PackageDetail }) {
                   </div>
                   <p className="mt-3 rounded-2xl bg-white/90 px-4 py-3 font-poppins text-2xl font-medium">
                     {pkg.title}
-                    <span className="mt-1 block font-poppins text-body-m font-medium text-brand-neutral-700">
-                      from <span className="font-medium text-brand-neutral-1000">{pkg.priceFrom}</span>
-                    </span>
                   </p>
                 </div>
               </Link>

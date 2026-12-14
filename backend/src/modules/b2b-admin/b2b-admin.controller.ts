@@ -2,7 +2,7 @@ import { Request, Response } from 'express';
 import { B2BAdminService } from './b2b-admin.service';
 import {
   ListPartnersQueryDto, PartnerParamsDto, PartnerDocParamsDto, ReviewKycDto, PartnerDecisionDto,
-  CreatePartnerDto, UpdateKycDocumentDto,
+  CreatePartnerDto, UpdateKycDocumentDto, SaveContactsDto,
 } from './dto';
 import { UploadKycDocumentDto } from '../b2b-onboarding/dto';
 import { SuccessResponseDto } from '../../common/dto/success-response.dto';
@@ -43,6 +43,12 @@ export class B2BAdminController {
     const { id, docId } = PartnerDocParamsDto.parse(req.params);
     const data = await this.service.updateDocument(id, docId, adminId(req), UpdateKycDocumentDto.parse(req.body), req.file);
     SuccessResponseDto.send(res, { message: 'KYC document updated', data, req });
+  };
+
+  saveContacts = async (req: Request, res: Response) => {
+    const { id } = PartnerParamsDto.parse(req.params);
+    const data = await this.service.saveContacts(id, adminId(req), SaveContactsDto.parse(req.body));
+    SuccessResponseDto.send(res, { message: 'Contacts saved', data, req });
   };
 
   createPartner = async (req: Request, res: Response) => {

@@ -11,6 +11,7 @@ import { RefreshButton } from "@/components/ui/RefreshButton";
 import { DataTable, type DataTableColumn } from "@/components/table/DataTable";
 import { Pagination } from "@/components/table/Pagination";
 import { SearchInput } from "@/components/table/SearchInput";
+import { PartnerContactsEditor, cleanContacts, validateContacts } from "@/components/b2b/PartnerContactsEditor";
 import { PartnerStatusBadge } from "@/components/b2b/b2b-ui";
 import { useAdminPartners, useCreatePartner } from "@/hooks/queries/useB2B";
 import { usePermission } from "@/hooks/usePermission";
@@ -18,7 +19,7 @@ import { getDetailedErrorMessage, getErrorMessage } from "@/lib/apiError";
 import { formatDate } from "@/lib/formatDate";
 import { PATHS } from "@/constants/PATHS";
 import { COMPANY_INFO } from "@/constants";
-import type { AdminPartnerRow, B2BPartnerStatus } from "@/types/b2b";
+import type { AdminPartnerRow, B2BPartnerStatus, PartnerContact } from "@/types/b2b";
 
 const STATUS_OPTIONS: { value: B2BPartnerStatus; label: string }[] = [
   { value: "PENDING_KYC", label: "Pending KYC" },
@@ -30,6 +31,7 @@ const STATUS_OPTIONS: { value: B2BPartnerStatus; label: string }[] = [
 function CreateDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (id: string) => void }) {
   const create = useCreatePartner();
   const [f, setF] = useState({ legalName: "", tradeName: "", email: "", phone: "", country: "", city: "", taxOrRegNumber: "", creditLimit: "", adminFirstName: "", adminLastName: "", adminEmail: "" });
+  const [contacts, setContacts] = useState<PartnerContact[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<{ link: string; email: string; id: string } | null>(null);
   const set = (k: keyof typeof f, v: string) => setF((s) => ({ ...s, [k]: v }));
@@ -38,10 +40,13 @@ function CreateDialog({ onClose, onCreated }: { onClose: () => void; onCreated: 
     setError(null);
     const req = [f.legalName, f.email, f.country, f.adminFirstName, f.adminLastName, f.adminEmail];
     if (req.some((v) => !v.trim())) return setError("Fill in the agency name, email, country and the first admin's name and email.");
+    const contactProblem = validateContacts(contacts);
+    if (contactProblem) return setError(contactProblem);
+    const cleaned = cleanContacts(contacts);
     const opt = (v: string) => (v.trim() ? v.trim() : undefined);
     create.mutate(
       { legalName: f.legalName.trim(), email: f.email.trim(), country: f.country.trim(), adminFirstName: f.adminFirstName.trim(), adminLastName: f.adminLastName.trim(), adminEmail: f.adminEmail.trim(),
-        tradeName: opt(f.tradeName), phone: opt(f.phone), city: opt(f.city), taxOrRegNumber: opt(f.taxOrRegNumber), ...(f.creditLimit.trim() ? { creditLimit: Number(f.creditLimit) } : {}) },
+        ...(cleaned.length ? { contacts: cleaned.map((c, i) => ({ name: c.name.trim(), designation: c.designation.trim(), phone: opt(c.phone ?? ""), email: opt(c.email ?? ""), isPrimary: c.isPrimary || (i === 0 && !cleaned.some((x) => x.isPrimary)) })) } : {}), tradeName: opt(f.tradeName), phone: opt(f.phone), city: opt(f.city), taxOrRegNumber: opt(f.taxOrRegNumber), ...(f.creditLimit.trim() ? { creditLimit: Number(f.creditLimit) } : {}) },
       { onSuccess: (r) => setDone({ link: r.data.setupLink, email: r.data.user.email, id: r.data.partner.id }), onError: (e) => setError(getDetailedErrorMessage(e)) },
     );
   };
@@ -75,6 +80,8 @@ function CreateDialog({ onClose, onCreated }: { onClose: () => void; onCreated: 
             <Input label="Last name" required value={f.adminLastName} onChange={(e) => set("adminLastName", e.target.value)} />
             <Input label="Login email" type="email" required value={f.adminEmail} onChange={(e) => set("adminEmail", e.target.value)} />
           </div>
+          <p className="pt-1 text-sm font-medium text-gray-900">Contact persons</p>
+          <PartnerContactsEditor value={contacts} onChange={setContacts} disabled={create.isPending} />
         </div>
       )}
     </Modal>

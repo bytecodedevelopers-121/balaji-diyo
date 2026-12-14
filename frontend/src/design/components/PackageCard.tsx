@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { tripHref } from "@/lib/trip-href";
+import { enquireHref, tripHref } from "@/lib/trip-href";
 import { CATEGORIES, type CardPackage } from "../catalog.shared";
 import { truncate } from "../format";
 import { Icon } from "./ui";
@@ -28,17 +28,8 @@ export function PackageCard({ pkg }: { pkg: CardPackage }) {
         </div>
         {pkg.summary ? <p style={{ fontSize: ".93rem", color: "#9a6f12" }}>{truncate(pkg.summary, 118)}</p> : null}
         <div className="foot">
-          <div className="price">
-            {pkg.price ? (
-              <>
-                <small>From</small>
-                <b>US${pkg.price.toLocaleString("en-US")}</b>
-              </>
-            ) : (
-              <small>Price on request</small>
-            )}
-          </div>
-          <Link className="btn red sm" href={tripHref(pkg.slug)}>Book Now</Link>
+          <Link className="btn ghost sm" href={tripHref(pkg.slug)}>View Details</Link>
+          <Link className="btn red sm" href={enquireHref(pkg.id)}>Enquire Now</Link>
         </div>
       </div>
     </Reveal>

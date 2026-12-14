@@ -5,7 +5,16 @@ import { Captcha, type CaptchaHandle } from "@/components/ui/Captcha/Captcha";
 import { isApiEnvelope } from "@/lib/api/api-response";
 
 /** Contact and inquiry forms; both post to the public `POST /contacts` endpoint. */
-export function EnquiryForm({ packages, submitLabel = "Send Message" }: { packages?: { id: string; title: string }[]; submitLabel?: string }) {
+export function EnquiryForm({
+  packages,
+  defaultPackageId,
+  submitLabel = "Send Message",
+}: {
+  packages?: { id: string; title: string }[];
+  /** Package preselected in the dropdown (e.g. arriving from a package's "Enquire Now"). */
+  defaultPackageId?: string;
+  submitLabel?: string;
+}) {
   const [status, setStatus] = useState<"idle" | "sending" | "sent">("idle");
   const [error, setError] = useState<string | null>(null);
   const [token, setToken] = useState<string | null>(null);
@@ -18,6 +27,7 @@ export function EnquiryForm({ packages, submitLabel = "Send Message" }: { packag
     const data = new FormData(form);
     const value = (key: string) => String(data.get(key) ?? "").trim();
     const subject = value("subject");
+    const packageId = value("packageId");
     setStatus("sending");
     setError(null);
     try {
@@ -28,10 +38,11 @@ export function EnquiryForm({ packages, submitLabel = "Send Message" }: { packag
           name: value("name"),
           email: value("email"),
           phone: value("phone"),
-          type: "general",
+          // Package enquiries are grouped under "Trip Enquiry" in the admin inbox.
+          type: packageId ? "trip-enquiry" : "general",
           url: window.location.pathname,
           message: subject ? `Subject: ${subject}\n\n${value("message")}` : value("message"),
-          packageId: value("packageId") || undefined,
+          packageId: packageId || undefined,
           numberOfTraveller: Number(value("travellers")) || undefined,
           captchaToken: token ?? undefined,
         }),
@@ -65,7 +76,7 @@ export function EnquiryForm({ packages, submitLabel = "Send Message" }: { packag
       {packages ? (
         <div>
           <label htmlFor="ef-package">Package / service</label>
-          <select id="ef-package" name="packageId">
+          <select id="ef-package" name="packageId" defaultValue={defaultPackageId ?? ""}>
             <option value="">General travel inquiry</option>
             {packages.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
           </select>

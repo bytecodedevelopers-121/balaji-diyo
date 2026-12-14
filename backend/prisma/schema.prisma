@@ -47,9 +47,9 @@ model User {
   isSuperAdmin Boolean @default(false)
 
   // B2B tenancy — null for internal staff / B2C-side accounts.
-  b2bPartnerId      String?
-  b2bPartner        B2BPartner?  @relation(fields: [b2bPartnerId], references: [id])
-  b2bRole           B2BUserRole?
+  b2bPartnerId String?
+  b2bPartner   B2BPartner?  @relation(fields: [b2bPartnerId], references: [id])
+  b2bRole      B2BUserRole?
 
   isActive    Boolean   @default(true)
   lastLoginAt DateTime?
@@ -67,14 +67,14 @@ enum RoleScope {
 }
 
 model Role {
-  id          String       @id @default(cuid())
-  name        String       @unique
-  description String?
-  permissions Permission[] @relation("RolePermissions")
-  users       User[]
-  isSystem    Boolean      @default(false)
+  id           String       @id @default(cuid())
+  name         String       @unique
+  description  String?
+  permissions  Permission[] @relation("RolePermissions")
+  users        User[]
+  isSystem     Boolean      @default(false)
   // STAFF roles are for internal users; PARTNER roles are for agency (B2B) users.
-  scope       RoleScope    @default(STAFF)
+  scope        RoleScope    @default(STAFF)
   // Set for agency-defined custom roles (scope PARTNER); null for built-in/system roles.
   b2bPartnerId String?
   b2bPartner   B2BPartner?  @relation(fields: [b2bPartnerId], references: [id])
@@ -839,19 +839,20 @@ model Package {
   customRelated Package[] @relation("PackageCustomRelated")
   relatedFrom   Package[] @relation("PackageCustomRelated")
 
-  costDetails    CostDetail[]
-  priceGroups    PriceGroup[]
-  b2bContracts   B2BPartnerContract[]
-  facts          PackageFact[]
-  addOns         AddOn[]
-  tiers          PackageTier[]
-  gearItems      PackageGearItem[]
-  departures     Departure[]
-  itinerary      Itinerary?
-  maps           PackageMap[]
-  bookings       Booking[]
-  customBookings CustomBooking[]
-  payments       Payment[]
+  costDetails      CostDetail[]
+  priceGroups      PriceGroup[]
+  b2bContracts     B2BPartnerContract[]
+  b2bPartnerPrices B2BPartnerPackagePrice[]
+  facts            PackageFact[]
+  addOns           AddOn[]
+  tiers            PackageTier[]
+  gearItems        PackageGearItem[]
+  departures       Departure[]
+  itinerary        Itinerary?
+  maps             PackageMap[]
+  bookings         Booking[]
+  customBookings   CustomBooking[]
+  payments         Payment[]
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -1353,20 +1354,25 @@ model CustomBooking {
 }
 
 model CustomTraveller {
-  id              String        @id @default(cuid())
-  customBookingId String
-  customBooking   CustomBooking @relation(fields: [customBookingId], references: [id])
-  fullName        String
-  gender          String
-  email           String
-  dateOfBirth     DateTime?
-  nationality     String
-  countryCode     String
-  mobileNumber    String?
-  passportNo      String?
-  passportImage   String?
-  isLead          Boolean       @default(false)
-  isActive        Boolean       @default(true)
+  id               String        @id @default(cuid())
+  customBookingId  String
+  customBooking    CustomBooking @relation(fields: [customBookingId], references: [id])
+  fullName         String
+  gender           String
+  email            String
+  dateOfBirth      DateTime?
+  nationality      String
+  countryCode      String
+  mobileNumber     String?
+  passportNo       String?
+  passportImage    String?
+  isLead           Boolean       @default(false)
+  isActive         Boolean       @default(true)
+  // Same client-level details as departure-booking travellers.
+  passportExpiry   DateTime?
+  idType           String?       @db.VarChar(20)
+  emergencyContact String?       @db.VarChar(200)
+  dietary          String?       @db.VarChar(60)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1660,6 +1666,8 @@ model B2BPartner {
   bookings       Booking[]
   customBookings CustomBooking[]
   contracts      B2BPartnerContract[]
+  packagePrices  B2BPartnerPackagePrice[]
+  contacts       B2BPartnerContact[]
   allotments     B2BInventoryAllotment[]
   holds          B2BInventoryHold[]
   ledgerEntries  B2BLedgerEntry[]
@@ -1676,6 +1684,24 @@ model B2BPartner {
 
   @@index([status])
   @@map("b2b_partners")
+}
+
+// Named points of contact at an agency (separate from portal login users).
+model B2BPartnerContact {
+  id          String     @id @default(cuid())
+  partnerId   String
+  partner     B2BPartner @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+  name        String     @db.VarChar(150)
+  designation String     @db.VarChar(150)
+  phone       String?    @db.VarChar(40)
+  email       String?    @db.VarChar(254)
+  isPrimary   Boolean    @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([partnerId])
+  @@map("b2b_partner_contacts")
 }
 
 model B2BKycDocument {
@@ -1724,6 +1750,31 @@ model B2BPartnerContract {
 
   @@index([partnerId, packageId, isActive])
   @@map("b2b_partner_contracts")
+}
+
+// Display price a Super Admin assigns to ONE agency for ONE package in ONE currency.
+// Shown only in that agency's logged-in portal; never exposed publicly or to other agencies.
+enum B2BPriceCurrency {
+  NPR
+  INR
+  USD
+}
+
+model B2BPartnerPackagePrice {
+  id        String           @id @default(cuid())
+  partnerId String
+  partner   B2BPartner       @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+  packageId String
+  package   Package          @relation(fields: [packageId], references: [id], onDelete: Cascade)
+  currency  B2BPriceCurrency
+  price     Decimal          @db.Decimal(12, 2)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([partnerId, packageId, currency])
+  @@index([partnerId])
+  @@map("b2b_partner_package_prices")
 }
 
 model B2BInventoryAllotment {

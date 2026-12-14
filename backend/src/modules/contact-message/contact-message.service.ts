@@ -1,4 +1,4 @@
-import { Prisma } from '@prisma/client';
+import { ContactMessage, Prisma } from '@prisma/client';
 import { ContactMessageRepository } from './contact-message.repository';
 import { CreateContactMessageDtoType, GetContactMessagesDtoType } from './dto';
 import { ApiError } from '../../common/exceptions/api-error';
@@ -27,11 +27,20 @@ export class ContactMessageService {
       countryCode: geo?.countryCode ?? null,
     });
 
+    const [enriched] = await this.withPackageTitles([message]);
+
     if (mailConfig.enquiryAdminEmails) {
-      void sendMail({ to: mailConfig.enquiryAdminEmails, ...enquiryAdminAlertEmail(message) });
+      void sendMail({ to: mailConfig.enquiryAdminEmails, ...enquiryAdminAlertEmail(enriched) });
     }
 
-    return message;
+    return enriched;
+  }
+
+  /** Adds `packageTitle` so the admin can see which package an enquiry is about without a second lookup. */
+  private async withPackageTitles(messages: ContactMessage[]) {
+    const ids = [...new Set(messages.map((m) => m.packageId).filter((id): id is string => !!id))];
+    const titles = await this.repository.findPackageTitles(ids);
+    return messages.map((m) => ({ ...m, packageTitle: (m.packageId && titles.get(m.packageId)) || null }));
   }
 
   async findAll(dto: GetContactMessagesDtoType) {
@@ -49,7 +58,7 @@ export class ContactMessageService {
       this.repository.count(where),
     ]);
 
-    return PaginationDto.create({ items, page: pagination.page, perPage: pagination.perPage, total });
+    return PaginationDto.create({ items: await this.withPackageTitles(items), page: pagination.page, perPage: pagination.perPage, total });
   }
 
   private async assertExists(id: string) {
@@ -59,7 +68,8 @@ export class ContactMessageService {
   }
 
   async findById(id: string) {
-    return this.assertExists(id);
+    const [message] = await this.withPackageTitles([await this.assertExists(id)]);
+    return message;
   }
 
   async setRead(id: string, isRead: boolean) {

@@ -499,6 +499,7 @@ export class B2BBookingService {
           create: toTravellerRows(dto.travellers).map((t) => ({
             fullName: t.fullName, gender: t.gender ?? 'N/A', email: t.email, dateOfBirth: t.dateOfBirth, nationality: t.nationality,
             countryCode: t.countryCode, mobileNumber: t.mobileNumber, passportNo: t.passportNo, isLead: t.isLead,
+            passportExpiry: t.passportExpiry, idType: t.idType, emergencyContact: t.emergencyContact, dietary: t.dietary,
           })),
         },
       });
