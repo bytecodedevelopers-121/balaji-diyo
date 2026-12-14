@@ -7,6 +7,13 @@ export class ContactMessageRepository {
     return this.prisma.contactMessage.create({ data });
   }
 
+  /** id → title for the packages enquiries refer to (ContactMessage.packageId is a plain column, not a relation). */
+  async findPackageTitles(ids: string[]): Promise<Map<string, string>> {
+    if (ids.length === 0) return new Map();
+    const packages = await this.prisma.package.findMany({ where: { id: { in: ids } }, select: { id: true, title: true } });
+    return new Map(packages.map((p) => [p.id, p.title]));
+  }
+
   findById(id: string) {
     return this.prisma.contactMessage.findUnique({ where: { id } });
   }

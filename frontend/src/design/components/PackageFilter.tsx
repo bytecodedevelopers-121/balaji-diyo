@@ -34,8 +34,6 @@ export function PackageFilter({
       (!difficulty || p.difficulty === difficulty) &&
       (!days || p.days <= Number(days)),
   );
-  if (sort === "pa") list.sort((a, b) => (a.price ?? Infinity) - (b.price ?? Infinity));
-  if (sort === "pd") list.sort((a, b) => (b.price ?? 0) - (a.price ?? 0));
   if (sort === "da") list.sort((a, b) => a.days - b.days);
 
   return (
@@ -60,8 +58,6 @@ export function PackageFilter({
         </select>
         <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort">
           <option value="">Recommended</option>
-          <option value="pa">Price: low to high</option>
-          <option value="pd">Price: high to low</option>
           <option value="da">Duration: shortest</option>
         </select>
       </div>

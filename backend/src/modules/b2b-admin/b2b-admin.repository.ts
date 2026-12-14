@@ -34,10 +34,11 @@ export class B2BAdminRepository {
   /** Staff-created agency: already approved (ACTIVE) with its first admin user and a one-time password-setup link. */
   createActivePartner(input: {
     partnerId: string; partnerCode: string; roleId: string; adminId: string; passwordHash: string; tokenHash: string; tokenExpiresAt: Date;
-    partner: Prisma.B2BPartnerUncheckedCreateInput; admin: { email: string; firstName: string; lastName: string };
+    partner: Prisma.B2BPartnerUncheckedCreateInput; contacts?: { name: string; designation: string; phone?: string; email?: string; isPrimary: boolean }[]; admin: { email: string; firstName: string; lastName: string };
   }) {
     return this.prisma.$transaction(async (tx) => {
       const partner = await tx.b2BPartner.create({ data: { ...input.partner, id: input.partnerId, partnerCode: input.partnerCode, status: 'ACTIVE', kycVerifiedAt: new Date() }, select: { id: true, partnerCode: true, legalName: true, status: true } });
+      if (input.contacts?.length) await tx.b2BPartnerContact.createMany({ data: input.contacts.map((c) => ({ ...c, partnerId: partner.id })) });
       const user = await tx.user.create({
         data: { email: input.admin.email, password: input.passwordHash, firstName: input.admin.firstName, lastName: input.admin.lastName, roleId: input.roleId, isSuperAdmin: false, isActive: true, b2bPartnerId: partner.id, b2bRole: 'AGENCY_ADMIN' },
         select: { id: true, email: true },
@@ -66,8 +67,27 @@ export class B2BAdminRepository {
       where: { id, deletedAt: null },
       include: {
         ...partnerDetailInclude,
+        contacts: { orderBy: [{ isPrimary: 'desc' }, { createdAt: 'asc' }] },
         users: { where: { deletedAt: null }, select: teamUserSelect, orderBy: { createdAt: 'asc' } },
       },
+    });
+  }
+
+  /** Replaces the agency's contact list: rows with a known id are updated, new rows created, omitted rows deleted. */
+  saveContacts(partnerId: string, rows: { id?: string; name: string; designation: string; phone: string | null; email: string | null; isPrimary: boolean }[], audit: Prisma.ActivityLogUncheckedCreateInput) {
+    return this.prisma.$transaction(async (tx) => {
+      const existing = await tx.b2BPartnerContact.findMany({ where: { partnerId }, select: { id: true } });
+      const have = new Set(existing.map((e) => e.id));
+      const keep = new Set(rows.filter((r) => r.id).map((r) => r.id as string));
+      for (const id of keep) if (!have.has(id)) throw Object.assign(new Error('Unknown contact'), { unknownContact: true });
+      await tx.b2BPartnerContact.deleteMany({ where: { partnerId, id: { notIn: [...keep] } } });
+      for (const r of rows) {
+        const { id, ...data } = r;
+        if (id) await tx.b2BPartnerContact.update({ where: { id }, data });
+        else await tx.b2BPartnerContact.create({ data: { ...data, partnerId } });
+      }
+      await tx.activityLog.create({ data: audit });
+      return tx.b2BPartnerContact.findMany({ where: { partnerId }, orderBy: [{ isPrimary: 'desc' }, { createdAt: 'asc' }] });
     });
   }
 

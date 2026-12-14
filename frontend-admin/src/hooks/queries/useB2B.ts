@@ -1,8 +1,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/queryKeys";
 import { useSafeMutation } from "@/hooks/useSafeMutation";
-import { b2bAdminService, b2bContractService, b2bKycService, b2bPartnerFinanceService, type PartnerListParams } from "@/services/b2b.service";
-import type { ContractInput, PartnerDecisionInput } from "@/types/b2b";
+import { b2bAdminService, b2bContractService, b2bKycService, b2bPackagePriceService, b2bPartnerFinanceService, type PartnerPackagePriceInput, type PartnerListParams } from "@/services/b2b.service";
+import type { ContractInput, PartnerContact, PartnerDecisionInput } from "@/types/b2b";
 
 export const useAdminPartners = (params?: PartnerListParams) =>
   useQuery({ queryKey: queryKeys.b2b.partners(params), queryFn: () => b2bAdminService.partners(params) });
@@ -72,6 +72,25 @@ export const useUpdateContract = () => {
   const qc = useQueryClient();
   return useSafeMutation({
     mutationFn: ({ id, ...data }: { id: string } & Partial<ContractInput>) => b2bContractService.update(id, data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.b2b.all }),
+  });
+};
+
+export const usePartnerPackagePrices = (partnerId: string, enabled = true) =>
+  useQuery({ queryKey: queryKeys.b2b.partnerPackagePrices(partnerId), queryFn: () => b2bPackagePriceService.list(partnerId), enabled: !!partnerId && enabled });
+
+export const useSavePartnerPackagePrices = (partnerId: string) => {
+  const qc = useQueryClient();
+  return useSafeMutation({
+    mutationFn: (prices: PartnerPackagePriceInput[]) => b2bPackagePriceService.save(partnerId, prices),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.b2b.partnerPackagePrices(partnerId) }),
+  });
+};
+
+export const useSavePartnerContacts = (partnerId: string) => {
+  const qc = useQueryClient();
+  return useSafeMutation({
+    mutationFn: (contacts: PartnerContact[]) => b2bAdminService.saveContacts(partnerId, contacts),
     onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.b2b.all }),
   });
 };

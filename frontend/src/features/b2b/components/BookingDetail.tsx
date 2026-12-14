@@ -177,6 +177,19 @@ export function BookingDetail() {
           {b.b2bStatusReason && <div className="mt-3"><Alert variant="info" title="Note from our team">{b.b2bStatusReason}</Alert></div>}
           {canAct && b.b2bStatus === "PENDING_APPROVAL" && <div className="mt-4"><Btn variant="danger" onClick={() => setShowCancel(true)}>Withdraw request</Btn></div>}
         </Card>
+        {b.travellers.length > 0 && (
+          <Card>
+            <h2 className="mb-2 font-semibold text-neutral-900">Clients</h2>
+            <ul className="divide-y divide-neutral-100 text-sm">
+              {b.travellers.map((t) => (
+                <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                  <span className="font-medium text-neutral-900">{t.fullName}{t.isLead && <span className="ml-2 text-xs font-normal text-neutral-500">Lead</span>}</span>
+                  <span className="text-neutral-600">{t.email}{t.mobileNumber ? ` · ${t.mobileNumber}` : ""} · {t.nationality}</span>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        )}
         {cancelModal}
       </div>
     );

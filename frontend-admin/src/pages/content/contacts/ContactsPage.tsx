@@ -260,6 +260,12 @@ function InquiriesView({ typeSlug }: { typeSlug?: string }) {
                 <dt className="text-xs font-medium text-gray-400">Submitted From</dt>
                 <dd className="truncate text-gray-700">{viewTarget.url}</dd>
               </div>
+              {viewTarget.packageId && (
+                <div className="col-span-2">
+                  <dt className="text-xs font-medium text-gray-400">Package</dt>
+                  <dd className="text-gray-700">{viewTarget.packageTitle ?? viewTarget.packageId}</dd>
+                </div>
+              )}
               {viewTarget.numberOfTraveller != null && (
                 <div>
                   <dt className="text-xs font-medium text-gray-400">Travellers</dt>

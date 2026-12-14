@@ -66,7 +66,11 @@ export class B2BCatalogService {
     const pagination = new PaginationQueryDto({ page: dto.page, perPage: dto.perPage });
     const now = new Date();
     const { items, total } = await this.repository.findPackagesPage(dto.q, pagination.skip, pagination.take, now);
-    const contractRows = await this.pricing.findActiveContracts(partnerId, items.map((p) => p.id));
+    const ids = items.map((p) => p.id);
+    const [contractRows, agentPrices] = await Promise.all([
+      this.pricing.findActiveContracts(partnerId, ids),
+      this.repository.findAgentPrices(partnerId, ids),
+    ]);
 
     const rows = items.map((p) => {
       const contracts = contractRows.filter((c) => c.packageId === p.id).map((c) => c.contract);
@@ -80,6 +84,7 @@ export class B2BCatalogService {
       const { priceGroups: _pg, departures: _d, _count, discount: _disc, b2bNetPrice: _net, ...summary } = p;
       return {
         ...summary,
+        agentPrices: agentPrices.filter((a) => a.packageId === p.id).map(({ currency, price }) => ({ currency, price })),
         hasContract: contracts.length > 0,
         upcomingDepartures: _count.departures,
         nextDeparture: next ? this.departureView(next, partnerId, p, p.priceGroups, contracts, now) : null,
@@ -94,14 +99,16 @@ export class B2BCatalogService {
     const pkg = await this.repository.findPackageDetail(packageId);
     if (!pkg) throw new ApiError(404, 'Package not found');
     const now = new Date();
-    const [departures, contractRows] = await Promise.all([
+    const [departures, contractRows, agentPrices] = await Promise.all([
       this.repository.findUpcomingDepartures(pkg.id, now),
       this.pricing.findActiveContracts(partnerId, [pkg.id]),
+      this.repository.findAgentPrices(partnerId, [pkg.id]),
     ]);
     const contracts = contractRows.map((c) => c.contract);
     const { discount: _disc, b2bNetPrice: _net, ...publicFields } = pkg;
     return {
       ...publicFields,
+      agentPrices: agentPrices.map(({ currency, price }) => ({ currency, price })),
       // The partner's OWN contracts only (query is scoped by partnerId).
       contracts: contracts.map((c) => ({
         id: c.id, rateType: c.rateType, netUnitPrice: c.netUnitPrice, commissionPct: c.commissionPct, validFrom: c.validFrom, validTo: c.validTo,

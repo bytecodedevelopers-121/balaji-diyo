@@ -324,23 +324,10 @@ export function BrochureDocument({ trip }: { trip: PackageDetail }) {
         </Page>
       ))}
 
-      {/* Cost includes / excludes */}
+      {/* Includes / excludes */}
       <Page size="A4" style={styles.page}>
         <RunningHeader title={trip.title} />
-        <Text style={styles.sectionHeading}>Cost</Text>
-
-        <View style={styles.tableHeaderRow}>
-          <Text style={styles.tableCellLeft}>Group Size</Text>
-          <Text style={styles.tableCellRight}>Price / Person</Text>
-        </View>
-        {trip.costTiers.map((tier) => (
-          <View key={tier.groupSize} style={styles.tableRow}>
-            <Text style={styles.tableCellLeft}>{tier.groupSize}</Text>
-            <Text style={styles.tableCellRight}>USD {tier.pricePerPerson.toLocaleString()}</Text>
-          </View>
-        ))}
-
-        <View style={[styles.twoColumn, { marginTop: 24 }]}>
+        <View style={styles.twoColumn}>
           <View style={[styles.column, styles.columnLeft]}>
             <Text style={[styles.sectionHeading, { fontSize: 12, color: COLORS.include }]}>
               What&apos;s Included

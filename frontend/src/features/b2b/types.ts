@@ -145,7 +145,11 @@ export interface CatalogDeparture {
   rate: RateSummary;
 }
 
+export type AgentPriceCurrency = "NPR" | "INR" | "USD";
+export interface AgentPrice { currency: AgentPriceCurrency; price: string }
+
 export interface CatalogPackageRow {
+  agentPrices: AgentPrice[];
   id: string;
   title: string;
   abstract: string | null;
@@ -186,6 +190,7 @@ export interface CatalogPackageDetail {
   groupSize: string | null;
   price: string;
   priceGroups: { packageTier: string; minPeople: number; maxPeople: number; unitPrice: string; offerUnitPrice: string | null }[];
+  agentPrices: AgentPrice[];
   contracts: PartnerContractView[];
   departures: CatalogDeparture[];
 }

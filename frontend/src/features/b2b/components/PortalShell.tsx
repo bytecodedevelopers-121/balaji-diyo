@@ -21,6 +21,7 @@ const NAV: NavGroup[] = [
     audience: "staff",
     items: [
       { href: "/b2b/ops/overview", label: "Overview", icon: BarChart3, perm: "read:b2b_finance" },
+      { href: "/b2b/ops/booking-dashboard", label: "Booking dashboard", icon: CalendarClock, perm: "read:b2b_booking" },
       { href: "/b2b/ops/bookings", label: "Bookings", icon: BookOpenText, perm: "read:b2b_booking" },
       { href: "/b2b/ops/departures", label: "Departures", icon: Plane, perm: "read:b2b_booking" },
       { href: "/b2b/ops/allotments", label: "Allotments", icon: Layers, perm: "read:b2b_allotment" },

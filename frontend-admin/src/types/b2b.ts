@@ -69,8 +69,18 @@ export interface MyPartner extends B2BPartnerProfile {
 }
 
 /** GET /admin/b2b/partners/:id */
+export interface PartnerContact {
+  id?: string;
+  name: string;
+  designation: string;
+  phone: string | null;
+  email: string | null;
+  isPrimary: boolean;
+}
+
 export interface AdminPartnerDetail extends B2BPartnerProfile {
   users: TeamUser[];
+  contacts: (PartnerContact & { id: string })[];
 }
 
 export interface AdminPartnerRow {

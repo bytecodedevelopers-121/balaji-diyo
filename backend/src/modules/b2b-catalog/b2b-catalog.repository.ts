@@ -11,6 +11,15 @@ const summarySelect = { id: true, title: true, abstract: true, duration: true, d
 export class B2BCatalogRepository {
   constructor(private prisma: PrismaClient) {}
 
+  /** This partner's own multi-currency prices only — always filtered by partnerId. */
+  findAgentPrices(partnerId: string, packageIds: string[]) {
+    return this.prisma.b2BPartnerPackagePrice.findMany({
+      where: { partnerId, packageId: { in: packageIds } },
+      select: { packageId: true, currency: true, price: true },
+      orderBy: { currency: 'asc' },
+    });
+  }
+
   async findPackagesPage(q: string | undefined, skip: number, take: number, now: Date) {
     const where: Prisma.PackageWhereInput = {
       isActive: true,

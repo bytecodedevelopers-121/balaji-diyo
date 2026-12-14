@@ -10,6 +10,7 @@ import type {
   AnyB2BBooking,
   KycDocument,
   LedgerEntry,
+  PartnerContact,
   PartnerDecisionInput,
   WalletSummary,
 } from "@/types/b2b";
@@ -23,10 +24,16 @@ export interface PartnerListParams {
 
 export interface CreatePartnerInput {
   legalName: string; tradeName?: string; email: string; phone?: string; country: string; city?: string; address?: string; website?: string; taxOrRegNumber?: string;
+  contacts?: { name: string; designation: string; phone?: string; email?: string; isPrimary?: boolean }[];
   creditLimit?: number; adminFirstName: string; adminLastName: string; adminEmail: string;
 }
 
 export const b2bAdminService = {
+  saveContacts: (partnerId: string, contacts: PartnerContact[]) =>
+    api.put<ApiResponse<(PartnerContact & { id: string })[]>>(`/admin/b2b/partners/${partnerId}/contacts`, {
+      contacts: contacts.map((c) => ({ ...(c.id ? { id: c.id } : {}), name: c.name.trim(), designation: c.designation.trim(), phone: c.phone?.trim() || undefined, email: c.email?.trim() || undefined, isPrimary: c.isPrimary })),
+    }).then((r) => r.data),
+
   issuePasswordReset: (partnerId: string, userId: string) =>
     api.post<ApiResponse<{ setupLink: string; email: string; expiresAt: string }>>(`/admin/b2b/partners/${partnerId}/users/${userId}/reset-password`).then((r) => r.data),
 
@@ -84,6 +91,17 @@ export const b2bContractService = {
     api.get<ApiResponse<PaginatedResponse<AdminContract>>>("/admin/b2b/contracts", { params: { partnerId, isActive: true, perPage: 100 } }).then((r) => r.data),
   create: (data: ContractInput) => api.post<ApiResponse<AdminContract>>("/admin/b2b/contracts", data).then((r) => r.data),
   update: (id: string, data: Partial<ContractInput>) => api.patch<ApiResponse<AdminContract>>(`/admin/b2b/contracts/${id}`, data).then((r) => r.data),
+};
+
+export type PriceCurrency = "NPR" | "INR" | "USD";
+export interface PartnerPackagePriceRow { packageId: string; currency: PriceCurrency; price: string; updatedAt: string }
+export interface PartnerPackagePriceInput { packageId: string; currency: PriceCurrency; price: string | null }
+
+export const b2bPackagePriceService = {
+  list: (partnerId: string) =>
+    api.get<ApiResponse<PartnerPackagePriceRow[]>>(`/admin/b2b/partners/${partnerId}/package-prices`).then((r) => r.data),
+  save: (partnerId: string, prices: PartnerPackagePriceInput[]) =>
+    api.put<ApiResponse<PartnerPackagePriceRow[]>>(`/admin/b2b/partners/${partnerId}/package-prices`, { prices }).then((r) => r.data),
 };
 
 /** Staff-side list of B2B bookings (GET /admin/b2b/bookings) — used by the dashboard's "to approve" count. */

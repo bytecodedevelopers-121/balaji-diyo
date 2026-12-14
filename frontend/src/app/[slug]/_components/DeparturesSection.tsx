@@ -40,12 +40,12 @@ const STAR_ITEM =
 /**
  * "<Trip> Departures" — an info card, a row of month chips ("Nov 2026", ...)
  * for the upcoming departures, and a table of the departures in the chosen
- * month with a Book Now button each. Past departures are dropped, and so are
+ * month with an Enquire Now button each. Past departures are dropped, and so are
  * month chips that no longer have any bookable date; "Sold Out" departures
  * stay listed with a disabled button.
  */
 export function DeparturesSection({ trip }: { trip: PackageDetail }) {
-  const { openBooking } = useBookingFlow();
+  const { openEnquiry } = useBookingFlow();
   const today = useMemo(() => todayInNepal(), []);
 
   const upcomingDepartures = useMemo(
@@ -79,15 +79,14 @@ export function DeparturesSection({ trip }: { trip: PackageDetail }) {
       <ul className="mt-6 flex flex-col gap-3 rounded-md bg-[#fdf3d6] p-6 text-[15px] leading-relaxed text-brand-neutral-800 sm:p-7">
         <li className={STAR_ITEM}>
           <strong className="text-brand-neutral-900">Group Trek:</strong> We have set the dates for the {trip.title}. Please
-          select your preferred date and book.
+          select your preferred date and send us an enquiry.
         </li>
         <li className={STAR_ITEM}>
           <strong className="text-brand-neutral-900">Arrival in Nepal:</strong> The trip date is your arrival date in
           Kathmandu.
         </li>
         <li className={STAR_ITEM}>
-          <strong className="text-brand-neutral-900">Private Trek:</strong> If you want to trek privately, check availability
-          or inquire with us. A private trek is available on your chosen date and is ideal if you want to walk at your own
+          <strong className="text-brand-neutral-900">Private Trek:</strong> If you want to trek privately, inquire with us. A private trek is available on your chosen date and is ideal if you want to walk at your own
           pace; it is suitable for solo travelers, couples, friends and family.
         </li>
       </ul>
@@ -139,12 +138,12 @@ export function DeparturesSection({ trip }: { trip: PackageDetail }) {
                   <button
                     type="button"
                     disabled={soldOut}
-                    onClick={() => openBooking({ departureDate: departure.startDate, adults: 1, addOnLabels: [] })}
-                    className={`w-24 rounded-pill px-4 py-2 text-[13px] font-semibold ${
+                    onClick={openEnquiry}
+                    className={`w-28 rounded-pill px-4 py-2 text-[13px] font-semibold ${
                       soldOut ? "cursor-not-allowed bg-brand-neutral-200 text-brand-neutral-500" : "bg-logo-sun text-logo-navy-dark"
                     }`}
                   >
-                    Book Now
+                    Enquire Now
                   </button>
                 </div>
               );

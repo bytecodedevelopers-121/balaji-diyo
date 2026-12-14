@@ -19,3 +19,10 @@ export const PROOF_STATUS = { PENDING: { label: "Awaiting verification", color: 
 
 export const formatDateTime = (iso: string): string =>
   new Date(iso).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+
+const CURRENCY_ORDER = ["NPR", "INR", "USD"];
+/** "NPR 12,000.00" — currency code always shown next to the amount. */
+export const formatLabelledMoney = (amount: string | number, currency: string): string =>
+  `${currency} ${Number(amount).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+export const sortPrices = <T extends { currency: string }>(prices: T[]): T[] =>
+  [...prices].sort((a, b) => CURRENCY_ORDER.indexOf(a.currency) - CURRENCY_ORDER.indexOf(b.currency));

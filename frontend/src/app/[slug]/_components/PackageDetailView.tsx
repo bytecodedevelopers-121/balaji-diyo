@@ -9,7 +9,6 @@ import { BookingSidebar } from "./BookingSidebar";
 import { HighlightsAndOverview } from "./HighlightsAndOverview";
 import { ItinerarySection } from "./ItinerarySection";
 import { InclusionsSection } from "./InclusionsSection";
-import { CostSection } from "./CostSection";
 import { DeparturesSection } from "./DeparturesSection";
 import { RouteMapSection } from "./RouteMapSection";
 import { EquipmentSection, PracticalInfoSection } from "./PackingAndKnowBefore";
@@ -129,10 +128,9 @@ export function PackageDetailView({
                   <div className="flex flex-col gap-8">
                     <InclusionsSection trip={trip} />
                     <AddOnsSection trip={trip} copy={addOnsCopy} />
-                    {trip.showPrice ? <CostSection trip={trip} /> : null}
                   </div>
                 </SectionRow>
-                <SectionRow id="departures" label="Trip Booking" icon={<CalendarClock aria-hidden="true" className="size-14" strokeWidth={1} />}>
+                <SectionRow id="departures" label="Trip Departures" icon={<CalendarClock aria-hidden="true" className="size-14" strokeWidth={1} />}>
                   <DeparturesSection trip={trip} />
                 </SectionRow>
                 <MediaGallerySection trip={trip} albumPhotos={albumPhotos} />

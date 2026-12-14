@@ -9,7 +9,15 @@ import bcrypt from 'bcrypt';
 import { createHash, randomBytes, randomUUID } from 'crypto';
 import { sendMail } from '../../lib/mail';
 import type { UploadKycDocumentDtoType } from '../b2b-onboarding/dto';
-import type { CreatePartnerDtoType, ListPartnersQueryDtoType, ReviewKycDtoType, UpdateKycDocumentDtoType, PartnerDecisionDtoType } from './dto';
+import type { ContactPersonDtoType, SaveContactsDtoType, CreatePartnerDtoType, ListPartnersQueryDtoType, ReviewKycDtoType, UpdateKycDocumentDtoType, PartnerDecisionDtoType } from './dto';
+
+/** Exactly one primary contact (the first, if none is marked); empty strings become null. */
+const normalizeContacts = (list: ContactPersonDtoType[]) => {
+  const primaries = list.filter((c) => c.isPrimary);
+  if (primaries.length > 1) throw new ApiError(400, 'Only one contact can be primary');
+  const idx = primaries[0] ? list.indexOf(primaries[0]) : 0;
+  return list.map((c, i) => ({ id: c.id, name: c.name, designation: c.designation, phone: c.phone || null, email: c.email || null, isPrimary: i === idx }));
+};
 
 // from → allowed targets. Re-activating a SUSPENDED partner skips the KYC-document gate (already approved once).
 const TRANSITIONS: Record<B2BPartnerStatus, B2BPartnerStatus[]> = {
@@ -38,13 +46,14 @@ export class B2BAdminService {
     const role = await this.repository.ensurePartnerRole();
 
     const token = randomBytes(32).toString('base64url');
-    const { adminFirstName, adminLastName, adminEmail, creditLimit, ...rest } = dto;
+    const { adminFirstName, adminLastName, adminEmail, creditLimit, contacts, ...rest } = dto;
     const code = `JT-${Array.from(randomBytes(8), (b) => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b % 32]).join('')}`;
     const result = await this.repository.createActivePartner({
       partnerId: randomUUID(), partnerCode: code, roleId: role.id, adminId,
       passwordHash: await bcrypt.hash(randomBytes(24).toString('base64url'), 12), // unusable until the admin sets their own
       tokenHash: createHash('sha256').update(token).digest('hex'), tokenExpiresAt: new Date(Date.now() + 3 * 86_400_000),
       partner: { ...Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)), legalName: dto.legalName, email: dto.email, country: dto.country, creditLimit: (creditLimit ?? 0).toString() } as never,
+      contacts: contacts ? normalizeContacts(contacts).map(({ id: _id, ...c }) => ({ ...c, phone: c.phone ?? undefined, email: c.email ?? undefined })) : undefined,
       admin: { email: adminEmail, firstName: adminFirstName, lastName: adminLastName },
     });
     const setupLink = `${(process.env.B2B_PORTAL_URL || 'http://localhost:3000').replace(/\/$/, '')}/b2b/reset-password?token=${encodeURIComponent(token)}`;
@@ -84,8 +93,22 @@ export class B2BAdminService {
   async getPartner(id: string) {
     const partner = await this.repository.findPartnerDetail(id);
     if (!partner) throw new ApiError(404, 'Partner not found');
-    const { users, ...rest } = partner;
-    return { ...toPartnerView(rest), users };
+    const { users, contacts, ...rest } = partner;
+    return { ...toPartnerView(rest), users, contacts };
+  }
+
+  async saveContacts(partnerId: string, adminId: string, dto: SaveContactsDtoType) {
+    if (!(await this.repository.findPartnerCore(partnerId))) throw new ApiError(404, 'Partner not found');
+    const rows = normalizeContacts(dto.contacts);
+    try {
+      return await this.repository.saveContacts(partnerId, rows, buildAuditEntry({
+        actorType: 'admin', actorId: adminId, action: 'partner.contacts_saved', title: 'Agency contacts saved', category: 'b2b_partner', categoryId: partnerId,
+        data: { count: rows.length },
+      }));
+    } catch (e) {
+      if ((e as { unknownContact?: boolean }).unknownContact) throw new ApiError(404, 'Contact not found for this agency');
+      throw e;
+    }
   }
 
   // ── KYC ───────────────────────────────────────────────────────────────────

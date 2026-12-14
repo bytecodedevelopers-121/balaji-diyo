@@ -12,7 +12,6 @@ export interface CarouselTrip {
   image: string;
   duration?: string;
   title: string;
-  priceFrom?: string;
 }
 
 /**
@@ -99,9 +98,6 @@ export function TripsCarousel({ trips }: { trips: CarouselTrip[] }) {
                 </div>
               )}
               <p className="mt-3 text-heading-xl font-bold">{trip.title}</p>
-              <p className="mt-1 text-body-m">
-                from <span className="font-bold">{trip.priceFrom ?? "Contact us"}</span>
-              </p>
             </div>
           </Link>
         ))}
