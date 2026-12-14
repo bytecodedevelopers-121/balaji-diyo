@@ -81,8 +81,8 @@ export function HighlightsAndOverview({ trip }: { trip: PackageDetail }) {
             {headlineFacts(trip.quickFacts).map((fact) => {
               const Icon = FACT_ICONS[fact.icon];
               return (
-                <div key={fact.label} className="flex min-w-0 items-center gap-3 sm:gap-4">
-                  <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[#c8962e] sm:size-12">
+                <div key={fact.label} className="group flex min-w-0 items-center gap-3 rounded-lg transition-colors sm:gap-4">
+                  <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[#c8962e] transition-transform duration-200 group-hover:scale-110 group-hover:rotate-6 sm:size-12">
                     {Icon ? <Icon className="size-5 text-white sm:size-6" /> : null}
                   </span>
                   <div className="min-w-0">

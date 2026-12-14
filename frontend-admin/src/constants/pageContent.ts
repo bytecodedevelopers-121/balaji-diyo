@@ -36,6 +36,91 @@ const proseDef = (key: string, title: string, path: string): PageDef => ({
   ],
 });
 
+/** What the Gallery and Blog pages show until an admin saves something (same as frontend/src/features/page-content/*-defaults.json). */
+const GALLERY_COPY = {
+  "seo": {
+    "title": "Photo Gallery",
+    "description": "Temples, lakes, jungles and Himalayan trails."
+  },
+  "hero": {
+    "title": "Photo Gallery",
+    "subtitle": "Temples, lakes, jungles and Himalayan trails from the journeys we run.",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/91/Tengboche-74-Lhotse_und_Ama_Dablam-2007-gje.jpg/1920px-Tengboche-74-Lhotse_und_Ama_Dablam-2007-gje.jpg"
+  }
+};
+/** What every trip page's "Add-ons & Options" box says until an admin saves something (same as frontend/src/features/page-content/trip-defaults.ts). */
+const TRIP_COPY = {
+  addons: {
+    title: "{trip} Options: How would you like to experience the {trip}?",
+    body: [
+      "<p><strong>Are you a solo traveller joining a group trek and want to have a private room?</strong></p>",
+      "<ul><li>A solo traveller will be paired with another traveller when joining the group trek. We guarantee a single room in Kathmandu and most of the accommodation during the trek. Please select ‘Single room’ at checkout time if you want to have a private room.</li></ul>",
+      "<p><strong>Small Group Trek:</strong> We have fixed dates to join the <strong>small group trek</strong>. The group size ranges from 1 to 12 pax. Please select a date and book on your preferred date.</p>",
+      "<p><strong>Solo Private Trek:</strong> We organize a <strong>solo private trek</strong>, available on any date of the year. You can choose any of the fixed dates or check availability if the given date is not suitable for you. Additional costs apply to do a solo trek. Please select the Solo Private Trek option at checkout if you prefer this option.</p>",
+      "<p><strong>Private Trek:</strong> If you are two or more and want to do a <strong>private trek</strong>, an additional fee applies. Please tick to make it private at checkout time, or check availability. This type of trip is available on any date of the year.</p>",
+    ].join(""),
+  },
+};
+
+const BLOG_COPY = {
+  "seo": {
+    "title": "Nepal Travel Blog",
+    "description": "Trekking guides, route and weather tips, costs, permits and packing lists for Nepal from the Balaji Diyo team."
+  },
+  "hero": {
+    "title": "Blog",
+    "subtitle": "Travel stories, yatra guides and trekking tips.",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/04/Mount_Kailash_Houth_Face_View_2026.jpg/1920px-Mount_Kailash_Houth_Face_View_2026.jpg"
+  }
+};
+
+/** Same as frontend/src/features/page-content/destinations-defaults.json. */
+const DESTINATIONS_COPY = {
+  "seo": {
+    "title": "Destinations",
+    "description": "Sacred cities, Himalayan valleys and jungle trails."
+  },
+  "hero": {
+    "title": "Destinations",
+    "subtitle": "Sacred cities, Himalayan valleys and jungle trails.",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fc/Nagarkot_Himalayas.jpg/1920px-Nagarkot_Himalayas.jpg"
+  },
+  "grid": {
+    "eyebrow": "Where we travel",
+    "title": "Sacred places &",
+    "titleAccent": "Himalayan trails",
+    "text": "Pick a destination to see every pilgrimage tour, trek and holiday we run there.",
+    "buttonLabel": "Explore"
+  }
+};
+
+/** Gallery, Blog and Destinations: the photo banner at the top, plus the search title. */
+const listingDef = (key: string, title: string, path: string, copy: { seo: { title: string; description: string }; hero: { title: string; subtitle: string; image: string } }): PageDef => ({
+  key,
+  title,
+  description: `The photo banner at the top of the ${title.replace(" Page", "")} page.`,
+  path,
+  sections: [
+    {
+      ...SEO,
+      fields: [
+        { ...text("title", "Page title"), defaultValue: copy.seo.title },
+        { ...area("description", "Meta description"), defaultValue: copy.seo.description },
+      ],
+    },
+    {
+      key: "hero",
+      title: "Top banner",
+      description: "Heading, short line and background photo. Switching the section off keeps the heading but removes the photo.",
+      fields: [
+        { ...text("title", "Heading"), defaultValue: copy.hero.title },
+        { ...area("subtitle", "Short line under the heading", "Leave empty to show no line."), defaultValue: copy.hero.subtitle },
+        { key: "image", label: "Background photo", kind: "image", hint: "A wide landscape photo works best. Removing it brings back the original one.", defaultValue: copy.hero.image },
+      ],
+    },
+  ],
+});
+
 const WHY_ICONS = ["target", "eye", "history", "diya", "heli", "handshake", "shield", "clock", "mountain", "pin", "bolt", "phone", "mail", "camera", "users", "image", "moon"];
 
 /** The website's built-in copy (frontend `design/home-content.ts`), so the editor starts from what is live. */
@@ -68,7 +153,7 @@ const HOME_COPY = {
     "images": [
       { "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/04/Mount_Kailash_Houth_Face_View_2026.jpg/1920px-Mount_Kailash_Houth_Face_View_2026.jpg" },
       { "image": "/design/kailash-scene.jpg" },
-      { "image": "/design/hero-annapurna.jpg" },
+      { "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/91/Tengboche-74-Lhotse_und_Ama_Dablam-2007-gje.jpg/1920px-Tengboche-74-Lhotse_und_Ama_Dablam-2007-gje.jpg" },
       { "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c6/Everest%2C_Nuptse%2C_Khumbu_Glacier%2C_Nepal%2C_Himalayas.jpg/1280px-Everest%2C_Nuptse%2C_Khumbu_Glacier%2C_Nepal%2C_Himalayas.jpg" }
     ]
   },
@@ -394,6 +479,54 @@ export const PAGE_DEFS: PageDef[] = [
         title: "Document group headings",
         description: "Headings above the two groups of certificates.",
         fields: [text("legalTitle", "First group heading"), text("associationsTitle", "Second group heading")],
+      },
+    ],
+  },
+  listingDef("gallery", "Gallery Page", "/gallery", GALLERY_COPY),
+  listingDef("blog", "Blog Page", "/blog", BLOG_COPY),
+  (() => {
+    const def = listingDef("destinations", "Destinations Page", "/destinations", DESTINATIONS_COPY);
+    return {
+      ...def,
+      description: "The photo banner at the top of the Destinations page and the heading above the destination cards.",
+      sections: [
+        ...def.sections,
+        {
+          key: "grid",
+          title: "Destination cards",
+          description: "Heading and short intro above the destination cards. The cards themselves come from Travel → Destinations. Switching this section off hides the heading only.",
+          fields: [
+            { ...text("eyebrow", "Small heading", "Leave empty to show none."), defaultValue: DESTINATIONS_COPY.grid.eyebrow },
+            { ...text("title", "Heading"), defaultValue: DESTINATIONS_COPY.grid.title },
+            { ...text("titleAccent", "Heading – highlighted words", "Leave empty to show none."), defaultValue: DESTINATIONS_COPY.grid.titleAccent },
+            { ...area("text", "Intro text", "Leave empty to show none."), defaultValue: DESTINATIONS_COPY.grid.text },
+            { ...text("buttonLabel", "Card button text"), defaultValue: DESTINATIONS_COPY.grid.buttonLabel },
+          ],
+        },
+      ],
+    };
+  })(),
+  {
+    key: "trip",
+    title: "Trip Pages",
+    description: "Text shared by every trip (package) page, such as the “Add-ons & Options” box.",
+    path: "/trip/everest-base-camp-trek",
+    sections: [
+      {
+        key: "addons",
+        title: "Add-ons & Options box",
+        description:
+          "Shown on every trip page above the package's optional add-ons. Write {trip} where the package name should go. The add-ons and their prices are set per package in Packages → What's Included → Add-ons.",
+        fields: [
+          {
+            ...text("title", "Heading", "{trip} is replaced by the package name. Leave empty to show no heading."),
+            defaultValue: TRIP_COPY.addons.title,
+          },
+          {
+            ...rich("body", "Text", "Bold, lists and links are kept. {trip} works here too."),
+            defaultValue: TRIP_COPY.addons.body,
+          },
+        ],
       },
     ],
   },

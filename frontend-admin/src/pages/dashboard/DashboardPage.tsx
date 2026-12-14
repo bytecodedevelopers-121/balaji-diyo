@@ -1,133 +1,124 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
+import { Link } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { PageCard } from "@/components/layout/PageCard";
-import { Alert } from "@/components/ui/Alert";
 import { RefreshButton } from "@/components/ui/RefreshButton";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { DataTable, type DataTableColumn } from "@/components/table/DataTable";
-import { BrowserDonutChart } from "@/components/analytics/BrowserDonutChart";
-import { PageViewsLineChart } from "@/components/analytics/PageViewsLineChart";
-import { RangeSelector } from "@/components/analytics/RangeSelector";
-import { getRangeDescription } from "@/components/analytics/analyticsRanges";
-import { useAnalyticsDashboard } from "@/hooks/queries/useAnalytics";
+import {
+  useDashboardBookings,
+  useDashboardPackages,
+  useDashboardPendingB2B,
+  useDashboardUnreadContacts,
+  useDashboardUpcomingDepartures,
+} from "@/hooks/queries/useDashboard";
+import { usePermission } from "@/hooks/usePermission";
+import { formatDate } from "@/lib/formatDate";
 import { COMPANY_INFO } from "@/constants";
-import { cn } from "@/utils";
-import type { AnalyticsRange, UsersByDate, UsersByCountry, UsersBySource, TopPage } from "@/types/analytics";
+import type { Booking } from "@/types/booking";
+import type { ContactMessage } from "@/types/contact";
+import type { Departure } from "@/types/departure";
 
-function Panel({ title, children }: { title: string; children: React.ReactNode }) {
+function StatCard({ label, value, isLoading, to }: { label: string; value: number | undefined; isLoading: boolean; to: string }) {
+  return (
+    <Link to={to} className="block">
+      <PageCard padding="sm">
+        <p className="text-sm text-gray-500">{label}</p>
+        {isLoading ? <Skeleton className="mt-2 h-8 w-16" /> : <p className="mt-1 text-3xl font-semibold text-gray-900">{value ?? 0}</p>}
+      </PageCard>
+    </Link>
+  );
+}
+
+function Panel({ title, to, children }: { title: string; to: string; children: React.ReactNode }) {
   return (
     <PageCard padding="sm">
-      <h3 className="mb-4 text-sm font-semibold text-gray-800">{title}</h3>
+      <div className="mb-4 flex items-center justify-between">
+        <h3 className="text-sm font-semibold text-gray-800">{title}</h3>
+        <Link to={to} className="text-sm font-medium text-blue-700 hover:underline">View all</Link>
+      </div>
       {children}
     </PageCard>
   );
 }
 
-function withRowNumber<T>(columns: DataTableColumn<T>[]): DataTableColumn<T>[] {
-  return [
-    { key: "no", header: "S. No", width: "60px", render: (_row: T, index: number) => index + 1 },
-    ...columns,
-  ];
-}
+const bookingColumns: DataTableColumn<Booking>[] = [
+  { key: "code", header: "Booking", render: (r) => `#${r.bookingNumber}` },
+  { key: "name", header: "Customer", render: (r) => r.fullName },
+  { key: "package", header: "Package", render: (r) => r.package?.title ?? "—" },
+  { key: "start", header: "Trip date", render: (r) => formatDate(r.startDate) },
+  { key: "pax", header: "Travellers", render: (r) => r.numberOfTraveller },
+];
+
+const contactColumns: DataTableColumn<ContactMessage>[] = [
+  { key: "name", header: "Name", render: (r) => r.name },
+  { key: "email", header: "Email", render: (r) => <span className="text-gray-500">{r.email}</span> },
+  { key: "type", header: "Type", render: (r) => r.type },
+  { key: "date", header: "Received", render: (r) => formatDate(r.createdAt) },
+];
+
+const departureColumns: DataTableColumn<Departure>[] = [
+  { key: "package", header: "Package", render: (r) => r.package?.title ?? "—" },
+  { key: "date", header: "Departure", render: (r) => formatDate(r.departureDate) },
+  {
+    key: "seats",
+    header: "Seats booked",
+    render: (r) => (r.totalSeats == null ? "—" : `${r.bookedSeats ?? 0} / ${r.totalSeats}`),
+  },
+  { key: "status", header: "Status", render: (r) => r.departureStatus },
+];
 
 export default function DashboardPage() {
-  const [range, setRange] = useState<AnalyticsRange>("30d");
-  const { data, isLoading, isError, isFetching, isPlaceholderData, refetch } = useAnalyticsDashboard(range);
-  const dashboard = data?.data;
-  const rangeLabel = getRangeDescription(range);
-  const granularity = dashboard?.granularity ?? "day";
+  const qc = useQueryClient();
+  const canTravel = usePermission("read:travel");
+  const canBookings = usePermission("read:booking");
+  const canContacts = usePermission("read:contact");
+  const canB2B = usePermission("read:b2b_booking");
+
+  const packages = useDashboardPackages(canTravel);
+  const bookings = useDashboardBookings(canBookings);
+  const contacts = useDashboardUnreadContacts(canContacts);
+  const departures = useDashboardUpcomingDepartures(canTravel);
+  const b2b = useDashboardPendingB2B(canB2B);
+  const isFetching = [packages, bookings, contacts, departures, b2b].some((q) => q.isFetching);
 
   useEffect(() => {
     document.title = `Dashboard | ${COMPANY_INFO.name} Admin`;
   }, []);
 
-  const usersByDateColumns: DataTableColumn<UsersByDate>[] = [
-    { key: "date", header: "Date", render: (r) => r.date },
-    { key: "users", header: "Total Users", render: (r) => r.users },
-  ];
-
-  const usersByCountryColumns: DataTableColumn<UsersByCountry>[] = [
-    { key: "country", header: "Country", render: (r) => r.country },
-    { key: "users", header: "Total Users", render: (r) => r.users },
-  ];
-
-  const usersBySourceColumns: DataTableColumn<UsersBySource>[] = [
-    { key: "source", header: "Source", render: (r) => r.source },
-    { key: "users", header: "Total Users", render: (r) => r.users },
-  ];
-
-  const topPageColumns: DataTableColumn<TopPage>[] = [
-    { key: "title", header: "Title", render: (r) => r.title },
-    { key: "path", header: "Url", render: (r) => <span className="text-gray-500">{r.path}</span> },
-    { key: "views", header: "Page Views", render: (r) => r.views },
-  ];
-
   return (
-    <div className={cn("space-y-6 transition-opacity", isPlaceholderData && "opacity-60")} aria-busy={isFetching}>
+    <div className="space-y-6" aria-busy={isFetching}>
       <PageHeader
         title="Dashboard"
-        action={
-          <>
-            <RangeSelector value={range} onChange={setRange} />
-            <RefreshButton isFetching={isFetching} onRefresh={refetch} />
-          </>
-        }
+        action={<RefreshButton isFetching={isFetching} onRefresh={() => qc.invalidateQueries({ queryKey: ["dashboard"] })} />}
       />
 
-      {isError && <Alert variant="error" message="Failed to load analytics." />}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {canTravel && <StatCard label="Packages" value={packages.data?.data.meta.total} isLoading={packages.isLoading} to="/packages" />}
+        {canBookings && <StatCard label="Bookings" value={bookings.data?.data.meta.total} isLoading={bookings.isLoading} to="/bookings" />}
+        {canContacts && <StatCard label="Unread enquiries" value={contacts.data?.data.meta.total} isLoading={contacts.isLoading} to="/contacts" />}
+        {canB2B && <StatCard label="B2B bookings to approve" value={b2b.data?.data.meta.total} isLoading={b2b.isLoading} to="/b2b/bookings" />}
+      </div>
 
-      {!isLoading && dashboard && !dashboard.configured && (
-        <Alert
-          variant="info"
-          title="Google Analytics not connected"
-          message="Set GA4_PROPERTY_ID and GA4_SERVICE_ACCOUNT_KEY on the backend to see real traffic data here."
-        />
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+        {canBookings && (
+          <Panel title="Recent bookings" to="/bookings">
+            <DataTable columns={bookingColumns} data={bookings.data?.data.items ?? []} isLoading={bookings.isLoading} emptyMessage={bookings.isError ? "Could not load bookings." : "No bookings yet."} />
+          </Panel>
+        )}
+        {canContacts && (
+          <Panel title="Unread enquiries" to="/contacts">
+            <DataTable columns={contactColumns} data={contacts.data?.data.items ?? []} isLoading={contacts.isLoading} emptyMessage={contacts.isError ? "Could not load enquiries." : "No unread enquiries."} />
+          </Panel>
+        )}
+      </div>
+
+      {canTravel && (
+        <Panel title="Upcoming departures" to="/packages">
+          <DataTable columns={departureColumns} data={departures.data?.data.items ?? []} isLoading={departures.isLoading} emptyMessage={departures.isError ? "Could not load departures." : "No upcoming departures."} />
+        </Panel>
       )}
-
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <Panel title={`Top Browsers (${rangeLabel})`}>
-          {isLoading ? <Skeleton className="mx-auto h-64 w-64 rounded-full" /> : <BrowserDonutChart data={dashboard?.topBrowsers ?? []} />}
-        </Panel>
-        <Panel title={`Page Views by ${granularity} (${rangeLabel})`}>
-          {isLoading ? <Skeleton className="h-64 w-full" /> : <PageViewsLineChart data={dashboard?.dailyPageViews ?? []} granularity={granularity} />}
-        </Panel>
-      </div>
-
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <Panel title={`Busiest Days (${rangeLabel})`}>
-          <DataTable
-            columns={withRowNumber(usersByDateColumns)}
-            data={dashboard?.usersByDate ?? []}
-            isLoading={isLoading}
-            emptyMessage="No data yet."
-          />
-        </Panel>
-        <Panel title={`Most Users By Country (${rangeLabel})`}>
-          <DataTable
-            columns={withRowNumber(usersByCountryColumns)}
-            data={dashboard?.usersByCountry ?? []}
-            isLoading={isLoading}
-            emptyMessage="No data yet."
-          />
-        </Panel>
-        <Panel title={`Users By Source (${rangeLabel})`}>
-          <DataTable
-            columns={withRowNumber(usersBySourceColumns)}
-            data={dashboard?.usersBySource ?? []}
-            isLoading={isLoading}
-            emptyMessage="No data yet."
-          />
-        </Panel>
-      </div>
-
-      <Panel title={`Most Visited Pages (${rangeLabel})`}>
-        <DataTable
-          columns={withRowNumber(topPageColumns)}
-          data={dashboard?.topPages ?? []}
-          isLoading={isLoading}
-          emptyMessage="No data yet."
-        />
-      </Panel>
     </div>
   );
 }

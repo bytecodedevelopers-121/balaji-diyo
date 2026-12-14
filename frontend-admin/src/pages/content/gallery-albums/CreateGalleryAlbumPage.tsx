@@ -6,6 +6,7 @@ import { Alert } from "@/components/ui/Alert";
 import { GalleryAlbumForm } from "@/components/gallery-album/GalleryAlbumForm";
 import { useCreateGalleryAlbum } from "@/hooks/queries/useGalleryAlbums";
 import { getErrorMessage } from "@/lib/apiError";
+import { toast } from "@/lib/toast";
 import { PATHS } from "@/constants/PATHS";
 import { COMPANY_INFO } from "@/constants";
 
@@ -20,16 +21,22 @@ export default function CreateGalleryAlbumPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Create Gallery Album" backHref={PATHS.GALLERY_ALBUMS} />
+      <PageHeader title="New Album" backHref={PATHS.GALLERY_ALBUMS} />
 
-      {error && <Alert variant="error" message={error} onClose={() => setError(null)} />}
+      {error && (
+        <Alert variant="error" message={error} onClose={() => setError(null)} />
+      )}
 
       <PageCard>
         <GalleryAlbumForm
           onSubmit={(data) => {
             setError(null);
             createAlbum.mutate(data, {
-              onSuccess: () => navigate(PATHS.GALLERY_ALBUMS),
+              // Straight to the album so photos can be added next.
+              onSuccess: (res) => {
+                toast.success("Album created — now add its photos");
+                navigate(PATHS.GALLERY_ALBUM_DETAIL(res.data.id));
+              },
               onError: (err) => setError(getErrorMessage(err)),
             });
           }}

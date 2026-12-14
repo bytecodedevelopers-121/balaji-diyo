@@ -1,4 +1,4 @@
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Modal } from "@/components/ui/Modal";
@@ -6,6 +6,11 @@ import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui/Textarea";
 import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
+import { Select } from "@/components/ui/Select";
+import {
+  DEPARTURE_STATUS_OPTIONS,
+  departureRange,
+} from "@/constants/departures";
 import { toNumber } from "@/lib/decimal";
 import type { Departure } from "@/types/departure";
 
@@ -34,25 +39,47 @@ interface DepartureFormModalProps {
   departure?: Departure | null;
   onSubmit: (data: DepartureFormSubmitValues) => void;
   isLoading: boolean;
+  /** Trip length, to preview the end date the website will show. */
+  durationDays: number;
 }
 
-export function DepartureFormModal({ isOpen, onClose, departure, onSubmit, isLoading }: DepartureFormModalProps) {
+export function DepartureFormModal({
+  isOpen,
+  onClose,
+  departure,
+  onSubmit,
+  isLoading,
+  durationDays,
+}: DepartureFormModalProps) {
   const isEdit = !!departure;
 
   const {
     register,
     handleSubmit,
+    control,
     formState: { errors },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
       departureDate: departure?.departureDate?.slice(0, 10) ?? "",
       departureCost: toNumber(departure?.departureCost) ?? 0,
-      departureStatus: departure?.departureStatus ?? "",
+      departureStatus: departure?.departureStatus ?? "Available",
       departureNote: departure?.departureNote ?? "",
       isLastMinute: departure?.isLastMinute ?? false,
     },
   });
+
+  const date = useWatch({ control, name: "departureDate" });
+  const preview = date ? departureRange(date, durationDays) : null;
+  // Keep an older stored status selectable when editing.
+  const current = departure?.departureStatus;
+  const statusOptions =
+    current &&
+    !DEPARTURE_STATUS_OPTIONS.some(
+      (o) => o.value.toLowerCase() === current.toLowerCase(),
+    )
+      ? [...DEPARTURE_STATUS_OPTIONS, { value: current, label: current }]
+      : DEPARTURE_STATUS_OPTIONS;
 
   const submit = (values: FormValues) => {
     onSubmit({
@@ -82,17 +109,44 @@ export function DepartureFormModal({ isOpen, onClose, departure, onSubmit, isLoa
       }
     >
       <form className="space-y-4" onSubmit={handleSubmit(submit)}>
-        <Input label="Date" type="date" required error={errors.departureDate?.message} {...register("departureDate")} />
-        <Input label="Cost" type="number" step="0.01" required error={errors.departureCost?.message} {...register("departureCost", { valueAsNumber: true })} />
         <Input
+          label="Start date"
+          type="date"
+          required
+          error={errors.departureDate?.message}
+          {...register("departureDate")}
+        />
+        {preview && (
+          <p className="-mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
+            Shows on the website as <b>{preview.days}</b> · {preview.dates} (
+            {durationDays}-day trip)
+          </p>
+        )}
+        <Input
+          label="Price per person (US$)"
+          type="number"
+          step="0.01"
+          required
+          error={errors.departureCost?.message}
+          {...register("departureCost", { valueAsNumber: true })}
+        />
+        <Select
           label="Status"
           required
-          hint='e.g. "Guaranteed", "Open", "Full", "Cancelled"'
+          options={statusOptions}
           error={errors.departureStatus?.message}
           {...register("departureStatus")}
         />
-        <Checkbox label="Show in Last Minute Trip Deals" {...register("isLastMinute")} />
-        <Textarea label="Note" rows={2} error={errors.departureNote?.message} {...register("departureNote")} />
+        <Checkbox
+          label="Show in Last Minute Trip Deals"
+          {...register("isLastMinute")}
+        />
+        <Textarea
+          label="Note"
+          rows={2}
+          error={errors.departureNote?.message}
+          {...register("departureNote")}
+        />
       </form>
     </Modal>
   );

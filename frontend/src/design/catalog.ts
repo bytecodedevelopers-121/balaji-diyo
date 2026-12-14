@@ -21,6 +21,7 @@ interface RawPackage {
   maxAltitude?: string | null;
   isFeatured?: boolean;
   isPopular?: boolean;
+  showPrice?: boolean;
   popularSortOrder?: number;
   grade?: { title: string } | null;
   destination?: { id: string; title: string } | null;
@@ -93,7 +94,7 @@ export async function getCatalog(): Promise<CardPackage[]> {
         difficulty: p.grade?.title ?? null,
         region: p.destination?.title ?? null,
         destinationId: p.destination?.id ?? null,
-        price: lowestPrice(p.priceGroups) ?? null,
+        price: p.showPrice === false ? null : lowestPrice(p.priceGroups) ?? null,
         categories: CATEGORY_KEYS.filter((key) => ids[key] && own.has(ids[key])),
         isFeatured: Boolean(p.isFeatured),
         isSacred: Boolean(p.isPopular),

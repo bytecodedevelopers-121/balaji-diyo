@@ -1,7 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ICONS, type IconName } from "../icons";
-import { Mandala } from "../Mandala";
 import { Reveal } from "@/design/components/Reveal";
 
 export function Icon({ name, className }: { name: IconName; className?: string }) {
@@ -15,13 +14,30 @@ export function Icon({ name, className }: { name: IconName; className?: string }
   );
 }
 
-/** Red page banner used at the top of every inner page. */
-export function PageHero({ title, sub, crumb }: { title: string; sub?: string; crumb?: string }) {
+/** Page banner used at the top of every inner page. With `image`: a tall, slowly zooming photo with an animated title. */
+/** Shown on pages that don't set a banner photo of their own (same photo as the About Us banner). */
+const DEFAULT_HERO_IMAGE =
+  "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3e/ManasarovarKailashPrayerFlags.jpg/1280px-ManasarovarKailashPrayerFlags.jpg";
+
+/** Inner-page banner, same look as the About Us page: photo + dark overlay, centered text, torn mountain edge. */
+export function PageHero({
+  title,
+  sub,
+  crumb,
+  image,
+  edge = "torn",
+}: {
+  title: string;
+  sub?: string;
+  crumb?: string;
+  image?: string;
+  /** Bottom edge of the banner: torn mountain line (default), smooth wave with a gold line, prayer-flag garland, or a soft two-layer mountain range. */
+  edge?: "torn" | "wave" | "flags" | "peaks";
+}) {
   return (
-    <section className="phero">
-      <Mandala />
+    <section className={`phero pha${edge === "torn" ? "" : ` pha-${edge}`}`} style={{ backgroundImage: `url("${image || DEFAULT_HERO_IMAGE}")` }}>
       <div className="wrap">
-        <div className="crumbs">
+        <div className="pha-crumbs">
           <Link href="/">Home</Link> · {crumb ?? title}
         </div>
         <h1>{title}</h1>

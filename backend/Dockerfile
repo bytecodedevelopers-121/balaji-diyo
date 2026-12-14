@@ -45,6 +45,9 @@ RUN npx prisma generate
 # Copy compiled JS from builder
 COPY --from=builder /app/dist ./dist
 
+# Email templates (pug) + inline logo — read at runtime by lib/email-template.ts
+COPY templates/ ./templates/
+
 RUN chown -R appuser:appgroup /app
 
 USER appuser

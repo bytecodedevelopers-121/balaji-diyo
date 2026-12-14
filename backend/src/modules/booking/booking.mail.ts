@@ -1,4 +1,5 @@
 import type { BookingRepository } from './booking.repository';
+import { EMAIL_LOGO_CID, emailLogoDataUri, formatEmailDate, renderEmail } from '../../lib/email-template';
 
 type BookingWithRelations = Awaited<ReturnType<BookingRepository['create']>>;
 
@@ -7,63 +8,107 @@ export interface EmailContent {
   html: string;
 }
 
-/** `j F, Y` (legacy's own Laravel date format) — e.g. "24 August, 2026". */
-function formatDate(date: Date): string {
-  return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
-}
-
 function packageTitle(booking: BookingWithRelations): string {
   return booking.package?.title ?? 'Custom Booking';
 }
 
-/** Customer-facing "BA-<package title>-<number>" reference (2026-09-07
- *  direct client request, package title added 2026-09-07 follow-up) —
- *  see `Booking.bookingNumber`'s own schema comment for why the number
- *  itself, not this formatted string, is what's actually stored. The
- *  title is read live off the `package` relation each time this runs,
- *  not snapshotted, so a later package rename is reflected automatically
- *  instead of leaving old bookings' codes stale. */
+/** Customer-facing "<package title>-<number>" reference. Only the number is stored; the title is
+ *  read live off the `package` relation, so a later package rename is reflected automatically. */
 function bookingCode(booking: BookingWithRelations): string {
-  return `BA-${packageTitle(booking)}-${booking.bookingNumber}`;
+  return `${packageTitle(booking)}-${booking.bookingNumber}`;
 }
 
-/**
- * The admin booking alert now sends the exact same email as the customer's
- * confirmation (client request 2026-10-27: "admin mail and user mail should
- * be same") — it replaces the legacy `emails/admin/packagebooking` layout
- * (trip/contact detail dump) that used to live here.
- */
-export function bookingAdminAlertEmail(booking: BookingWithRelations): EmailContent {
-  return bookingConfirmationEmail(booking);
+function paymentOptionLabel(booking: BookingWithRelations): string {
+  const pct = booking.payablePercentage;
+  if (booking.paymentOptions === 'deposit') return pct ? `Deposit (${pct}%)` : 'Deposit';
+  if (booking.paymentOptions === 'full') return 'Full payment';
+  return booking.paymentOptions;
 }
 
-/**
- * Mirrors `flamingo-base/resources/views/emails/front/packagebooking.blade.php`
- * verbatim (plus one addition — see below). Legacy wrote this one but
- * never actually sent it (commented out in `PackageBookingController`) —
- * activated here since the new checkout page (`CheckoutView.tsx`)
- * already promises the customer a confirmation email.
- *
- * The booking-code line is new, not from the legacy template — direct
- * client request 2026-09-07 (no such code existed anywhere before,
- * legacy included; see `Booking.bookingNumber`'s own schema comment).
- */
+/** Sent to the customer as soon as the booking is submitted (templates/emails/booking-confirmation.pug). */
 export function bookingConfirmationEmail(booking: BookingWithRelations): EmailContent {
-  const html = `
-    <body style="font-family: Verdana, sans-serif; font-size:12pt">
-      <p>Hello ${booking.fullName}<p>
-      <p>Thank you for booking ${packageTitle(booking)} from ${formatDate(booking.startDate)} to ${formatDate(booking.endDate)}.</p>
-      <p>Your booking code is <strong>${bookingCode(booking)}</strong> — please quote it in any correspondence with us about this booking.</p>
-      <p>We will reach out to you as soon as possible.</p>
-      <p>Please contact us if you have any queries regarding the booking.</p>
-      <p>Note: If you find our email in the junk folder, please add it to your whitelist.</p>
-      <p>Thank you again for choosing your trip with us.</p>
-      <br/>
-      <p>Best Regards</p>
-      <p><strong>Boundless Adventure Pvt. Ltd.</strong></p>
-      <br/>
-    </body>
-  `;
+  const subject = `Booking Received — ${packageTitle(booking)}`;
+  const html = renderEmail('booking-confirmation', {
+    subject,
+    preheader: `Your booking code is ${bookingCode(booking)}`,
+    booking,
+    tripTitle: packageTitle(booking),
+    bookingCode: bookingCode(booking),
+    startDate: formatEmailDate(booking.startDate),
+    endDate: formatEmailDate(booking.endDate),
+    phone: booking.mobileNumber ? `${booking.countryCode} ${booking.mobileNumber}` : null,
+    totalPrice: `USD ${Number(booking.totalPrice).toLocaleString('en-US')}`,
+    paymentOption: paymentOptionLabel(booking),
+  });
+  return { subject, html };
+}
 
-  return { subject: `Booking Received — ${packageTitle(booking)}`, html };
+/** The admin alert is the same email as the customer's (client request 2026-10-27:
+ *  "admin mail and user mail should be same"), with its own subject. */
+export function bookingAdminAlertEmail(booking: BookingWithRelations): EmailContent {
+  const { html } = bookingConfirmationEmail(booking);
+  return { subject: `New Booking — ${bookingCode(booking)} (${booking.fullName})`, html };
+}
+
+const usd = (value: unknown): string =>
+  `USD ${Number(value).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+/** "INV-1444" — derived from the booking number (one invoice per booking), so nothing extra is stored. */
+export function invoiceNumber(booking: BookingWithRelations): string {
+  return `INV-${booking.bookingNumber}`;
+}
+
+function invoiceLocals(booking: BookingWithRelations, subject: string) {
+  const invoice = booking.invoice;
+  if (!invoice) throw new Error('invoiceLocals: booking has no invoice');
+  const total = Number(booking.totalPrice);
+  const amount = Number(invoice.invoiceAmount);
+  const pct = invoice.invoicePayType === 'deposit' ? booking.payablePercentage : null;
+  const payType = invoice.invoicePayType === 'deposit'
+    ? `Deposit${pct ? ` (${pct}%)` : ''}`
+    : invoice.invoicePayType === 'full' ? 'Full payment' : invoice.invoicePayType;
+  const paidInvoice = invoice.invoiceStatus === 1;
+  // What the customer has actually paid: the invoice amount once staff mark it Paid, otherwise the
+  // confirmed online (Himalayan Bank) payments for this booking. Payment.totalAmount is the USD amount charged.
+  const gatewayPaid = booking.payments
+    .filter((p) => p.status === 'SUCCESS')
+    .reduce((sum, p) => sum + Number(p.totalAmount), 0);
+  const paid = Math.min(paidInvoice ? amount : gatewayPaid, total);
+  const unpaid = Math.max(total - paid, 0);
+  return {
+    subject,
+    booking,
+    invoice,
+    invoiceNo: invoiceNumber(booking),
+    invoiceDate: formatEmailDate(invoice.createdAt),
+    bookingCode: bookingCode(booking),
+    tripTitle: packageTitle(booking),
+    startDate: formatEmailDate(booking.startDate),
+    endDate: formatEmailDate(booking.endDate),
+    phone: booking.mobileNumber ? `${booking.countryCode} ${booking.mobileNumber}` : null,
+    paid: paidInvoice,
+    fullyPaid: unpaid < 0.005,
+    payType,
+    totalPrice: usd(total),
+    invoiceAmount: usd(amount),
+    depositLabel: pct ? `Deposit required (${pct}%)` : null,
+    depositAmount: pct ? usd((total * pct) / 100) : null,
+    amountPaid: usd(paid),
+    unpaidAmount: usd(unpaid),
+    // "Due on this invoice": only while pending, not yet covered by payments, and different from the whole balance.
+    dueNow: !paidInvoice && paid + 0.005 < amount && Math.abs(amount - unpaid) > 0.005 ? usd(amount - paid) : null,
+  };
+}
+
+/** Invoice email to the customer (templates/emails/invoice.pug, logo attached inline). */
+export function invoiceEmail(booking: BookingWithRelations): EmailContent {
+  const subject = `Invoice ${invoiceNumber(booking)} — ${packageTitle(booking)}`;
+  const html = renderEmail('invoice', { ...invoiceLocals(booking, subject), logoSrc: `cid:${EMAIL_LOGO_CID}`, forPrint: false });
+  return { subject, html };
+}
+
+/** The same invoice as a standalone A4 page for the admin's "Print invoice" (logo embedded, opens the print dialog). */
+export function invoiceDocument(booking: BookingWithRelations): string {
+  const subject = `Invoice ${invoiceNumber(booking)} — ${booking.fullName}`;
+  return renderEmail('invoice', { ...invoiceLocals(booking, subject), logoSrc: emailLogoDataUri(), forPrint: true });
 }

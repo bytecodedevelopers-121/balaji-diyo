@@ -14,7 +14,7 @@ type PresetConfig = {
 const PRESETS: Record<ImagePreset, PresetConfig> = {
   workerPhoto:  { width: 400,  height: 400, quality: 85, fit: 'cover' },
   avatar:       { width: 200,  height: 200, quality: 80, fit: 'cover' },
-  contentImage: { width: 1600, height: null, quality: 82, fit: 'inside' },
+  contentImage: { width: 2560, height: null, quality: 86, fit: 'inside' },
 };
 
 export interface ProcessedImage {

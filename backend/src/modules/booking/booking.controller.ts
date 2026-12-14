@@ -41,6 +41,18 @@ export class BookingController {
     SuccessResponseDto.created(res, { message: 'Invoice created successfully', data: result, req });
   };
 
+  getInvoiceDocument = async (req: Request, res: Response) => {
+    const result = await this.service.getInvoiceDocument(req.params.id as string);
+
+    SuccessResponseDto.send(res, { message: 'Invoice document generated', data: result, req });
+  };
+
+  sendInvoice = async (req: Request, res: Response) => {
+    const result = await this.service.sendInvoice(req.params.id as string);
+
+    SuccessResponseDto.send(res, { message: `Invoice emailed to ${result.sentTo}`, data: result, req });
+  };
+
   remove = async (req: Request, res: Response) => {
     await this.service.remove(req.params.id as string);
 

@@ -1,0 +1,18 @@
+//- Sent when a standalone /online-payment is handed to the bank's payment page (money not moved yet).
+extends layout
+
+block content
+  +heading('Payment request received')
+  +paragraph
+    | Namaste #{customerName},
+  +paragraph
+    | Thank you for choosing to pay for
+    strong= tripTitle
+    | . We have sent you to Himalayan Bank's secure payment page to complete it.
+  +highlight('Amount', amount)
+  +details([
+    ['Trip', tripTitle],
+    ['Payment reference', reference],
+  ])
+  +paragraph
+    | Once your payment is confirmed you will receive a separate confirmation email. If you could not finish paying, you can simply try again from our website.

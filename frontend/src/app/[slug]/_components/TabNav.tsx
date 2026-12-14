@@ -98,8 +98,24 @@ export function TabNav() {
 
     let frame: number;
     let lastBottom = -1;
+    const root = document.documentElement;
+    const hero = document.getElementById("trip-hero");
+    const headerEl = header;
+    // Set on the element itself (not through a stylesheet rule) so the header always obeys this bar.
+    headerEl.style.transition = "transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1), background 0.35s, box-shadow 0.35s";
+    let hidden = false;
 
     function syncStickyTop() {
+      // Once this bar reaches the header (the trip photo has scrolled away under it), the main header slides
+      // up out of view and this bar takes the top of the screen. Measured against the header's own height,
+      // not its position, so hiding it doesn't undo itself.
+      const shouldHide = !!hero && hero.getBoundingClientRect().bottom <= headerEl.offsetHeight;
+      if (shouldHide !== hidden) {
+        hidden = shouldHide;
+        root.classList.toggle("trip-nav-stuck", shouldHide);
+        headerEl.style.transform = shouldHide ? "translateY(calc(-100% - 40px))" : "";
+        headerEl.style.pointerEvents = shouldHide ? "none" : "";
+      }
       const bottom = Math.max(0, header!.getBoundingClientRect().bottom);
       if (bottom !== lastBottom) {
         lastBottom = bottom;
@@ -114,6 +130,10 @@ export function TabNav() {
     frame = requestAnimationFrame(syncStickyTop);
     return () => {
       cancelAnimationFrame(frame);
+      root.classList.remove("trip-nav-stuck");
+      headerEl.style.transform = "";
+      headerEl.style.pointerEvents = "";
+      headerEl.style.transition = "";
       document.documentElement.style.removeProperty("--trip-sticky-top");
     };
   }, []);

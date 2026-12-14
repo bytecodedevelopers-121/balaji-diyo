@@ -1,0 +1,1 @@
+ALTER TABLE "packages" ADD COLUMN "showPrice" BOOLEAN NOT NULL DEFAULT true;

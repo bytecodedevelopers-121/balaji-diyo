@@ -38,7 +38,7 @@ export function formatDayLabel(iso: string): { weekday: string; date: string } {
  * "9+ people") into an inclusive `[min, max]` range. `max` is `Infinity`
  * for an open-ended "N+" tier.
  */
-function parseGroupSizeRange(groupSize: string): [number, number] {
+export function parseGroupSizeRange(groupSize: string): [number, number] {
   const openEnded = groupSize.match(/(\d+)\s*\+/);
   if (openEnded) return [Number(openEnded[1]), Infinity];
 

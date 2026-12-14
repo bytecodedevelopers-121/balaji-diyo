@@ -7,6 +7,8 @@
 export interface MailConfig {
   host: string;
   port: number;
+  /** TLS from the first byte (port 465). false = STARTTLS upgrade (port 587). */
+  secure: boolean;
   user: string;
   password: string;
   fromEmail: string;
@@ -17,13 +19,8 @@ export interface MailConfig {
    *  form on the site that's ever called "the enquiry form" in code
    *  comments funnels into this one backend module: the main Contact
    *  page, a package's "Enquire Now" modal, blog/trekking-route "Ask a
-   *  Question"). Direct client request 2026-09-07: both
-   *  `info@boundlessadventure.com` and `boundlesstrek@gmail.com`, comma-
-   *  separated — Nodemailer's own `to` field accepts that natively, no
-   *  code change needed to send to more than one address. Own env var
-   *  rather than reusing `adminEmail` above: the client asked for two
-   *  specific addresses here, and a booking alert going to two inboxes
-   *  wasn't part of this request. */
+   *  Question"). ENQUIRY_ADMIN_EMAILS may be comma-separated (Nodemailer's
+   *  `to` accepts that); falls back to BOOKING_ADMIN_EMAIL. */
   enquiryAdminEmails: string;
 }
 
@@ -31,11 +28,15 @@ export const mailConfig: MailConfig = {
   host: process.env.SMTP_HOST ?? '',
   port: Number(process.env.SMTP_PORT) || 587,
   user: process.env.SMTP_USER ?? '',
-  password: process.env.SMTP_PASSWORD ?? '',
-  fromEmail: process.env.SMTP_FROM_EMAIL || 'no-reply@boundlessadventure.com',
-  fromName: process.env.SMTP_FROM_NAME || 'Boundless Adventure',
+  secure: process.env.SMTP_SECURE ? process.env.SMTP_SECURE === 'true' : Number(process.env.SMTP_PORT) === 465,
+  // SMTP_PASS is accepted as well as SMTP_PASSWORD (both spellings are common in .env files).
+  password: process.env.SMTP_PASSWORD || process.env.SMTP_PASS || '',
+  // Gmail and most providers reject or rewrite a From address that isn't the
+  // authenticated account, so default to SMTP_USER.
+  fromEmail: process.env.SMTP_FROM_EMAIL || process.env.SMTP_USER || '',
+  fromName: process.env.SMTP_FROM_NAME || 'Balaji Diyo Tours & Travels',
   adminEmail: process.env.BOOKING_ADMIN_EMAIL ?? '',
-  enquiryAdminEmails: process.env.ENQUIRY_ADMIN_EMAILS || 'info@boundlessadventure.com,boundlesstrek@gmail.com',
+  enquiryAdminEmails: process.env.ENQUIRY_ADMIN_EMAILS || process.env.BOOKING_ADMIN_EMAIL || '',
 };
 
 export const isMailConfigured = Boolean(mailConfig.host && mailConfig.user && mailConfig.password);

@@ -8,6 +8,11 @@ const router = Router();
 
 router.get('/', asyncHandler(galleryAlbumController.findAll));
 router.get('/showcase', asyncHandler(galleryAlbumController.findShowcase));
+router.get('/photos', authenticate, authorize('read:gallery'), asyncHandler(galleryAlbumController.findPhotos));
+router.patch('/photos/:attachmentId', authenticate, authorize('update:gallery'), asyncHandler(galleryAlbumController.updatePhoto));
+router.delete('/photos/:attachmentId', authenticate, authorize('delete:gallery'), asyncHandler(galleryAlbumController.removePhoto));
+router.post('/:id/photos', authenticate, authorize('update:gallery'), asyncHandler(galleryAlbumController.addPhotos));
+router.get('/package/:packageId/photos', asyncHandler(galleryAlbumController.findPackagePhotos));
 router.get('/slug/:slug', asyncHandler(galleryAlbumController.findPublicBySlug));
 router.get('/:id', asyncHandler(galleryAlbumController.findById));
 

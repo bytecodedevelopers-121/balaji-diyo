@@ -5,6 +5,8 @@ export const CreateGalleryAlbumDto = z.object({
   slug: z.string().min(1).optional(),
   description: z.string().optional(),
   destinationId: z.string().min(1, 'Destination is required'),
+  // Optional trip the album belongs to; null unlinks it.
+  packageId: z.string().min(1).nullable().optional(),
   displayOrder: z.number().int().min(0).optional(),
   isFeatured: z.boolean().optional(),
   isActive: z.boolean().optional(),

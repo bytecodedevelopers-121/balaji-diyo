@@ -182,3 +182,31 @@ body {
   --b2b-hairline: #e7e7ea;
   --b2b-shadow: 0 1px 2px rgb(16 24 40 / 0.04), 0 1px 3px rgb(16 24 40 / 0.06);
 }
+
+/* Package page: sections fade/slide in as they scroll into view (CSS-only; browsers without scroll timelines just show them). */
+@keyframes trip-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .trip-reveal {
+      animation: trip-reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 30%;
+    }
+  }
+}
+
+/* Itinerary day cards: soft open animation. */
+@media (prefers-reduced-motion: no-preference) {
+  details[data-itin-day][open] > .itin-day-body {
+    animation: trip-reveal 0.25s ease-out;
+  }
+}

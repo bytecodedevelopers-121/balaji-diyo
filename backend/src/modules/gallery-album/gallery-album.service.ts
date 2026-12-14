@@ -1,6 +1,13 @@
 import { Prisma } from '@prisma/client';
 import { GalleryAlbumRepository } from './gallery-album.repository';
-import { CreateGalleryAlbumDtoType, UpdateGalleryAlbumDtoType, GetGalleryAlbumsDtoType } from './dto';
+import {
+  CreateGalleryAlbumDtoType,
+  UpdateGalleryAlbumDtoType,
+  GetGalleryAlbumsDtoType,
+  GetGalleryPhotosDtoType,
+  AddGalleryPhotosDtoType,
+  UpdateGalleryPhotoDtoType,
+} from './dto';
 import { ApiError } from '../../common/exceptions/api-error';
 import { PaginationDto, PaginationQueryDto } from '../../common/dto/pagination.dto';
 import { slugify } from '../../lib/slugify';
@@ -30,6 +37,12 @@ export class GalleryAlbumService {
     if (!isValid) throw new ApiError(400, 'Destination must be a valid destination category');
   }
 
+  private async validatePackage(packageId: string | null | undefined) {
+    if (!packageId) return;
+    const isValid = await this.repository.packageIsValid(packageId);
+    if (!isValid) throw new ApiError(400, 'Package must be an existing package');
+  }
+
   private async runWrite<T>(fn: () => Promise<T>): Promise<T> {
     try {
       return await fn();
@@ -38,7 +51,7 @@ export class GalleryAlbumService {
         err instanceof Prisma.PrismaClientKnownRequestError &&
         (err.code === 'P2003' || err.code === 'P2025')
       ) {
-        throw new ApiError(400, 'The referenced destination does not exist');
+        throw new ApiError(400, 'The referenced destination or package does not exist');
       }
       throw err;
     }
@@ -46,6 +59,7 @@ export class GalleryAlbumService {
 
   async create(dto: CreateGalleryAlbumDtoType) {
     await this.validateDestination(dto.destinationId);
+    await this.validatePackage(dto.packageId);
     const slug = await this.resolveUniqueSlug(dto.slug ?? dto.title);
     const album = await this.runWrite(() => this.repository.create({ ...dto, slug }));
     void revalidateFrontendTags([...REVALIDATE_TAGS, `gallery-album:${slug}`]);
@@ -60,12 +74,26 @@ export class GalleryAlbumService {
       ...(dto.isFeatured !== undefined ? { isFeatured: dto.isFeatured } : {}),
       ...(dto.search ? { title: { contains: dto.search, mode: 'insensitive' } } : {}),
       ...(dto.destinationId ? { destinationId: dto.destinationId } : {}),
+      // "none" lists the albums that aren't linked to any package.
+      ...(dto.packageId ? { packageId: dto.packageId === 'none' ? null : dto.packageId } : {}),
     };
 
-    const [items, total] = await Promise.all([
+    const [albums, total] = await Promise.all([
       this.repository.findMany(where, { skip: pagination.skip, take: pagination.take }),
       this.repository.count(where),
     ]);
+    // Cover and photo count, so the admin list shows what each album holds.
+    // Photo paths list the cover first, so the first one is the cover or, without one, the first photo.
+    const albumIds = albums.map((album) => album.id);
+    const [photoPaths, photoCounts] = await Promise.all([
+      this.repository.findAlbumPhotoPaths(albumIds),
+      this.repository.countAlbumPhotos(albumIds),
+    ]);
+    const items = albums.map((album) => ({
+      ...album,
+      imageUrl: photoPaths.get(album.id)?.[0]?.path ?? null,
+      photoCount: photoCounts.get(album.id) ?? 0,
+    }));
 
     return PaginationDto.create({ items, page: pagination.page, perPage: pagination.perPage, total });
   }
@@ -83,17 +111,35 @@ export class GalleryAlbumService {
       this.repository.findCoverImagePaths([album.id]),
       this.repository.findGalleryImages(album.id),
     ]);
-    return { ...album, imageUrl: coverPaths.get(album.id) ?? null, galleryImages };
+    // No cover chosen: the album's first photo stands in.
+    return { ...album, imageUrl: coverPaths.get(album.id) ?? galleryImages[0]?.path ?? null, galleryImages };
+  }
+
+  /** Photos of every active album linked to the package (each photo once), for its trip page. */
+  async findPackagePhotos(packageId: string) {
+    const albumIds = (await this.repository.findPackageAlbumIds(packageId)).map((album) => album.id);
+    const photosByAlbum = await this.repository.findAlbumPhotoPaths(albumIds);
+    const seen = new Set<string>();
+    return albumIds
+      .flatMap((id) => photosByAlbum.get(id) ?? [])
+      .filter((photo) => !seen.has(photo.path) && Boolean(seen.add(photo.path)));
   }
 
   async findShowcase() {
     const albums = await this.repository.findShowcase();
     const albumIds = albums.map((album) => album.id);
-    const [coverPaths, photoPathsByAlbum] = await Promise.all([
+    const packageIds = [...new Set(albums.flatMap((album) => (album.packageId ? [album.packageId] : [])))];
+    const [coverPaths, photoPathsByAlbum, packageSlugs] = await Promise.all([
       this.repository.findCoverImagePaths(albumIds),
       this.repository.findAlbumPhotoPaths(albumIds),
+      this.repository.findPackageSlugs(packageIds),
     ]);
-    const albumsWithImages = albums.map((album) => ({ ...album, imageUrl: coverPaths.get(album.id) ?? null }));
+    // `packageSlug` lets the website link an album's photos to its trip page.
+    const albumsWithImages = albums.map((album) => ({
+      ...album,
+      imageUrl: coverPaths.get(album.id) ?? photoPathsByAlbum.get(album.id)?.[0]?.path ?? null,
+      packageSlug: album.packageId ? (packageSlugs.get(album.packageId) ?? null) : null,
+    }));
 
     // `images` is every album's cover + gallery photos flattened for the
     // whole destination — not one cover per album — so a destination
@@ -113,7 +159,13 @@ export class GalleryAlbumService {
         title: string;
         categoryOrder: number;
         albums: typeof albumsWithImages;
-        images: { url: string; albumSlug: string | null }[];
+        images: {
+          url: string;
+          albumSlug: string | null;
+          packageSlug: string | null;
+          caption: string | null;
+          credit: string | null;
+        }[];
       }
     >();
     for (const album of albumsWithImages) {
@@ -127,7 +179,13 @@ export class GalleryAlbumService {
       };
       group.albums.push(album);
       group.images.push(
-        ...(photoPathsByAlbum.get(album.id) ?? []).map((url) => ({ url, albumSlug: album.slug })),
+        ...(photoPathsByAlbum.get(album.id) ?? []).map((photo) => ({
+          url: photo.path,
+          albumSlug: album.slug,
+          packageSlug: album.packageSlug,
+          caption: photo.caption,
+          credit: photo.credit,
+        })),
       );
       destinationMap.set(destination.id, group);
     }
@@ -143,6 +201,7 @@ export class GalleryAlbumService {
   async update(id: string, dto: UpdateGalleryAlbumDtoType) {
     await this.findById(id);
     await this.validateDestination(dto.destinationId);
+    await this.validatePackage(dto.packageId);
     const slug = dto.slug || dto.title ? await this.resolveUniqueSlug(dto.slug ?? dto.title!, id) : undefined;
 
     const album = await this.runWrite(() => this.repository.update(id, { ...dto, slug }));
@@ -151,6 +210,69 @@ export class GalleryAlbumService {
       ...[album.slug].filter((value): value is string => Boolean(value)).map((value) => `gallery-album:${value}`),
     ]);
     return album;
+  }
+
+  /** Admin photo library: every album photo with its title and album, paginated. */
+  async findPhotos(dto: GetGalleryPhotosDtoType) {
+    const pagination = new PaginationQueryDto({ page: dto.page, perPage: dto.perPage });
+    const { albums, attachments } = await this.repository.findAllPhotos(dto.albumId);
+    const albumOrder = new Map(albums.map((album, i) => [album.id, i]));
+    const albumTitle = new Map(albums.map((album) => [album.id, album.title]));
+    const search = dto.search?.trim().toLowerCase();
+
+    const photos = attachments
+      .map((attachment) => ({
+        id: attachment.id,
+        mediaId: attachment.mediaId,
+        path: attachment.media.fullPath,
+        title: attachment.media.caption ?? attachment.media.altText ?? '',
+        credit: attachment.shortDescription,
+        width: attachment.media.width,
+        height: attachment.media.height,
+        albumId: attachment.ownerId,
+        albumTitle: albumTitle.get(attachment.ownerId) ?? '',
+        sortOrder: attachment.sortOrder,
+      }))
+      .filter((photo) => !search || `${photo.title} ${photo.albumTitle}`.toLowerCase().includes(search))
+      .sort((a, b) => (albumOrder.get(a.albumId) ?? 0) - (albumOrder.get(b.albumId) ?? 0) || a.sortOrder - b.sortOrder);
+
+    return PaginationDto.create({
+      items: photos.slice(pagination.skip, pagination.skip + pagination.take),
+      page: pagination.page,
+      perPage: pagination.perPage,
+      total: photos.length,
+    });
+  }
+
+  async addPhotos(albumId: string, dto: AddGalleryPhotosDtoType) {
+    await this.findById(albumId);
+    const mediaIds = [...new Set(dto.mediaIds)];
+    if ((await this.repository.countActiveMedia(mediaIds)) !== mediaIds.length) {
+      throw new ApiError(400, 'One or more images do not exist');
+    }
+    await this.repository.addPhotos(albumId, mediaIds);
+    for (const [mediaId, title] of Object.entries(dto.titles ?? {})) {
+      if (title && mediaIds.includes(mediaId)) await this.repository.updatePhotoTitle(mediaId, title);
+    }
+    void revalidateFrontendTags(REVALIDATE_TAGS);
+  }
+
+  private async findPhotoOrFail(attachmentId: string) {
+    const photo = await this.repository.findPhoto(attachmentId);
+    if (!photo) throw new ApiError(404, 'Photo not found');
+    return photo;
+  }
+
+  async updatePhoto(attachmentId: string, dto: UpdateGalleryPhotoDtoType) {
+    const photo = await this.findPhotoOrFail(attachmentId);
+    await this.repository.updatePhotoTitle(photo.mediaId, dto.title);
+    void revalidateFrontendTags(REVALIDATE_TAGS);
+  }
+
+  async removePhoto(attachmentId: string) {
+    await this.findPhotoOrFail(attachmentId);
+    await this.repository.deletePhoto(attachmentId);
+    void revalidateFrontendTags(REVALIDATE_TAGS);
   }
 
   async remove(id: string) {

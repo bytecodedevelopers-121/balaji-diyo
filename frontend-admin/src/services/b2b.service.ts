@@ -6,6 +6,8 @@ import type {
   AdminPartnerDetail,
   AdminPartnerRow,
   B2BPartnerStatus,
+  BookingStatus,
+  AnyB2BBooking,
   KycDocument,
   LedgerEntry,
   PartnerContact,
@@ -100,4 +102,10 @@ export const b2bPackagePriceService = {
     api.get<ApiResponse<PartnerPackagePriceRow[]>>(`/admin/b2b/partners/${partnerId}/package-prices`).then((r) => r.data),
   save: (partnerId: string, prices: PartnerPackagePriceInput[]) =>
     api.put<ApiResponse<PartnerPackagePriceRow[]>>(`/admin/b2b/partners/${partnerId}/package-prices`, { prices }).then((r) => r.data),
+};
+
+/** Staff-side list of B2B bookings (GET /admin/b2b/bookings) — used by the dashboard's "to approve" count. */
+export const b2bAdminBookingService = {
+  list: (params?: { page?: number; perPage?: number; status?: BookingStatus }) =>
+    api.get<ApiResponse<PaginatedResponse<AnyB2BBooking>>>("/admin/b2b/bookings", { params }).then((r) => r.data),
 };

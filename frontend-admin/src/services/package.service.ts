@@ -13,6 +13,7 @@ export interface PackageListParams {
   placeId?: string;
   isFeatured?: boolean;
   isPopular?: boolean;
+  showPrice?: boolean;
 }
 
 export interface PackageListAdminParams extends PackageListParams {

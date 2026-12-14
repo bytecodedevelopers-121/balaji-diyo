@@ -397,6 +397,10 @@ const DEPARTURE_STATUS: Record<string, Departure["status"]> = {
   available: "Available",
   limited: "Available",
   closed: "Sold Out",
+  // Older admin wording, so dates saved with it still show.
+  open: "Available",
+  full: "Sold Out",
+  "sold out": "Sold Out",
 };
 
 function addDays(iso: string, days: number): string {
@@ -628,6 +632,7 @@ export function mapPackageDetail(
     reviewCount: pkg.testimonials.length,
     quickFacts: buildQuickFacts(pkg),
     priceFrom,
+    showPrice: pkg.showPrice !== false,
     intro: pkg.abstract ? stripHtml(pkg.abstract) : "",
     highlights: splitHtmlBlocks(pkg.highlights),
     // Raw HTML straight through — see `PackageDetail.overview`'s own doc

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { COMPANY } from "../company";
 import { WORDMARK_PATH, WORDMARK_VIEWBOX } from "../wordmark";
+import { SocialIcons } from "./SocialIcons";
 import { Icon } from "./ui";
 
 const EXPLORE = [
@@ -9,7 +10,7 @@ const EXPLORE = [
 ];
 
 const SUPPORT = [
-  ["/faq", "FAQ"], ["/reviews", "Testimonials"], ["/inquiry", "Inquiry"], ["/contact", "Contact Us"], ["/b2b", "B2B Portal"],
+  ["/faq", "FAQ"], ["/reviews", "Testimonials"], ["/inquiry", "Inquiry"], ["/contact", "Contact Us"],
   ["/online-payment", "Online Payment"], ["/banking-details", "Banking Details"], ["/company/legal-documents", "Legal Documents"],
   ["/company/terms-and-conditions", "Terms & Conditions"], ["/company/privacy-policy", "Privacy Policy"], ["/company/refund-policy", "Refund Policy"],
 ];
@@ -30,9 +31,7 @@ export function SiteFooter({ socialLinks }: { socialLinks: { label: string; href
               <span>B2B Deal</span>
               <span>Kailash Mansarovar Organizer</span>
             </p>
-            <p className="fsocial">
-              {socialLinks.map((s) => <a key={s.label} href={s.href} target="_blank" rel="noopener noreferrer">{s.label}</a>)}
-            </p>
+            <SocialIcons links={socialLinks} className="fsocial socials" />
           </div>
           <div>
             <h4>Explore</h4>

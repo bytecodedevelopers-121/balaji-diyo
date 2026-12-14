@@ -1,0 +1,24 @@
+//- Heading line at the top of an email's content.
+mixin heading(text)
+  h1(style="margin:0 0 16px;font-size:22px;line-height:1.3;color:#a81219;font-weight:bold;")= text
+
+//- Highlighted box for the one thing the reader must keep (booking code, amount).
+mixin highlight(label, value)
+  table(role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:18px 0;background:#fff5f5;border-left:4px solid #e21e26;border-radius:6px;")
+    tr
+      td(style="padding:14px 18px;")
+        div(style="font-size:12px;letter-spacing:1px;text-transform:uppercase;color:#8a7a5c;")= label
+        div(style="margin-top:4px;font-size:18px;font-weight:bold;color:#a81219;word-break:break-word;")= value
+
+//- Label/value table. rows = [[label, value], ...]; empty values are skipped.
+mixin details(rows)
+  table(role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:16px 0;border:1px solid #f0e2c8;border-radius:8px;background:#fffaf2;")
+    each row in rows
+      if row[1] !== null && row[1] !== undefined && row[1] !== ''
+        tr
+          td(valign="top" style="padding:10px 14px;font-size:13px;color:#8a7a5c;width:40%;border-bottom:1px solid #f0e2c8;")= row[0]
+          td(valign="top" style="padding:10px 14px;font-size:14px;font-weight:bold;color:#3d2f14;border-bottom:1px solid #f0e2c8;word-break:break-word;")= row[1]
+
+mixin paragraph
+  p(style="margin:0 0 14px;")
+    block

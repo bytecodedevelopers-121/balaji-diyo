@@ -16,7 +16,7 @@ const MAX_PENDING_PER_PARTNER = 10;
 type ProofRow = NonNullable<Awaited<ReturnType<B2BPaymentProofRepository['findById']>>>;
 
 /** Response shape: the storage key never leaves the server. */
-const toView = ({ fileUrl: _fileUrl, ...p }: ProofRow) => ({ ...p, hasReceipt: true, bookingRef: p.booking ? `BA-${p.booking.bookingNumber}` : null });
+const toView = ({ fileUrl: _fileUrl, ...p }: ProofRow) => ({ ...p, hasReceipt: true, bookingRef: p.booking ? `#${p.booking.bookingNumber}` : null });
 
 const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string);
 

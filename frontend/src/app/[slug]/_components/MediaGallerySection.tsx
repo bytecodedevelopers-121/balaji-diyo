@@ -17,10 +17,13 @@ function collectPhotos(trip: PackageDetail): string[] {
   return [...new Set(urls.filter(Boolean))];
 }
 
-/** "Media Gallery" — a photo grid for the trip; clicking a photo opens it full screen. */
-export function MediaGallerySection({ trip }: { trip: PackageDetail }) {
+/**
+ * "Media Gallery" — a photo grid for the trip; clicking a photo opens it full screen.
+ * `albumPhotos` (from gallery albums linked to this trip in the admin) follow the trip's own photos.
+ */
+export function MediaGallerySection({ trip, albumPhotos = [] }: { trip: PackageDetail; albumPhotos?: string[] }) {
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
-  const photos = collectPhotos(trip);
+  const photos = [...new Set([...collectPhotos(trip), ...albumPhotos])];
   if (photos.length === 0) {
     return (
       <SectionRow id="media-gallery" label="Media Gallery">

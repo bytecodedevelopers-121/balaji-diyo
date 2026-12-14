@@ -3,14 +3,23 @@ import { findAttachmentImagePaths } from '../../lib/attachment-images';
 
 const OWNER_TYPE = 'gallery-album';
 
+/** One album photo: its stored path, caption and photographer credit. */
+export interface AlbumPhoto {
+  path: string;
+  caption: string | null;
+  credit: string | null;
+}
+
 const galleryAlbumInclude = {
   destination: { include: { type: true } },
+  package: { select: { id: true, title: true } },
 } satisfies Prisma.GalleryAlbumInclude;
 
 export interface GalleryAlbumCoreFields {
   title: string;
   description?: string | null;
   destinationId: string;
+  packageId?: string | null;
   displayOrder?: number;
   isFeatured?: boolean;
   isActive?: boolean;
@@ -45,6 +54,13 @@ export class GalleryAlbumRepository {
     }));
   }
 
+  /** Trip page slugs of the given packages, keyed by package id. */
+  async findPackageSlugs(packageIds: string[]): Promise<Map<string, string>> {
+    if (packageIds.length === 0) return new Map();
+    const urlInfos = await this.prisma.urlInfo.findMany({ where: { ownerType: 'package', ownerId: { in: packageIds } } });
+    return new Map(urlInfos.map((item) => [item.ownerId, item.urlSlug]));
+  }
+
   private async withSeo<T extends { id: string }>(album: T) {
     return (await this.attachSeoMany([album]))[0];
   }
@@ -56,6 +72,7 @@ export class GalleryAlbumRepository {
           title: data.title,
           description: data.description ?? null,
           destinationId: data.destinationId,
+          packageId: data.packageId ?? null,
           displayOrder: data.displayOrder ?? 0,
           isFeatured: data.isFeatured ?? false,
           isActive: data.isActive ?? true,
@@ -95,6 +112,7 @@ export class GalleryAlbumRepository {
           title: data.title,
           description: data.description,
           destinationId: data.destinationId,
+          packageId: data.packageId,
           displayOrder: data.displayOrder,
           isFeatured: data.isFeatured,
           isActive: data.isActive,
@@ -184,6 +202,37 @@ export class GalleryAlbumRepository {
     return count === 1;
   }
 
+  async packageIsValid(id: string) {
+    const count = await this.prisma.package.count({ where: { id, deletedAt: null } });
+    return count === 1;
+  }
+
+  /** Active albums linked to a package, in listing order. */
+  findPackageAlbumIds(packageId: string) {
+    return this.prisma.galleryAlbum.findMany({
+      where: { packageId, isActive: true, deletedAt: null },
+      select: { id: true },
+      orderBy: [{ displayOrder: 'asc' }, { title: 'asc' }],
+    });
+  }
+
+  /** Number of active photos (GALLERY) in each album, keyed by album id. */
+  async countAlbumPhotos(albumIds: string[]): Promise<Map<string, number>> {
+    if (albumIds.length === 0) return new Map();
+    const rows = await this.prisma.attachment.groupBy({
+      by: ['ownerId'],
+      where: {
+        ownerType: OWNER_TYPE,
+        ownerId: { in: albumIds },
+        role: AttachmentRole.GALLERY,
+        isActive: true,
+        media: { isActive: true, deletedAt: null },
+      },
+      _count: { _all: true },
+    });
+    return new Map(rows.map((row) => [row.ownerId, row._count._all]));
+  }
+
   findCoverImagePaths(albumIds: string[]) {
     return findAttachmentImagePaths(this.prisma, OWNER_TYPE, albumIds, [AttachmentRole.FEATURED]);
   }
@@ -198,7 +247,7 @@ export class GalleryAlbumRepository {
    * comes before GALLERY in the AttachmentRole enum, so the cover
    * naturally leads each album's own slice of the result.
    */
-  async findAlbumPhotoPaths(albumIds: string[]): Promise<Map<string, string[]>> {
+  async findAlbumPhotoPaths(albumIds: string[]): Promise<Map<string, AlbumPhoto[]>> {
     if (albumIds.length === 0) return new Map();
     const attachments = await this.prisma.attachment.findMany({
       where: {
@@ -211,11 +260,18 @@ export class GalleryAlbumRepository {
       include: { media: true },
       orderBy: [{ ownerId: 'asc' }, { role: 'asc' }, { sortOrder: 'asc' }],
     });
-    const byAlbum = new Map<string, string[]>();
+    const byAlbum = new Map<string, AlbumPhoto[]>();
     for (const attachment of attachments) {
-      const paths = byAlbum.get(attachment.ownerId) ?? [];
-      paths.push(attachment.media.fullPath);
-      byAlbum.set(attachment.ownerId, paths);
+      const photos = byAlbum.get(attachment.ownerId) ?? [];
+      // The cover is often one of the album's photos too: list it once.
+      if (!photos.some((photo) => photo.path === attachment.media.fullPath)) {
+        photos.push({
+          path: attachment.media.fullPath,
+          caption: attachment.media.caption,
+          credit: attachment.shortDescription,
+        });
+      }
+      byAlbum.set(attachment.ownerId, photos);
     }
     return byAlbum;
   }
@@ -240,6 +296,68 @@ export class GalleryAlbumRepository {
       width: attachment.media.width,
       height: attachment.media.height,
     }));
+  }
+
+  /** Every active photo (GALLERY) of the albums that aren't deleted, optionally one album only. */
+  async findAllPhotos(albumId?: string) {
+    const albums = await this.prisma.galleryAlbum.findMany({
+      where: { deletedAt: null, ...(albumId ? { id: albumId } : {}) },
+      select: { id: true, title: true },
+      orderBy: [{ displayOrder: 'asc' }, { title: 'asc' }],
+    });
+    const attachments = await this.prisma.attachment.findMany({
+      where: {
+        ownerType: OWNER_TYPE,
+        ownerId: { in: albums.map((album) => album.id) },
+        role: AttachmentRole.GALLERY,
+        isActive: true,
+        media: { isActive: true, deletedAt: null },
+      },
+      include: { media: true },
+      orderBy: { sortOrder: 'asc' },
+    });
+    return { albums, attachments };
+  }
+
+  findPhoto(attachmentId: string) {
+    return this.prisma.attachment.findFirst({
+      where: { id: attachmentId, ownerType: OWNER_TYPE, role: AttachmentRole.GALLERY },
+      include: { media: true },
+    });
+  }
+
+  updatePhotoTitle(mediaId: string, title: string) {
+    return this.prisma.media.update({ where: { id: mediaId }, data: { caption: title || null, altText: title || null } });
+  }
+
+  deletePhoto(attachmentId: string) {
+    return this.prisma.attachment.delete({ where: { id: attachmentId } });
+  }
+
+  countActiveMedia(mediaIds: string[]) {
+    return this.prisma.media.count({ where: { id: { in: mediaIds }, isActive: true, deletedAt: null } });
+  }
+
+  /** Appends the media to the album's photos, after the existing ones. */
+  async addPhotos(albumId: string, mediaIds: string[]) {
+    const last = await this.prisma.attachment.aggregate({
+      where: { ownerType: OWNER_TYPE, ownerId: albumId, role: AttachmentRole.GALLERY },
+      _max: { sortOrder: true },
+    });
+    const start = (last._max.sortOrder ?? -1) + 1;
+    await this.prisma.$transaction([
+      this.prisma.attachment.createMany({
+        data: mediaIds.map((mediaId, i) => ({
+          mediaId,
+          ownerType: OWNER_TYPE,
+          ownerId: albumId,
+          role: AttachmentRole.GALLERY,
+          sortOrder: start + i,
+        })),
+      }),
+      // An uploaded photo's title is its alt text until it's given a caption.
+      this.prisma.$executeRaw`UPDATE "media" SET "caption" = "altText" WHERE "id" IN (${Prisma.join(mediaIds)}) AND "caption" IS NULL`,
+    ]);
   }
 
   async softDelete(id: string) {

@@ -65,7 +65,7 @@ export class PacoClient {
       storeCardDetails: { storeCardFlag: 'N', storedCardUniqueID: '{{guid}}' },
       installmentPaymentDetails: { ippFlag: 'N', installmentPeriod: 0, interestType: null },
       mcpFlag: 'N',
-      request3dsFlag: 'Y',
+      request3dsFlag: config.request3ds,
       transactionAmount: {
         amountText: String(Math.round(params.amount * 100)).padStart(12, '0'),
         currencyCode: params.currency,

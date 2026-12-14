@@ -1,0 +1,43 @@
+//- Shared Balaji Diyo email shell. Table layout + inline styles on purpose:
+//- Gmail/Outlook strip most <style> rules. The logo is attached inline by
+//- lib/mail.ts (cid:brand-logo), so it shows even before the site is public.
+include _mixins
+
+doctype html
+html(lang="en")
+  head
+    meta(charset="utf-8")
+    meta(name="viewport" content="width=device-width, initial-scale=1")
+    title= subject
+  body(style="margin:0;padding:0;background:#f7f1e8;font-family:Arial,Helvetica,sans-serif;color:#3d2f14;")
+    if preheader
+      div(style="display:none;max-height:0;overflow:hidden;opacity:0;")= preheader
+    table(role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f7f1e8;")
+      tr
+        td(align="center" style="padding:24px 12px;")
+          table(role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;width:100%;background:#ffffff;border-radius:12px;overflow:hidden;border-top:6px solid #e21e26;")
+            tr
+              td(align="center" style="padding:28px 24px 8px;")
+                img(src="cid:brand-logo" width="130" alt=brand.name style="display:block;width:130px;height:auto;border:0;")
+            tr
+              td(style="padding:12px 32px 0;")
+                div(style="height:2px;line-height:2px;font-size:0;background:#c8a032;") &nbsp;
+            tr
+              td(style="padding:28px 32px 8px;font-size:15px;line-height:1.6;")
+                block content
+            tr
+              td(style="padding:12px 32px 28px;font-size:15px;line-height:1.6;")
+                p(style="margin:0;") Warm regards,
+                p(style="margin:4px 0 0;font-weight:bold;color:#a81219;")= brand.legalName
+            tr
+              td(align="center" style="background:#a81219;color:#ffffff;padding:20px 32px;font-size:12px;line-height:1.7;")
+                p(style="margin:0 0 6px;font-size:14px;font-weight:bold;")= brand.motto
+                p(style="margin:0;")= brand.address
+                p(style="margin:0;")
+                  | #{brand.phones.join('  ·  ')}  ·
+                  a(href="mailto:" + brand.email style="color:#ffffff;")= brand.email
+                if brand.siteUrl
+                  p(style="margin:6px 0 0;")
+                    a(href=brand.siteUrl style="color:#ffd9a0;")= brand.siteUrl.replace(/^https?:\/\//, '')
+          p(align="center" style="font-size:11px;color:#8a7a5c;margin:14px 0 0;line-height:1.5;")
+            | If this email landed in your spam folder, please mark it as "Not spam" so our updates reach you.

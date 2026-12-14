@@ -1,4 +1,5 @@
 import type { ContactMessage } from '@prisma/client';
+import { renderEmail } from '../../lib/email-template';
 
 export interface EmailContent {
   subject: string;
@@ -6,25 +7,9 @@ export interface EmailContent {
 }
 
 /**
- * Internal ops alert for a new enquiry — direct client request
- * 2026-09-07 ("for enquiry form it should send email on these two
- * email"). No such notification existed before this: a submission used
- * to only ever land in the DB, visible next time someone opened the
- * admin Contacts inbox — see `mailConfig.enquiryAdminEmails`'s own
- * comment for exactly which real-site forms this covers (every one of
- * them, since they all post to this same backend module).
- *
- * Plain inline styling, no branding chrome — same "internal, not
- * customer-facing" treatment as `booking.mail.ts`'s own
- * `bookingAdminAlertEmail`, not a customer-facing template mirrored from
- * a legacy source (there's no legacy equivalent to mirror here at all).
- *
- * IP Address/Country/Country Code lines are a follow-up to the original
- * request, same day — `country`/`countryCode` are resolved server-side
- * from `ipAddress` via `lib/ip-geolocation.ts` at submission time (see
- * `ContactMessage`'s own schema comment), so all three are omitted
- * together whenever the lookup didn't resolve (private/local IP in dev,
- * lookup service down) rather than shown as blank/misleading fields.
+ * Internal ops alert for a new enquiry (every enquiry/contact form on the site posts to this
+ * module — see `mailConfig.enquiryAdminEmails`). IP/country rows are skipped when the
+ * server-side geolocation lookup didn't resolve.
  */
 export function enquiryAdminAlertEmail(message: ContactMessage & { packageTitle?: string | null }): EmailContent {
   const html = `
