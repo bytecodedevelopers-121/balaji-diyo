@@ -28,6 +28,18 @@ export function SiteHeader({ packages, destinations }: { packages: CardPackage[]
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
+  // Leaving the mobile layout (window resized to desktop) resets the mobile menu state.
+  useEffect(() => {
+    const onResize = () => {
+      if (window.innerWidth > 1000) {
+        setMenu(false);
+        setMega(false);
+      }
+    };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
   // Closes the mobile menu and drops focus so the hover/focus mega menu shuts after a link is chosen.
   const close = (event: MouseEvent) => {
     if (!(event.target as Element).closest("a:not(.ddt)")) return;
@@ -36,10 +48,17 @@ export function SiteHeader({ packages, destinations }: { packages: CardPackage[]
     (document.activeElement as HTMLElement | null)?.blur();
   };
 
+  // On mobile the Destinations list starts expanded whenever the menu is opened.
+  const toggleMenu = () => {
+    const next = !menu;
+    setMenu(next);
+    setMega(next && window.innerWidth <= 1000);
+  };
+
   const on = (href: string) => (pathname === href || pathname.startsWith(`${href}/`) ? "on" : undefined);
 
   return (
-    <header id="site-header" className={solid ? "nav solid" : "nav"}>
+    <header id="site-header" className={`${solid ? "nav solid" : "nav"}${menu ? " menu-open" : ""}`}>
       <div className="wrap in">
         <Link className="brand brandfull" href="/">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -113,7 +132,7 @@ export function SiteHeader({ packages, destinations }: { packages: CardPackage[]
           {LINKS.map(([href, label]) => <Link key={href} href={href} className={on(href)}>{label}</Link>)}
           <Link className="btn sm" href="/contact">Contact</Link>
         </nav>
-        <button className="burger" type="button" aria-label="Menu" aria-expanded={menu} onClick={() => setMenu((v) => !v)}>☰</button>
+        <button className="burger" type="button" aria-label="Menu" aria-expanded={menu} onClick={toggleMenu}>{menu ? "✕" : "☰"}</button>
       </div>
     </header>
   );

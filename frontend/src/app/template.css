@@ -7664,84 +7664,153 @@
   height: 38px;
 }
 
-
-/* ---- Mobile menu panel: clean, responsive, Contact stays a pill button ---- */
-@media (max-width: 1000px) {
-  .tpl header.nav nav.links {
-    top: 72px;
-    inset: 72px 0 auto 0;
-    padding: 14px 16px 18px;
-    gap: 4px;
-    max-height: calc(100dvh - 72px);
-    border-radius: 0 0 18px 18px;
-  }
-  .tpl header.nav nav.links > a:not(.btn),
-  .tpl header.nav nav.links .ddt,
-  .tpl.on-home header.nav:not(.solid) nav.links > a:not(.btn),
-  .tpl.on-home header.nav:not(.solid) nav.links .ddt {
-    color: #7a5410;
-    text-shadow: none;
-    font-size: 1rem;
-    font-weight: 600;
-    padding: 12px 14px;
-    border-radius: 12px;
-    display: block;
-  }
-  .tpl header.nav nav.links > a.on:not(.btn),
-  .tpl header.nav nav.links .ddt.on,
-  .tpl header.nav nav.links > a:not(.btn):hover,
-  .tpl header.nav nav.links .ddt:hover {
-    color: var(--red);
-    text-shadow: none;
-    background: rgba(226, 30, 38, 0.08);
-  }
-  .tpl header.nav nav.links a.btn {
-    margin: 0;
-    padding: 12px 14px;
-    background: none;
-    box-shadow: none;
-    color: #7a5410;
-    font-size: 1rem;
-    font-weight: 600;
-    text-align: left;
-    border-radius: 12px;
-    display: block;
-  }
-  .tpl header.nav nav.links a.btn:hover {
-    background: rgba(226, 30, 38, 0.08);
-    color: var(--red);
-  }
-  .tpl header.nav nav.links .dd {
-    width: 100%;
-  }
-  .tpl header.nav nav.links .mega {
-    max-width: 100%;
-  }
-}
-@media (max-width: 420px) {
-  .tpl header.nav nav.links {
-    padding: 10px 12px 14px;
-  }
-  .tpl header.nav .burger {
-    width: 40px;
-    height: 40px;
-  }
-}
-
-/* Mobile: keep the original logo size; start the open menu below the logo card */
-@media (max-width: 1000px) {
-  .tpl header.nav nav.links {
-    z-index: 5;
-    top: 96px;
-    inset: 96px 0 auto 0;
-    max-height: calc(100dvh - 96px);
-  }
-}
-
-/* Mobile: header bar is as tall as the logo card, so the open menu attaches with no gap */
+/* ===== Mobile menu (<=1000px): full-screen drawer, logo + close on a white top bar ===== */
 @media (max-width: 1000px) {
   .tpl header.nav .in,
   .tpl header.nav.solid .in {
     height: 96px;
+  }
+  .tpl header.nav .brandfull,
+  .tpl header.nav .burger {
+    position: relative;
+    z-index: 6;
+  }
+  .tpl header.nav .burger {
+    background: #fff;
+    color: var(--maroon);
+    border-color: #e3cf9f;
+    font-size: 1.3rem;
+  }
+  .tpl header.nav nav.links {
+    position: fixed;
+    inset: 0;
+    z-index: 5;
+    height: 100dvh;
+    max-height: none;
+    padding: 108px 22px 32px;
+    border-radius: 0;
+    box-shadow: none;
+    gap: 0;
+    align-items: stretch;
+    overflow-y: auto;
+    background: linear-gradient(#fff 0 95px, #efe2c6 95px 96px, #fffaf1 96px);
+  }
+  /* rows */
+  .tpl header.nav nav.links > a,
+  .tpl.on-home header.nav:not(.solid) nav.links > a:not(.btn),
+  .tpl header.nav nav.links .dd > .ddt,
+  .tpl.on-home header.nav:not(.solid) nav.links .ddt {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 0;
+    padding: 18px 4px;
+    color: #3a2a12;
+    font-size: 1.1rem;
+    font-weight: 600;
+    text-shadow: none;
+    background: none;
+    border: 0;
+    border-bottom: 1px solid #eadfc9;
+    border-radius: 0;
+  }
+  .tpl header.nav nav.links > a::after {
+    content: "\203A";
+    color: var(--ora);
+    font-size: 1.5rem;
+    line-height: 1;
+  }
+  .tpl header.nav nav.links > a.on,
+  .tpl header.nav nav.links > a:hover,
+  .tpl header.nav nav.links .dd > .ddt.on,
+  .tpl header.nav nav.links .dd > .ddt:hover,
+  .tpl.on-home header.nav:not(.solid) nav.links > a.on:not(.btn),
+  .tpl.on-home header.nav:not(.solid) nav.links .ddt.on {
+    color: var(--red);
+    background: none;
+  }
+  .tpl header.nav nav.links > a.btn {
+    color: #3a2a12;
+    background: none;
+    box-shadow: none;
+  }
+  .tpl header.nav nav.links > a.btn:hover {
+    color: var(--red);
+    background: none;
+  }
+  /* Destinations accordion */
+  .tpl header.nav nav.links .dd {
+    width: 100%;
+  }
+  .tpl header.nav nav.links .dd > .ddt::after {
+    margin-left: 0;
+    width: 8px;
+    height: 8px;
+    color: var(--ora);
+  }
+  .tpl header.nav nav.links .dd .mega {
+    padding: 6px 0 14px 14px;
+    margin: 0;
+    background: none;
+    border-bottom: 1px solid #eadfc9;
+  }
+  .tpl header.nav nav.links .mega h5,
+  .tpl header.nav nav.links .mega .mfoot b {
+    display: block;
+    margin: 14px 0 4px;
+    padding: 0;
+    color: var(--ora);
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    border: 0;
+  }
+  .tpl header.nav nav.links .mega h5 em,
+  .tpl header.nav nav.links .mega a.pl small {
+    display: none;
+  }
+  .tpl header.nav nav.links .mega a.pl {
+    display: block;
+    padding: 9px 0;
+    color: #5f5340;
+    font-size: 1rem;
+    font-weight: 500;
+    background: none;
+    border-radius: 0;
+  }
+  .tpl header.nav nav.links .mega a.pl:hover,
+  .tpl header.nav nav.links .mega a.pl.cur {
+    color: var(--red);
+    background: none;
+  }
+  .tpl header.nav nav.links .mega a.all {
+    display: block;
+    padding: 8px 0 2px;
+    color: var(--red);
+    font-size: 0.92rem;
+    font-style: normal;
+    font-weight: 700;
+    border: 0;
+  }
+  .tpl header.nav nav.links .mega .mfoot {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 0;
+    margin: 0;
+    border: 0;
+  }
+  .tpl header.nav nav.links .mega .mfoot b {
+    flex-basis: 100%;
+  }
+  .tpl header.nav nav.links .mega .mfoot a {
+    margin: 0 !important;
+    padding: 7px 14px;
+    color: #5f5340;
+    font-size: 0.9rem;
+    background: #fff;
+    border: 1px solid #e3cf9f;
+    border-radius: 99px;
   }
 }
