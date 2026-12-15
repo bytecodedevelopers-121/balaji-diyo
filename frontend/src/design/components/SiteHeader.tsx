@@ -28,6 +28,18 @@ export function SiteHeader({ packages, destinations }: { packages: CardPackage[]
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
+  // Leaving the mobile layout (window resized to desktop) resets the mobile menu state.
+  useEffect(() => {
+    const onResize = () => {
+      if (window.innerWidth > 1000) {
+        setMenu(false);
+        setMega(false);
+      }
+    };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
   // Closes the mobile menu and drops focus so the hover/focus mega menu shuts after a link is chosen.
   const close = (event: MouseEvent) => {
     if (!(event.target as Element).closest("a:not(.ddt)")) return;
