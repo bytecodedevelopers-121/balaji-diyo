@@ -268,6 +268,16 @@ const HOME_COPY = {
     "image": "/design/blessing.jpg",
     "imageAlt": "Blessings of Lord Shiva with Mount Kailash behind"
   },
+  "associatedWith": {
+    "title": "We're Associated With",
+    "partners": [
+      { "name": "Nepal Government", "src": "/images/associate/nepal-goverment-logo.svg" },
+      { "name": "Nepal Mountaineering Association", "src": "/images/associate/nma-logo.svg" },
+      { "name": "Nepal Tourism Board", "src": "/images/associate/ntb-logo.svg" },
+      { "name": "Trekking Agencies' Association of Nepal (TAAN)", "src": "/images/associate/taan-logo.svg" },
+      { "name": "Kathmandu Environmental Education Project (KEEP)", "src": "/images/associate/keep-logo.svg" }
+    ]
+  },
   "partners": {
     "eyebrow": "Nepal DMC · B2B Deal",
     "title": "Hand in hand with",
@@ -428,6 +438,23 @@ const HOME_PAGE: PageDef = {
         { key: "secondButtonHref", label: "Second button link", kind: "url", defaultValue: HOME_COPY.partners.secondButtonHref },
         { key: "image", label: "Photo", kind: "image", hint: "Removing the photo brings back the original one.", defaultValue: HOME_COPY.partners.image },
         { key: "imageAlt", label: "Photo description", kind: "text", defaultValue: HOME_COPY.partners.imageAlt },
+      ],
+    },
+    {
+      key: "associatedWith",
+      title: "We're Associated With",
+      description: "The heading and the row of partner logos near the bottom of the home page.",
+      fields: [
+        { key: "title", label: "Heading", kind: "text", defaultValue: HOME_COPY.associatedWith.title },
+        {
+          key: "partners",
+          label: "Logos",
+          kind: "list",
+          hint: "Upload a logo for each organisation; add or remove rows as needed.",
+          itemLabel: "logo",
+          itemFields: [text("name", "Name"), { key: "src", label: "Logo", kind: "image" }, { key: "href", label: "Link", kind: "url", hint: "Opens when the logo is clicked. Leave empty for no link." }],
+          defaultValue: HOME_COPY.associatedWith.partners,
+        },
       ],
     },
   ],

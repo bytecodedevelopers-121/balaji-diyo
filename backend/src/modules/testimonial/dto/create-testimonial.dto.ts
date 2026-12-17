@@ -7,7 +7,7 @@ export const CreateTestimonialDto = z.object({
   reviewAbstract: z.string().max(255).optional(),
   reviewTitle: z.string().max(255).optional(),
   review: z.string().min(1),
-  reviewRating: z.number().min(0).max(10).optional(),
+  reviewRating: z.number().min(0).max(5).optional(),
   reviewDate: z.coerce.date().optional(),
   countryCode: z.string().max(5).default(''),
   countryName: z.string().max(255).default(''),

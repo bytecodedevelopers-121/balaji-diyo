@@ -11,6 +11,7 @@ import { ReviewCards } from "@/design/components/ReviewCards";
 import { Icon, SectionTitle } from "@/design/components/ui";
 import {
   BLESSING_DEFAULTS,
+  ASSOCIATED_DEFAULTS,
   BLOG_DEFAULTS,
   DESTINATIONS_DEFAULTS,
   FEATURED_DEFAULTS,
@@ -46,6 +47,8 @@ export default async function HomePage() {
   ]);
   // The destinations created in the admin.
   const destinations = await getDestinations(packages);
+  // The home slider shows only a handful, those with a photo first (the full list is on the Destinations page).
+  const sliderDestinations = [...destinations].sort((a, b) => Number(Boolean(b.image)) - Number(Boolean(a.image))).slice(0, 6);
   const featured = [...packages].sort((a, b) => Number(b.isFeatured) - Number(a.isFeatured)).slice(0, featuredSection.content.count);
   const kailash = packages.find((p) => p.slug.startsWith("kailash"));
   const kailashHref = kailash ? tripHref(kailash.slug) : "/inquiry";
@@ -57,6 +60,8 @@ export default async function HomePage() {
   const why = resolveSection(sections, "why", WHY_DEFAULTS, ["titleAccent", "captionSmall", "captionTitle"]);
   const blessing = resolveSection(sections, "blessing", BLESSING_DEFAULTS, ["titleAccent", "buttonLabel"]);
   const partners = resolveSection(sections, "partners", PARTNERS_DEFAULTS, ["titleAccent", "buttonLabel", "secondButtonLabel"]);
+  const associated = resolveSection(sections, "associatedWith", ASSOCIATED_DEFAULTS);
+  const associatedPartners = associated.content.partners.filter((p) => p.src);
   const words = marquee.content.items.filter((x) => x.text);
   const ownStats = why.content.stats.filter((x) => x.value);
   const stats = ownStats.length
@@ -148,7 +153,7 @@ export default async function HomePage() {
             <SectionTitle eyebrow={places.content.eyebrow} lead={places.content.text}>
               {places.content.title} <em>{places.content.titleAccent}</em>
             </SectionTitle>
-            <DestinationSlider destinations={destinations} counts={destinations.map((d) => packagesFor(packages, d).length)} />
+            <DestinationSlider destinations={sliderDestinations} counts={sliderDestinations.map((d) => packagesFor(packages, d).length)} />
             {places.content.buttonLabel ? (
               <div className="center"><Link className="btn ghost" href={places.content.buttonHref}>{places.content.buttonLabel}</Link></div>
             ) : null}
@@ -249,6 +254,27 @@ export default async function HomePage() {
                 <img src={partners.content.image} alt={partners.content.imageAlt} loading="lazy" />
               </div>
             </Reveal>
+          </div>
+        </section>
+      ) : null}
+
+      {associated.isActive && associatedPartners.length > 0 ? (
+        <section className="sec">
+          <div className="wrap" style={{ textAlign: "center" }}>
+            <h2 className="title">{associated.content.title}</h2>
+            <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", alignItems: "center", gap: "28px 44px", marginTop: 28 }}>
+              {associatedPartners.map((p) => {
+                // eslint-disable-next-line @next/next/no-img-element
+                const logo = <img src={p.src} alt={p.name} title={p.name} loading="lazy" style={{ height: 64, width: "auto", maxWidth: 160, objectFit: "contain" }} />;
+                return p.href ? (
+                  <a key={p.name + p.src} href={p.href} target={p.href.startsWith("/") ? undefined : "_blank"} rel="noopener noreferrer" aria-label={p.name}>
+                    {logo}
+                  </a>
+                ) : (
+                  <span key={p.name + p.src}>{logo}</span>
+                );
+              })}
+            </div>
           </div>
         </section>
       ) : null}
