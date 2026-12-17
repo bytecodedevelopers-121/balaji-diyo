@@ -10,17 +10,12 @@ const METERS_TO_FEET = 3.28084;
 
 /** Narrowest gap between two stops that keeps their labels readable; wider when the box has room. */
 const MIN_POINT_WIDTH = 92;
-const PLOT_HEIGHT = 220;
-const DAY_AREA = 30;
-const CHART_HEIGHT = PLOT_HEIGHT + DAY_AREA;
-const LABEL_AREA = 56;
-const AXIS_PADDING = 12;
-const SIDE_PADDING = 40;
-
-function formatAltitude(meters: number, unit: Unit): string {
-  const value = unit === "ft" ? Math.round(meters * METERS_TO_FEET) : Math.round(meters);
-  return `${value.toLocaleString()}${unit}`;
-}
+const PLOT_HEIGHT = 240;
+const TOP = 34;
+const LEFT = 64;
+const RIGHT = 36;
+const BOTTOM = 130;
+const CHART_HEIGHT = TOP + PLOT_HEIGHT + BOTTOM;
 
 /**
  * "Altitude Profile" chart — rebuilt 2026-08-27 from a real design
@@ -64,29 +59,26 @@ export function AltitudeChart({ trip, bare = false }: { trip: PackageDetail; bar
   if (points.length === 0) return null;
 
   const gaps = Math.max(points.length - 1, 1);
-  const POINT_WIDTH = Math.max(MIN_POINT_WIDTH, (boxWidth - SIDE_PADDING * 2) / gaps);
-  const overflows = boxWidth > 0 && SIDE_PADDING * 2 + MIN_POINT_WIDTH * gaps > boxWidth;
+  const POINT_WIDTH = Math.max(MIN_POINT_WIDTH, (boxWidth - LEFT - RIGHT) / gaps);
+  const overflows = boxWidth > 0 && LEFT + RIGHT + MIN_POINT_WIDTH * gaps > boxWidth;
   const lastDay = Math.max(...points.map((point) => point.day));
 
-  const altitudes = points.map((point) => point.altitudeM);
-  const min = Math.min(...altitudes);
-  const max = Math.max(...altitudes);
-  const range = max - min || 1;
+  const factor = unit === "ft" ? METERS_TO_FEET : 1;
+  const step = unit === "ft" ? 2000 : 1000;
+  const maxDisp = Math.max(...points.map((p) => p.altitudeM * factor));
+  const top = Math.max(step, Math.ceil((maxDisp * 1.05) / step) * step);
+  const ticks: number[] = [];
+  for (let v = 0; v <= top; v += step) ticks.push(v);
 
-  const chartWidth = SIDE_PADDING * 2 + POINT_WIDTH * gaps;
+  const chartWidth = LEFT + RIGHT + POINT_WIDTH * gaps;
+  const baseY = TOP + PLOT_HEIGHT;
+  const yOf = (disp: number) => baseY - (disp / top) * PLOT_HEIGHT;
 
-  const coords = points.map((point, index) => {
-    const x = SIDE_PADDING + index * POINT_WIDTH;
-    const y =
-      LABEL_AREA +
-      AXIS_PADDING +
-      (PLOT_HEIGHT - LABEL_AREA - AXIS_PADDING * 2) -
-      ((point.altitudeM - min) / range) * (PLOT_HEIGHT - LABEL_AREA - AXIS_PADDING * 2);
-    return { x, y };
-  });
-
+  const coords = points.map((point, index) => ({
+    x: LEFT + index * POINT_WIDTH,
+    y: yOf(point.altitudeM * factor),
+  }));
   const linePoints = coords.map((c) => `${c.x},${c.y}`).join(" ");
-  const areaPoints = `${SIDE_PADDING},${PLOT_HEIGHT} ${linePoints} ${chartWidth - SIDE_PADDING},${PLOT_HEIGHT}`;
 
   return (
     <section className="flex min-w-0 flex-col gap-4">
@@ -108,7 +100,7 @@ export function AltitudeChart({ trip, bare = false }: { trip: PackageDetail; bar
       </div>
       )}
 
-      <div className="min-w-0 rounded-2xl border border-brand-neutral-300 bg-white p-6">
+      <div className="min-w-0 overflow-hidden rounded-2xl border border-brand-neutral-300 bg-[#ececec] p-6">
         <div className="font-poppins text-body-m text-brand-neutral-600">
           Altitude in:{" "}
           <button
@@ -152,65 +144,53 @@ export function AltitudeChart({ trip, bare = false }: { trip: PackageDetail; bar
             role="img"
             aria-label="Altitude profile across the trek, in meters, by stop"
           >
-            <polygon points={areaPoints} fill="var(--color-primary-100)" opacity="0.7" />
-            <polyline
-              points={linePoints}
-              fill="none"
-              stroke="var(--color-primary-500)"
-              strokeWidth="2"
-            />
+            <rect x="0" y="0" width={chartWidth} height={CHART_HEIGHT} fill="#ececec" />
+            {ticks.map((v) => (
+              <g key={v}>
+                <line x1={LEFT} x2={chartWidth - RIGHT / 2} y1={yOf(v)} y2={yOf(v)} stroke="#d4d4d4" />
+                <text x={LEFT - 10} y={yOf(v) + 4} textAnchor="end" fontSize="13" fill="#333">
+                  {v.toLocaleString()}
+                </text>
+              </g>
+            ))}
+            <text
+              transform={`translate(16 ${TOP + PLOT_HEIGHT / 2}) rotate(-90)`}
+              textAnchor="middle"
+              fontSize="13"
+              fontWeight="600"
+              fill="#222"
+            >
+              Heights In {unit === "ft" ? "Feet (ft)" : "Meters (m)"}
+            </text>
+            <polyline points={linePoints} fill="none" stroke="#111" strokeWidth="3" strokeLinejoin="round" />
             {coords.map((c, index) => {
               const point = points[index];
-              // Keep the first and last labels inside the chart instead of clipped by its edges.
-              const isFirst = index === 0 && points.length > 1;
-              const isLast = index === points.length - 1 && points.length > 1;
-              const anchor = isFirst ? "start" : isLast ? "end" : "middle";
-              const labelX = isFirst ? c.x - 8 : isLast ? c.x + 8 : c.x;
+              const prev = index > 0 ? points[index - 1].altitudeM : -1;
+              const below = index > 0 && point.altitudeM < prev;
               return (
                 <g key={index}>
-                  <circle cx={c.x} cy={c.y} r="3.5" fill="var(--color-primary-500)" stroke="white" strokeWidth="1.5" />
+                  <circle cx={c.x} cy={c.y} r="4.5" fill="#c62828" />
+                  <text x={c.x} y={below ? c.y + 20 : c.y - 10} textAnchor="middle" fontSize="13" fill="#222">
+                    {Math.round(point.altitudeM * factor).toLocaleString()} {unit}
+                  </text>
+                  <circle cx={c.x} cy={baseY} r="4.5" fill="#c62828" />
+                  <text x={c.x} y={baseY + 26} textAnchor="middle" fontSize="14" fontWeight="500" fill="#111">
+                    Day {point.day || "–"}
+                  </text>
                   {point.label ? (
                     <text
-                      x={labelX}
-                      y={c.y - 28}
-                      textAnchor={anchor}
-                      className="font-poppins text-[11px] font-medium"
-                      fill="var(--color-brand-neutral-800)"
+                      transform={`translate(${c.x + 4} ${baseY + 40}) rotate(-45)`}
+                      textAnchor="end"
+                      fontSize="12"
+                      fill="#222"
+                      style={{ transformOrigin: "0 0" }}
                     >
                       {point.label}
                     </text>
                   ) : null}
-                  <text
-                    x={labelX}
-                    y={c.y - 14}
-                    textAnchor={anchor}
-                    className="font-poppins text-[11px] font-medium"
-                    fill="var(--color-brand-neutral-800)"
-                  >
-                    {formatAltitude(point.altitudeM, unit)}
-                  </text>
                 </g>
               );
             })}
-            <line
-              x1={SIDE_PADDING / 2}
-              x2={chartWidth - SIDE_PADDING / 2}
-              y1={PLOT_HEIGHT + 1}
-              y2={PLOT_HEIGHT + 1}
-              stroke="var(--color-brand-neutral-300)"
-            />
-            {coords.map((c, index) => (
-              <text
-                key={`day-${index}`}
-                x={c.x}
-                y={PLOT_HEIGHT + 21}
-                textAnchor="middle"
-                className="font-poppins text-[13px] font-medium"
-                fill="var(--color-brand-neutral-700)"
-              >
-                Day {points[index].day || "–"}
-              </text>
-            ))}
           </svg>
         </div>
       </div>

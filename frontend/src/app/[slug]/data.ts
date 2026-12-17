@@ -26,10 +26,27 @@ export interface ItineraryDayMedia {
   type: "image" | "video";
 }
 
+export interface ItineraryStop {
+  title: string;
+  description: string;
+  locations: ItineraryLocation[];
+  originElevationM?: number;
+  destinationElevationM?: number;
+  distanceKm?: number;
+  meals?: string;
+  accommodation?: string;
+  lunchPlace?: string;
+}
+
 export interface ItineraryDay {
+  /** Present only when the day has more than one stop (Stop 1, Stop 2, …). */
+  stops?: ItineraryStop[];
   day: number;
   title: string;
   altitudeM: number;
+  /** The day's start and end elevation in metres (either may be absent) — shown in the day's header pill. */
+  originElevationM?: number;
+  destinationElevationM?: number;
   durationHours: number;
   description: string;
   /** Place-name pill shown next to the day badge — the day's origin then its destination (either may be absent; deduped when identical). */
@@ -57,8 +74,18 @@ export interface CostTier {
   pricePerPerson: number;
 }
 
+/** One row of the public price card: a group size, its price, and (when on offer) the struck-through list price and offer label. */
+export interface PriceRow {
+  groupSize: string;
+  price: number;
+  listPrice?: number;
+  offerLabel?: string;
+}
+
 export interface AddOn {
   label: string;
+  /** Admin-written description (HTML). */
+  description?: string;
   price: number;
   unit: string;
   chargeBy: "PERSON" | "ROOM" | "FLAT";
@@ -120,6 +147,7 @@ export interface PackageDetail {
   priceFrom: number;
   /** Admin "Show price" toggle: false hides every price on the detail page. */
   showPrice: boolean;
+  priceRows?: PriceRow[];
   /** Short lead paragraph shown in its own card above the quick-facts grid. */
   intro: string;
   highlights: string[];
@@ -134,7 +162,7 @@ export interface PackageDetail {
    * breakdown table.
    */
   overview: string;
-  shortItinerary: { day: number; title: string; altitudeM: number; durationHours: number }[];
+  shortItinerary: { day: number; title: string; altitudeM: number; durationHours: number; originM?: number; destinationM?: number; stops?: { title: string; originM?: number; destinationM?: number }[] }[];
   /** Lead-in copy for the "Detailed Itinerary" card, above the day-by-day cards. Real HTML (multiple `<p>`s, a `<strong>` phone number) — rendered via `CmsProse`, not plain text. */
   /** Heading name for the itinerary section: the admin itinerary title, else the package title. */
   itineraryTitle: string;

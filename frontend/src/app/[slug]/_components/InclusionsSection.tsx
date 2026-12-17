@@ -41,9 +41,9 @@ const ICONS_BY_NAME: Record<string, string> = {
 function CategoryCard({ category, icon, html, variant }: { category: string; icon?: string | null; html: string; variant: "include" | "exclude" }) {
   const CategoryIcon = ICONS_BY_KEY[icon ?? ICONS_BY_NAME[category] ?? ""] ?? InfoIcon;
   return (
-    <div className="rounded-2xl border border-[#f4dd9a] bg-white p-5">
-      <h3 className="flex items-center gap-2.5 border-b border-primary-300 pb-3 font-poppins text-heading-xl font-medium text-brand-neutral-900">
-        <CategoryIcon className="size-5 text-primary-500" />
+    <div className={`rounded-2xl border bg-white p-5 ${variant === "include" ? "border-[#9ad5b3]" : "border-[#f4dd9a]"}`}>
+      <h3 className={`flex items-center gap-2.5 border-b pb-3 ${variant === "include" ? "border-[#2f855a]/40" : "border-primary-300"} font-poppins text-heading-xl font-medium text-brand-neutral-900`}>
+        <CategoryIcon className={`size-5 ${variant === "include" ? "text-[#2f855a]" : "text-primary-500"}`} />
         {category}
       </h3>
       {/* Admin-authored rich text. Lists get the design's check/cross bullets (see `.cost-list-*` in globals.css). */}

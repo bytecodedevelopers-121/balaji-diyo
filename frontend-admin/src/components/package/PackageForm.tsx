@@ -25,19 +25,15 @@ import { CostCategoriesEditor } from "@/components/package/CostCategoriesEditor"
 import { groupCostDetails, toCostDetailPayload, type CostFormShape } from "@/components/package/costCategoryGroups";
 import { LegacyPackagePhotos } from "@/components/package/LegacyPackagePhotos";
 import { FaqFormDrawer } from "@/components/faq/FaqFormDrawer";
-import { GroupFaqFormDrawer } from "@/components/group-faq/GroupFaqFormDrawer";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { useInlineCreate } from "@/hooks/useInlineCreate";
 import { useCategoriesByTypeKey } from "@/hooks/useCategoriesByTypeKey";
 import { useCategories } from "@/hooks/queries/useCategories";
 import { isTourType } from "@/lib/tourTypes";
 import { useFaqs, useCreateFaq } from "@/hooks/queries/useFaqs";
-import { useGroupFaqs, useCreateGroupFaq } from "@/hooks/queries/useGroupFaqs";
 import { toNumber } from "@/lib/decimal";
-import { getErrorMessage } from "@/lib/apiError";
 import type { Package, PackageFormValues } from "@/types/package";
 import type { CreateFaqDto } from "@/types/faq";
-import type { CreateGroupFaqDto } from "@/types/group-faq";
 
 /**
  * An optional number field fed by a plain `<input type="number">` via
@@ -87,7 +83,7 @@ const factSchema = z.object({
 const addOnSchema = z.object({
   addonTitle: z.string().min(1, "Title is required"),
   addonDescription: z.string().optional(),
-  addonPrice: z.number().min(0),
+  addonPrice: z.number({ error: "Price is required" }).min(1, "Price must be at least 1"),
   addonUnit: z.string().optional(),
   chargeBy: z.enum(["PERSON", "ROOM", "FLAT"]),
   peoplePerRoom: z.number().int().min(1),
@@ -127,9 +123,11 @@ const schema = z.object({
   highlights: z.string().optional(),
   packingListIntro: z.string().optional(),
 
-  price: z.number({ message: "Price is required" }).min(1, "Price must be at least 1"),
+  // The headline price is no longer entered in the admin (prices live under Group Price); kept as 0 / unchanged.
+  price: z.number().min(0),
   duration: z.number({ message: "Duration is required" }).min(1, "Duration must be at least 1"),
-  durationType: z.string().min(1, "Duration type is required"),
+  // The unit is no longer shown in the form: always "Days" (an existing value is kept).
+  durationType: z.string(),
   groupSize: z.string().optional(),
   discount: optionalNumber(),
   b2bNetPrice: optionalNumber(),
@@ -200,7 +198,6 @@ type FormValues = z.output<typeof schema>;
 const OVERVIEW_SECTIONS: PanelSection[] = [
   { id: "basic-information", label: "Basic Information" },
   { id: "categorization", label: "Categorization" },
-  { id: "pricing", label: "Pricing" },
   { id: "meta-details", label: "Meta Details" },
   { id: "introduction", label: "Introduction" },
   { id: "status", label: "Status" },
@@ -209,7 +206,6 @@ const OVERVIEW_SECTIONS: PanelSection[] = [
 const INCLUSION_SECTIONS: PanelSection[] = [
   { id: "cost-includes", label: "Includes" },
   { id: "cost-excludes", label: "Excludes" },
-  { id: "package-tiers", label: "Package Tiers" },
   { id: "add-ons", label: "Add-ons" },
 ];
 
@@ -358,7 +354,6 @@ export function PackageForm({ defaultValues, initialPlacement, onSubmit, isLoadi
   const factsArray = useFieldArray({ control, name: "facts" });
   const addOnsArray = useFieldArray({ control, name: "addOns" });
   const watchedAddOns = useWatch({ control, name: "addOns" });
-  const tiersArray = useFieldArray({ control, name: "tiers" });
 
   // Classification pickers — each scoped to the CategoryType of the same key,
   // per the schema's own comment listing these as example keys.
@@ -372,26 +367,7 @@ export function PackageForm({ defaultValues, initialPlacement, onSubmit, isLoadi
   const { data: faqsData } = useFaqs({ perPage: 200, isActive: true });
   const faqOptions = (faqsData?.data.items ?? []).map((f) => ({ value: f.id, label: f.question }));
 
-  const { data: groupFaqsData } = useGroupFaqs({ perPage: 200, isActive: true });
-  const groupFaqOptions = (groupFaqsData?.data.items ?? []).map((f) => ({ value: f.id, label: f.question }));
-
   const faqCreate = useInlineCreate(useCreateFaq(), (res) => ({ value: res.data.id, label: res.data.question }));
-  const createGroupFaqMutation = useCreateGroupFaq();
-  const groupFaqCreate = useInlineCreate(createGroupFaqMutation, (res) => ({ value: res.data.id, label: res.data.question }));
-  // Several questions at once: each becomes its own Group FAQ, saved one after another.
-  const createManyGroupFaqs = async (items: CreateGroupFaqDto[]) => {
-    const created: { value: string; label: string }[] = [];
-    for (const item of items) {
-      try {
-        const res = await createGroupFaqMutation.mutateAsync(item);
-        created.push({ value: res.data.id, label: res.data.question });
-      } catch (err) {
-        return { created, error: `Saved ${created.length} of ${items.length}. ${getErrorMessage(err)}` };
-      }
-    }
-    return { created };
-  };
-
   const submit = (values: FormValues) => {
     onSubmit({
       title: values.title,
@@ -412,7 +388,7 @@ export function PackageForm({ defaultValues, initialPlacement, onSubmit, isLoadi
 
       price: values.price,
       duration: values.duration,
-      durationType: values.durationType,
+      durationType: values.durationType || "Days",
       groupSize: values.groupSize || undefined,
       discount: values.discount,
       // null (not undefined) so a blanked field actually clears the saved price on update.
@@ -540,25 +516,6 @@ export function PackageForm({ defaultValues, initialPlacement, onSubmit, isLoadi
     />
   ));
 
-  const groupFaqsPicker = relationPicker("groupFaqIds", "Group FAQs", groupFaqOptions, "Group FAQ", ({ isOpen, onClose, onCreated, onCreatedMany }) => (
-    <GroupFaqFormDrawer
-      isOpen={isOpen}
-      onClose={onClose}
-      groupFaq={null}
-      onSubmit={(data) => groupFaqCreate.submit(data as CreateGroupFaqDto, onCreated)}
-      onSubmitMany={async (items) => {
-        const { created, error } = await createManyGroupFaqs(items);
-        // Tick everything that was saved, even when a later one failed.
-        if (created.length > 0) onCreatedMany?.(created);
-        if (!error) onClose();
-        return { created: created.length, error };
-      }}
-      isLoading={groupFaqCreate.isLoading}
-      error={groupFaqCreate.error}
-      onDismissError={groupFaqCreate.clearError}
-    />
-  ));
-
   const richText = (
     name: "abstract" | "details" | "highlights" | "tripInfoText" | "usefulInfo" | "departureNote" | "packingListIntro",
     label: string,
@@ -648,20 +605,12 @@ export function PackageForm({ defaultValues, initialPlacement, onSubmit, isLoadi
 
             <SectionAnchor id="categorization">
               <FormSection title="Categorization" columns={2}>
-                <Input label="Package Duration" type="number" step="0.5" min={1} required error={errors.duration?.message} {...register("duration", { valueAsNumber: true })} />
-                <Input label="Duration Unit" hint='e.g. "Days", "Nights"' required error={errors.durationType?.message} {...register("durationType")} />
+                <Input label="Package Duration (Days)" type="number" step="0.5" min={1} required error={errors.duration?.message} {...register("duration", { valueAsNumber: true })} />
                 <TripPlacementField
                   control={control}
                   setValue={setValue}
                   destinationPicker={singleScopedPicker(destinationOnly, "destinationId", "Destination", "destination", true)}
                 />
-              </FormSection>
-            </SectionAnchor>
-
-            <SectionAnchor id="pricing">
-              <FormSection title="Pricing" description="Headline price — group-size tiers live under Group Price" columns={2}>
-                <Input label="Price" type="number" step="0.01" min={1} required error={errors.price?.message} {...register("price", { valueAsNumber: true })} />
-                <Input label="Discount" type="number" step="0.01" error={errors.discount?.message} {...register("discount", { valueAsNumber: true })} />
               </FormSection>
             </SectionAnchor>
 
@@ -711,29 +660,6 @@ export function PackageForm({ defaultValues, initialPlacement, onSubmit, isLoadi
               </FormSection>
             </SectionAnchor>
 
-            <SectionAnchor id="package-tiers">
-              <Repeater
-                label="Package Tiers"
-                description="Named tiers (e.g. Silver / Gold / Platinum)"
-                fields={tiersArray.fields}
-                onAdd={() => tiersArray.append({ packageTier: "", packageTierAlias: "", packageTierDescription: "" })}
-                onRemove={tiersArray.remove}
-                addLabel="+ Add package tier"
-                emptyMessage="No tiers yet."
-                renderRow={(_field, index) => (
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <Input label="Tier" required {...register(`tiers.${index}.packageTier`)} error={errors.tiers?.[index]?.packageTier?.message} />
-                    <Input label="Alias" required {...register(`tiers.${index}.packageTierAlias`)} error={errors.tiers?.[index]?.packageTierAlias?.message} />
-                    <div className="sm:col-span-2">
-                      <Textarea label="Short Words" required rows={2} {...register(`tiers.${index}.packageTierDescription`)} error={errors.tiers?.[index]?.packageTierDescription?.message} />
-                    </div>
-                    {/* Cost Includes/Excludes used to be edited here as one rich-text blob per tier. They're now edited as categories in the Includes/Excludes sections above. The tier's existing values stay in form state (defaultValues) so saving doesn't wipe the legacy text. */}
-                    <Input label="WeTravel UUID" {...register(`tiers.${index}.wetravelUuid`)} />
-                  </div>
-                )}
-              />
-            </SectionAnchor>
-
             <SectionAnchor id="add-ons">
               <Repeater
                 label="Add-ons"
@@ -745,7 +671,7 @@ export function PackageForm({ defaultValues, initialPlacement, onSubmit, isLoadi
                 renderRow={(_field, index) => (
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <Input label="Title" required {...register(`addOns.${index}.addonTitle`)} error={errors.addOns?.[index]?.addonTitle?.message} />
-                    <Input label="Price" type="number" step="0.01" required {...register(`addOns.${index}.addonPrice`, { valueAsNumber: true })} />
+                    <Input label="Price" type="number" step="0.01" min={1} required {...register(`addOns.${index}.addonPrice`, { valueAsNumber: true })} error={errors.addOns?.[index]?.addonPrice?.message} />
                     <Input label="Unit" hint='Display text, e.g. "per person"' {...register(`addOns.${index}.addonUnit`)} />
                     <Select
                       label="Charged"
@@ -788,19 +714,11 @@ export function PackageForm({ defaultValues, initialPlacement, onSubmit, isLoadi
               role="FEATURED"
               aspect="16 / 10"
             />
-            <AttachmentField
-              label="Banner Image"
-              hint="Second photo, top-right of the package page. 1100 × 600 px — 11:6."
-              ownerType={PACKAGE_OWNER_TYPE}
-              ownerId={defaultValues?.id}
-              role="BANNER"
-              aspect="11 / 6"
-            />
           </FormSection>
 
           <FormSection
             title="Photo Gallery"
-            description="The 1st and 2nd gallery photos fill the two small tiles under the Banner; any more open in the full-screen viewer (“+N photos”). Fewer photos in total means bigger tiles, but the sizes here are for the full layout."
+            description="The 1st and 2nd gallery photos fill the two small tiles under the Featured image; any more open in the full-screen viewer (“+N photos”). Fewer photos in total means bigger tiles, but the sizes here are for the full layout."
           >
             <div className="sm:col-span-2">
               <AttachmentGallery
@@ -829,10 +747,6 @@ export function PackageForm({ defaultValues, initialPlacement, onSubmit, isLoadi
               <FormSection title="Trip Facts" columns={2}>
                 {singleScopedPicker(grade, "gradeId", "Trip Grade", "trip_gradings")}
                 <Input label="Group Size" error={errors.groupSize?.message} {...register("groupSize")} />
-                <Input label="Max Altitude" error={errors.maxAltitude?.message} {...register("maxAltitude")} />
-                <div />
-                <Input label="Latitude" error={errors.geoLatitude?.message} {...register("geoLatitude")} />
-                <Input label="Longitude" error={errors.geoLongitude?.message} {...register("geoLongitude")} />
               </FormSection>
 
               <div className="mt-4">
@@ -876,7 +790,6 @@ export function PackageForm({ defaultValues, initialPlacement, onSubmit, isLoadi
             <SectionAnchor id="faqs">
               <FormSection title="FAQs" columns={2}>
                 {faqsPicker}
-                {groupFaqsPicker}
               </FormSection>
 
             </SectionAnchor>

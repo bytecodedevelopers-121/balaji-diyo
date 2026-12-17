@@ -8,6 +8,7 @@ const ALL_TABS = [
   { id: "overview", label: "Overview" },
   { id: "map", label: "Maps" },
   { id: "includes", label: "Service Details & Add-Ons" },
+  { id: "cost", label: "Cost" },
   { id: "departures", label: "Departures" },
   { id: "media-gallery", label: "Media Gallery" },
   { id: "itinerary", label: "Itinerary" },

@@ -7,7 +7,6 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { Button } from "@/components/ui/Button";
 import { Tabs } from "@/components/layout/Tabs";
 import { PackageForm } from "@/components/package/PackageForm";
-import { PackageHero } from "@/components/package/PackageHero";
 import { PACKAGE_FORM_TABS, PACKAGE_FORM_ID, PACKAGE_ALL_TABS, ITINERARY_TAB, AVAILABILITY_TAB, TRIP_MAP_TAB } from "@/components/package/packageFormTabs";
 import { DeparturesTab } from "@/components/package/DeparturesTab";
 import { ItineraryTab } from "@/components/package/ItineraryTab";
@@ -67,7 +66,6 @@ export default function PackageDetailPage() {
 
       {error && <Alert variant="error" message={error} onClose={() => setError(null)} />}
 
-      {pkg && <PackageHero pkg={pkg} />}
 
       <Tabs tabs={TABS} value={tab} onChange={setTab} />
 

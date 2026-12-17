@@ -18,6 +18,7 @@ import { StoriesAndSimilar } from "./StoriesAndSimilar";
 import { CalendarClock, Map, MessagesSquare } from "lucide-react";
 import { SectionRow } from "./SectionRow";
 import { AddOnsSection } from "./AddOnsSection";
+import { CostSection } from "./CostSection";
 import type { TripPageContent } from "@/features/page-content/trip-defaults";
 import { MediaGallerySection } from "./MediaGallerySection";
 
@@ -129,6 +130,9 @@ export function PackageDetailView({
                     <InclusionsSection trip={trip} />
                     <AddOnsSection trip={trip} copy={addOnsCopy} />
                   </div>
+                </SectionRow>
+                <SectionRow id="cost" label="Cost">
+                  <CostSection trip={trip} />
                 </SectionRow>
                 <SectionRow id="departures" label="Trip Departures" icon={<CalendarClock aria-hidden="true" className="size-14" strokeWidth={1} />}>
                   <DeparturesSection trip={trip} />

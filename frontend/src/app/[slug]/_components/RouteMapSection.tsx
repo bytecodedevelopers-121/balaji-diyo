@@ -16,6 +16,18 @@ function Toggle() {
   );
 }
 
+/** " (origin m → destination m)", or whichever end exists; nothing when neither does. */
+function elevRange(origin?: number, destination?: number) {
+  const o = origin && origin > 0 ? origin : undefined;
+  const d = destination && destination > 0 ? destination : undefined;
+  if (o === undefined && d === undefined) return null;
+  const text =
+    o !== undefined && d !== undefined
+      ? `${o.toLocaleString()} m → ${d.toLocaleString()} m`
+      : `${(o ?? d)!.toLocaleString()} m`;
+  return <span className="text-brand-neutral-700"> ({text})</span>;
+}
+
 /**
  * "Route Map" — a pale panel: the day-by-day outline on the left, and on the right a white card holding exclusive
  * the altitude chart (the interactive route map is hidden).
@@ -40,6 +52,17 @@ export function RouteMapSection({ trip }: { trip: PackageDetail }) {
           {trip.shortItinerary.map((day) => (
             <li key={day.day}>
               <strong>Day {String(day.day).padStart(2, "0")}:</strong> {day.title}
+              {elevRange(day.originM, day.destinationM ?? (day.altitudeM || undefined))}
+              {day.stops && day.stops.length > 1 ? (
+                <ul className="mt-1.5 ml-4 flex flex-col gap-1 text-[15px]">
+                  {day.stops.map((stop, i) => (
+                    <li key={i}>
+                      <strong>Stop {i + 1}:</strong> {stop.title}
+                      {elevRange(stop.originM, stop.destinationM)}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
             </li>
           ))}
         </ul>

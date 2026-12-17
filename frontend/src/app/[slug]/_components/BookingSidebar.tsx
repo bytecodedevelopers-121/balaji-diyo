@@ -2,9 +2,11 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { Tag, Users } from "lucide-react";
 import { setTawkVisible } from "@/components/analytics/TawkChat";
 import type { PackageDetail } from "../data";
 import { useBookingFlow } from "./booking-flow-context";
+import { StartBookingCard } from "./StartBookingCard";
 
 /**
  * Sticky enquiry sidebar: an "Enquire Now" action (opens the enquiry form
@@ -76,17 +78,51 @@ export function BookingSidebar({ trip }: { trip: PackageDetail }) {
           Enquire Now
         </button>
 
-        <div className="mt-6 rounded-md bg-[#fdf6ef] p-5 text-[16px] leading-relaxed text-brand-neutral-800 shadow-card-strong">
-          <p>
-            Interested in <strong className="text-brand-neutral-1000">{trip.title}</strong>? Send us an enquiry and our
-            team will reply with a tailored quote for your group and dates.
-          </p>
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#e7dfd2] pt-4 text-[14px] font-semibold text-brand-neutral-900">
-            <Link href="/customize-trip" className="hover:underline">
-              Customize a Trip
-            </Link>
+        {trip.showPrice && trip.priceFrom > 0 ? (
+          <div className="mt-4 rounded-sm bg-[#f4f4f2] p-4">
+            <p className="flex items-center gap-2 text-[13px] font-medium tracking-wide text-brand-neutral-700 uppercase">
+              <Tag aria-hidden="true" className="size-4 text-primary-500" strokeWidth={1.75} />
+              Price per person
+            </p>
+            <p className="mt-1 text-[30px] leading-none font-semibold text-primary-500">${trip.priceFrom.toLocaleString("en-US")}</p>
+            {trip.priceRows && trip.priceRows.length > 0 ? (
+              <ul className="mt-3 border-t border-[#d9d9d6]">
+                {trip.priceRows.map((row) => (
+                  <li key={row.groupSize} className="flex flex-wrap items-center justify-between gap-x-3 border-b border-[#d9d9d6] py-1.5 text-[14px] text-brand-neutral-800">
+                    <span className="flex items-center gap-2.5">
+                      <Users aria-hidden="true" className="size-4 text-primary-500" strokeWidth={1.75} />
+                      {row.groupSize}
+                    </span>
+                    <span className="flex flex-wrap items-baseline gap-1.5 font-semibold text-primary-500">
+                      ${row.price.toLocaleString("en-US")}
+                      {row.listPrice ? (
+                        <span className="text-[13px] font-normal text-brand-neutral-600 line-through">${row.listPrice.toLocaleString("en-US")}</span>
+                      ) : null}
+                      {row.offerLabel ? <span className="text-[11px] tracking-wide uppercase">{row.offerLabel}</span> : null}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
           </div>
-        </div>
+        ) : null}
+
+        {trip.showPrice && trip.priceFrom > 0 ? (
+          <StartBookingCard trip={trip} />
+        ) : (
+          // Price hidden: show the enquiry note instead.
+          <div className="mt-6 rounded-md bg-[#fdf6ef] p-5 text-[16px] leading-relaxed text-brand-neutral-800 shadow-card-strong">
+            <p>
+              Interested in <strong className="text-brand-neutral-1000">{trip.title}</strong>? Send us an enquiry and our
+              team will reply with a tailored quote for your group and dates.
+            </p>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#e7dfd2] pt-4 text-[14px] font-semibold text-brand-neutral-900">
+              <Link href="/customize-trip" className="hover:underline">
+                Customize a Trip
+              </Link>
+            </div>
+          </div>
+        )}
       </aside>
     </>
   );

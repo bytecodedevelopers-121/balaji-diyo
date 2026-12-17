@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useForm, useFieldArray, useWatch, Controller } from "react-hook-form";
 import type { Control, UseFormRegister, FieldErrors } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -10,8 +10,6 @@ import { Button } from "@/components/ui/Button";
 import { FormSection } from "@/components/form/FormSection";
 import { RichTextEditor } from "@/components/form/RichTextEditor";
 import { AttachmentGallery } from "@/components/media/AttachmentGallery";
-import { ItineraryRouteMap } from "@/components/package/ItineraryRouteMap";
-import { buildRouteLegs } from "@/lib/polyline";
 import type { Itinerary, ItineraryDetail, ItineraryFormValues } from "@/types/itinerary";
 
 const STOP_OWNER_TYPE = "itineraryDetail";
@@ -256,8 +254,8 @@ function DayPanel({ control, register, errors, dayIndex, onRemoveDay }: DayPanel
                   <Input label="Accommodation" {...register(`days.${dayIndex}.stops.${stopIndex}.accommodation`)} />
                   <Input label="Lunch Place" {...register(`days.${dayIndex}.stops.${stopIndex}.lunchPlace`)} />
 
-                  <Input label="Origin (free text)" {...register(`days.${dayIndex}.stops.${stopIndex}.origin`)} />
-                  <Input label="Destination (free text)" {...register(`days.${dayIndex}.stops.${stopIndex}.destination`)} />
+                  <Input label="Origin" {...register(`days.${dayIndex}.stops.${stopIndex}.origin`)} />
+                  <Input label="Destination" {...register(`days.${dayIndex}.stops.${stopIndex}.destination`)} />
                   <Input
                     label="Origin Coordinate"
                     hint="lat,lng — plots on the map"
@@ -283,33 +281,6 @@ function DayPanel({ control, register, errors, dayIndex, onRemoveDay }: DayPanel
           )}
         </div>
       )}
-    </div>
-  );
-}
-
-function RouteMapPanel({ control }: { control: Control<FormValues> }) {
-  const days = useWatch({ control, name: "days" });
-
-  const legs = useMemo(
-    () =>
-      buildRouteLegs(
-        (days ?? []).flatMap((day) =>
-          (day?.stops ?? []).map((stop) => ({
-            itineraryTitle: stop?.itineraryTitle,
-            itineraryDay: day?.dayLabel,
-            originCoordinate: stop?.originCoordinate,
-            destinationCoordinate: stop?.destinationCoordinate,
-            encodedPolyline: stop?.encodedPolyline,
-          })),
-        ),
-      ),
-    [days],
-  );
-
-  return (
-    <div className="lg:sticky lg:top-4">
-      <h4 className="mb-2 text-sm font-semibold text-gray-900">Route Map</h4>
-      <ItineraryRouteMap legs={legs} />
     </div>
   );
 }
@@ -394,7 +365,7 @@ export function ItineraryForm({ defaultValues, onSubmit, isLoading, submitLabel 
         </div>
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-          <div className="space-y-3 lg:col-span-2">
+          <div className="space-y-3 lg:col-span-3">
             {dayFields.length === 0 ? (
               <p className="rounded-lg border border-dashed border-gray-300 px-3 py-6 text-center text-xs text-gray-500">
                 No days yet.
@@ -411,10 +382,6 @@ export function ItineraryForm({ defaultValues, onSubmit, isLoading, submitLabel 
                 />
               ))
             )}
-          </div>
-
-          <div className="lg:col-span-1">
-            <RouteMapPanel control={control} />
           </div>
         </div>
       </section>

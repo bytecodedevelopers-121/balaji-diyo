@@ -35,11 +35,16 @@ export function AddOnsSection({
             <p className="font-bold text-brand-neutral-900">Optional add-ons</p>
             <ul className="mt-2 flex flex-col gap-1.5">
               {trip.addOns.map((addOn) => (
-                <li key={addOn.label} className="flex flex-wrap items-baseline justify-between gap-x-4">
-                  <span>{addOn.label}</span>
-                  <span className="font-semibold text-brand-neutral-900">
-                    {trip.showPrice ? `US$${addOn.price.toLocaleString()} / ${addOn.unit}` : null}
-                  </span>
+                <li key={addOn.label}>
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+                    <span>{addOn.label}</span>
+                    <span className="font-semibold text-brand-neutral-900">
+                      {trip.showPrice ? `US${addOn.price.toLocaleString()} / ${addOn.unit}` : null}
+                    </span>
+                  </div>
+                  {addOn.description ? (
+                    <CmsProse html={addOn.description} className="mt-1 !text-[14px] !leading-[1.6] !text-brand-neutral-700 [&_p]:mt-1" />
+                  ) : null}
                 </li>
               ))}
             </ul>
