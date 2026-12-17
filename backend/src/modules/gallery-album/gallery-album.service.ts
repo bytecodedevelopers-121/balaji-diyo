@@ -218,6 +218,7 @@ export class GalleryAlbumService {
     const { albums, attachments } = await this.repository.findAllPhotos(dto.albumId);
     const albumOrder = new Map(albums.map((album, i) => [album.id, i]));
     const albumTitle = new Map(albums.map((album) => [album.id, album.title]));
+    const albumPackage = new Map(albums.map((album) => [album.id, album.package ? { id: album.packageId, title: album.package.title } : null]));
     const search = dto.search?.trim().toLowerCase();
 
     const photos = attachments
@@ -231,6 +232,8 @@ export class GalleryAlbumService {
         height: attachment.media.height,
         albumId: attachment.ownerId,
         albumTitle: albumTitle.get(attachment.ownerId) ?? '',
+        packageId: albumPackage.get(attachment.ownerId)?.id ?? null,
+        packageTitle: albumPackage.get(attachment.ownerId)?.title ?? null,
         sortOrder: attachment.sortOrder,
       }))
       .filter((photo) => !search || `${photo.title} ${photo.albumTitle}`.toLowerCase().includes(search))
@@ -265,7 +268,18 @@ export class GalleryAlbumService {
 
   async updatePhoto(attachmentId: string, dto: UpdateGalleryPhotoDtoType) {
     const photo = await this.findPhotoOrFail(attachmentId);
-    await this.repository.updatePhotoTitle(photo.mediaId, dto.title);
+    if (dto.title !== undefined) await this.repository.updatePhotoTitle(photo.mediaId, dto.title);
+    if (dto.packageId) {
+      // Each package keeps one gallery album; reuse it or create it, then move the photo there.
+      let albumId = await this.repository.findAlbumIdByPackage(dto.packageId);
+      if (!albumId) {
+        const trip = await this.repository.findPackageBasics(dto.packageId);
+        if (!trip) throw new ApiError(400, 'Package must be an existing package');
+        const created = await this.create({ title: trip.title, destinationId: trip.destinationId, packageId: trip.id, isActive: true });
+        albumId = created.id;
+      }
+      if (albumId !== photo.ownerId) await this.repository.movePhoto(attachmentId, albumId);
+    }
     void revalidateFrontendTags(REVALIDATE_TAGS);
   }
 

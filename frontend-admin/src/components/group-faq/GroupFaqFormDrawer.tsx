@@ -1,4 +1,5 @@
-import { useForm, Controller } from "react-hook-form";
+import { useState } from "react";
+import { useForm, useFieldArray, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Drawer } from "@/components/ui/Drawer";
@@ -7,20 +8,19 @@ import { Textarea } from "@/components/ui/Textarea";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { Button } from "@/components/ui/Button";
 import { Alert } from "@/components/ui/Alert";
-import { MultiSelectTags } from "@/components/ui/MultiSelectTags";
-import { ScopedCategoryCreateDrawer } from "@/components/category/ScopedCategoryCreateDrawer";
 import { RichTextEditor } from "@/components/form/RichTextEditor";
-import { useCategoriesByTypeKey } from "@/hooks/useCategoriesByTypeKey";
-import { useInlineCreate } from "@/hooks/useInlineCreate";
-import { useCreateCategory } from "@/hooks/queries/useCategories";
 import { stripHtml } from "@/lib/richText";
 import type { GroupFaq, CreateGroupFaqDto, UpdateGroupFaqDto } from "@/types/group-faq";
 
-const schema = z.object({
+const itemSchema = z.object({
   question: z.string().min(5, "Question must be at least 5 characters"),
   answer: z.string().refine((v) => stripHtml(v).length >= 5, "Answer must be at least 5 characters"),
+});
+
+const schema = z.object({
+  items: z.array(itemSchema).min(1, "Add at least one question"),
   isActive: z.boolean().optional(),
-  categoryIds: z.array(z.string()).min(1, "Select at least one category").max(5, "Up to 5 categories"),
+  categoryIds: z.array(z.string()).max(5, "Up to 5 categories"),
   metaTitle: z.string().optional(),
   metaKeywords: z.string().optional(),
   metaDescription: z.string().optional(),
@@ -28,11 +28,19 @@ const schema = z.object({
 
 type FormValues = z.infer<typeof schema>;
 
+/** Result of creating several FAQs in one go: how many were saved before any failure. */
+export interface CreateManyResult {
+  created: number;
+  error?: string;
+}
+
 interface GroupFaqFormDrawerProps {
   isOpen: boolean;
   onClose: () => void;
   groupFaq?: GroupFaq | null;
   onSubmit: (data: CreateGroupFaqDto | UpdateGroupFaqDto) => void;
+  /** When given, a new Group FAQ can hold several questions; each becomes its own FAQ. */
+  onSubmitMany?: (items: CreateGroupFaqDto[]) => Promise<CreateManyResult>;
   isLoading: boolean;
   error?: string | null;
   onDismissError?: () => void;
@@ -43,11 +51,15 @@ export function GroupFaqFormDrawer({
   onClose,
   groupFaq,
   onSubmit,
+  onSubmitMany,
   isLoading,
   error,
   onDismissError,
 }: GroupFaqFormDrawerProps) {
   const isEdit = !!groupFaq;
+  const allowMany = !isEdit && !!onSubmitMany;
+  const [manyBusy, setManyBusy] = useState(false);
+  const [manyError, setManyError] = useState<string | null>(null);
 
   const {
     register,
@@ -57,8 +69,7 @@ export function GroupFaqFormDrawer({
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
-      question: groupFaq?.question ?? "",
-      answer: groupFaq?.answer ?? "",
+      items: [{ question: groupFaq?.question ?? "", answer: groupFaq?.answer ?? "" }],
       isActive: groupFaq?.isActive ?? true,
       categoryIds: groupFaq?.categories.map((c) => c.id) ?? [],
       metaTitle: groupFaq?.meta?.metaTitle ?? "",
@@ -67,22 +78,36 @@ export function GroupFaqFormDrawer({
     },
   });
 
-  // GroupFAQ categorization uses the generic Category/CategoryType taxonomy,
-  // scoped to whichever CategoryType has key "faq-group".
-  const groupFaqCategories = useCategoriesByTypeKey("faq-group");
-  const categoryCreate = useInlineCreate(useCreateCategory(), (res) => ({ value: res.data.id, label: res.data.title }));
+  const { fields, append, remove } = useFieldArray({ control, name: "items" });
+  const single = fields.length === 1;
 
-  const submit = (values: FormValues) => {
+  const submit = async (values: FormValues) => {
+    const shared = { isActive: values.isActive, categoryIds: values.categoryIds };
+    if (allowMany && values.items.length > 1) {
+      // SEO fields belong to one page, so they are only sent when there is a single question.
+      setManyError(null);
+      setManyBusy(true);
+      const result = await onSubmitMany!(values.items.map((item) => ({ ...item, ...shared })));
+      setManyBusy(false);
+      if (result.error) {
+        // Drop the ones already saved so pressing the button again doesn't create them twice.
+        for (let i = result.created - 1; i >= 0; i -= 1) remove(i);
+        setManyError(result.error);
+      }
+      return;
+    }
+    const [item] = values.items;
     onSubmit({
-      question: values.question,
-      answer: values.answer,
-      isActive: values.isActive,
-      categoryIds: values.categoryIds,
+      question: item.question,
+      answer: item.answer,
+      ...shared,
       metaTitle: values.metaTitle || undefined,
       metaKeywords: values.metaKeywords || undefined,
       metaDescription: values.metaDescription || undefined,
     });
   };
+
+  const shownError = manyError ?? error;
 
   return (
     <Drawer
@@ -95,83 +120,79 @@ export function GroupFaqFormDrawer({
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={handleSubmit(submit)} isLoading={isLoading}>
-            {isEdit ? "Save Changes" : "Create Group FAQ"}
+          <Button onClick={handleSubmit(submit)} isLoading={isLoading || manyBusy}>
+            {isEdit ? "Save Changes" : fields.length > 1 ? `Create ${fields.length} FAQs` : "Create Group FAQ"}
           </Button>
         </div>
       }
     >
       <form className="space-y-4" onSubmit={handleSubmit(submit)}>
-        {error && <Alert variant="error" message={error} onClose={onDismissError} />}
-        <Input label="Question" required error={errors.question?.message} {...register("question")} />
-        <div>
-          <label className="mb-1.5 block text-sm font-medium text-gray-700">
-            Answer <span className="text-red-500">*</span>
-          </label>
-          <Controller
-            name="answer"
-            control={control}
-            render={({ field }) => (
-              <RichTextEditor value={field.value} onChange={field.onChange} placeholder="Write the answer…" minHeight={140} />
-            )}
+        {shownError && (
+          <Alert
+            variant="error"
+            message={shownError}
+            onClose={() => {
+              setManyError(null);
+              onDismissError?.();
+            }}
           />
-          {errors.answer && <p className="mt-1 text-xs text-red-600">{errors.answer.message}</p>}
-        </div>
+        )}
 
-        <Controller
-          name="categoryIds"
-          control={control}
-          render={({ field }) => (
+        {fields.map((field, index) => (
+          <div key={field.id} className={single ? "space-y-4" : "space-y-4 rounded-lg border border-gray-200 p-4"}>
+            {!single && (
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-semibold text-gray-900">Question {index + 1}</span>
+                <Button type="button" variant="ghost" size="sm" onClick={() => remove(index)}>
+                  Remove
+                </Button>
+              </div>
+            )}
+            <Input
+              label="Question"
+              required
+              error={errors.items?.[index]?.question?.message}
+              {...register(`items.${index}.question`)}
+            />
             <div>
               <label className="mb-1.5 block text-sm font-medium text-gray-700">
-                Categories <span className="text-red-500">*</span>
+                Answer <span className="text-red-500">*</span>
               </label>
-              {groupFaqCategories.categoryType ? (
-                <MultiSelectTags
-                  options={groupFaqCategories.options}
-                  value={field.value}
-                  onChange={field.onChange}
-                  placeholder="Add category…"
-                  create={{
-                    label: "Category",
-                    render: ({ isOpen, onClose, onCreated }) => (
-                      <ScopedCategoryCreateDrawer
-                        isOpen={isOpen}
-                        onClose={onClose}
-                        typeLabel="FAQ Group"
-                        onSubmit={(data) =>
-                          categoryCreate.submit({ ...data, typeId: groupFaqCategories.categoryType!.id }, onCreated)
-                        }
-                        isLoading={categoryCreate.isLoading}
-                        error={categoryCreate.error}
-                        onDismissError={categoryCreate.clearError}
-                      />
-                    ),
-                  }}
-                />
-              ) : (
-                <p className="text-xs text-gray-500">
-                  No "faq-group" category type exists yet — create one under Category Types first.
-                </p>
+              <Controller
+                name={`items.${index}.answer`}
+                control={control}
+                render={({ field: answer }) => (
+                  <RichTextEditor value={answer.value} onChange={answer.onChange} placeholder="Write the answer…" minHeight={140} />
+                )}
+              />
+              {errors.items?.[index]?.answer && (
+                <p className="mt-1 text-xs text-red-600">{errors.items[index]?.answer?.message}</p>
               )}
-              {errors.categoryIds && <p className="mt-1 text-xs text-red-600">{errors.categoryIds.message}</p>}
             </div>
-          )}
-        />
+          </div>
+        ))}
+
+        {allowMany && (
+          <Button type="button" variant="secondary" onClick={() => append({ question: "", answer: "" })}>
+            + Add another question
+          </Button>
+        )}
 
         <Checkbox label="Active" {...register("isActive")} />
 
-        <fieldset className="space-y-4 border-t border-gray-200 pt-4">
-          <legend className="mb-1 text-sm font-medium text-gray-700">SEO (optional)</legend>
-          <Input label="Meta Title" error={errors.metaTitle?.message} {...register("metaTitle")} />
-          <Input label="Meta Keywords" error={errors.metaKeywords?.message} {...register("metaKeywords")} />
-          <Textarea
-            label="Meta Description"
-            rows={2}
-            error={errors.metaDescription?.message}
-            {...register("metaDescription")}
-          />
-        </fieldset>
+        {single && (
+          <fieldset className="space-y-4 border-t border-gray-200 pt-4">
+            <legend className="mb-1 text-sm font-medium text-gray-700">SEO (optional)</legend>
+            <Input label="Meta Title" error={errors.metaTitle?.message} {...register("metaTitle")} />
+            <Input label="Meta Keywords" error={errors.metaKeywords?.message} {...register("metaKeywords")} />
+            <Textarea
+              label="Meta Description"
+              rows={2}
+              error={errors.metaDescription?.message}
+              {...register("metaDescription")}
+            />
+          </fieldset>
+        )}
       </form>
     </Drawer>
   );

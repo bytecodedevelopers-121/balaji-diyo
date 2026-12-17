@@ -319,7 +319,23 @@ function buildAltitudeProfile(
 ): { day: number; altitudeM: number; label: string }[] {
   const sorted = [...details].sort((a, b) => a.sortOrder - b.sortOrder);
 
-  return sorted
+  // The trip's starting point: the first leg's origin, so the chart begins where the journey does
+  // rather than at the end of the first leg.
+  const first = sorted[0];
+  const startAltitudeM = first ? (parseMeters(first.originElevation) ?? 0) : 0;
+  const startDay = first ? Number(first.itineraryDay) : 0;
+  const startPoint =
+    first && startAltitudeM > 0
+      ? [
+          {
+            day: Number.isFinite(startDay) && startDay > 0 ? startDay : 0,
+            altitudeM: startAltitudeM,
+            label: resolveLocation(first.originPlace, first.origin, placeSlugMaps)?.label ?? "Start",
+          },
+        ]
+      : [];
+
+  const legPoints = sorted
     .map((detail) => {
       const altitudeM = parseMeters(detail.destinationElevation) ?? parseMeters(detail.originElevation) ?? 0;
       const destination = resolveLocation(detail.destinationPlace, detail.destination, placeSlugMaps);
@@ -332,6 +348,8 @@ function buildAltitudeProfile(
       };
     })
     .filter((point) => point.altitudeM > 0);
+
+  return [...startPoint, ...legPoints];
 }
 
 /** No day-by-day data entered yet for this package — synthesize a placeholder-length itinerary purely so date math (`tripDurationDays`, used throughout the real booking flow) has the right number of days. Not fabricated content: every day gets the same real free-text blurb, not invented per-day copy. */
@@ -586,6 +604,13 @@ function buildFaqCategories(pkg: PackageResponse): { category: string; questions
     }))
     .filter((group) => group.questions.length > 0);
 
+  // Group FAQs added without a category still belong on the page: list them under a general heading.
+  const shown = new Set(groups.flatMap((group) => group.questions.map((q) => q.question)));
+  const uncategorised = pkg.groupFaqs
+    .filter((g) => !shown.has(g.question))
+    .map((g) => ({ question: g.question, answer: stripHtml(g.answer) }));
+  if (uncategorised.length > 0) groups.push({ category: "Frequently Asked Questions", questions: uncategorised });
+
   if (groups.length > 0) return groups;
 
   const raw = extractExtraFaqsRaw(pkg.extraFaqs);
@@ -639,6 +664,9 @@ export function mapPackageDetail(
     // comment on why this stopped going through `splitHtmlBlocks`.
     overview: pkg.details || pkg.abstract || "",
     shortItinerary: days.map((d) => ({ day: d.day, title: d.title, altitudeM: d.altitudeM, durationHours: d.durationHours })),
+    itineraryTitle: pkg.itinerary?.title?.trim() || pkg.title,
+    tripMapImageUrl: pkg.tripMapImageUrl ?? null,
+    dailyPlanTitle: pkg.itinerary?.dailyPlanTitle?.trim() || `${pkg.itinerary?.title?.trim() || pkg.title} Daily Plan`,
     detailedItineraryIntro,
     detailedItinerary: [{ title: pkg.title, image: pkg.imageUrl ?? "", days }],
     includes: buildCostList(pkg.costDetails, "INCLUDE", [pkg.costIncludesText, pkg.tiers[0]?.costIncludes]),

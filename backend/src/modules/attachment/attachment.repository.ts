@@ -77,6 +77,13 @@ export class AttachmentRepository {
   // `findBySlug`/`slugExists`, it lives on the polymorphic `UrlInfo`
   // table (`ownerType: 'package'`) instead, so a second lookup is needed
   // once the packageId is known.
+  async findPackageSlugById(packageId: string): Promise<string | null> {
+    const urlInfo = await this.prisma.urlInfo.findUnique({
+      where: { ownerType_ownerId: { ownerType: 'package', ownerId: packageId } },
+    });
+    return urlInfo?.urlSlug ?? null;
+  }
+
   async findPackageSlugByItineraryDetailId(itineraryDetailId: string): Promise<string | null> {
     const detail = await this.prisma.itineraryDetail.findUnique({
       where: { id: itineraryDetailId },

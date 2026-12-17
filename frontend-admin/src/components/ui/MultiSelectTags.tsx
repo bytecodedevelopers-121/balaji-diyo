@@ -17,6 +17,8 @@ export interface CreatableConfig {
     isOpen: boolean;
     onClose: () => void;
     onCreated: (option: CreatableOption) => void;
+    /** Same as `onCreated`, for a drawer that created several records at once. */
+    onCreatedMany?: (options: CreatableOption[]) => void;
   }) => React.ReactNode;
 }
 
@@ -125,6 +127,11 @@ export function MultiSelectTags({
           setExtraOptions((e) => [...e, opt]);
           if (!selected.has(opt.value)) onChange([...value, opt.value]);
           setCreateOpen(false);
+        },
+        onCreatedMany: (opts) => {
+          setExtraOptions((e) => [...e, ...opts]);
+          onChange([...value, ...opts.map((o) => o.value).filter((v) => !selected.has(v))]);
+          // Left open on purpose: the drawer closes itself once everything saved, so a partial failure stays visible.
         },
       })}
     </div>

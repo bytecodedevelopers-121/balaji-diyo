@@ -6,20 +6,13 @@ import { z } from "zod";
 import { ChevronDown, ChevronRight, Trash2 } from "lucide-react";
 import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui/Textarea";
-import { Checkbox } from "@/components/ui/Checkbox";
 import { Button } from "@/components/ui/Button";
-import { CreatableSelect } from "@/components/ui/CreatableSelect";
 import { FormSection } from "@/components/form/FormSection";
-import { Repeater } from "@/components/form/Repeater";
 import { RichTextEditor } from "@/components/form/RichTextEditor";
 import { AttachmentGallery } from "@/components/media/AttachmentGallery";
-import { PlaceCreateDrawer } from "@/components/place/PlaceCreateDrawer";
 import { ItineraryRouteMap } from "@/components/package/ItineraryRouteMap";
 import { buildRouteLegs } from "@/lib/polyline";
-import { usePlaces, useCreatePlace } from "@/hooks/queries/usePlaces";
-import { useInlineCreate, type CreatedOption } from "@/hooks/useInlineCreate";
 import type { Itinerary, ItineraryDetail, ItineraryFormValues } from "@/types/itinerary";
-import type { PlaceFormValues } from "@/types/place";
 
 const STOP_OWNER_TYPE = "itineraryDetail";
 
@@ -64,6 +57,7 @@ const schema = z.object({
   title: z.string().min(5, "Title must be at least 5 characters"),
   slug: z.string().optional(),
   detailsText: z.string().optional(),
+  dailyPlanTitle: z.string().optional(),
   days: z.array(daySchema),
   metaTitle: z.string().optional(),
   metaKeywords: z.string().optional(),
@@ -157,54 +151,6 @@ function flattenDays(days: FormValues["days"]) {
   );
 }
 
-// Each nested useFieldArray lives in its own component — hooks must run in a
-// stable order, which they wouldn't if called inside a parent's row-render
-// callback whose iteration count changes.
-function StopFacts({
-  control,
-  register,
-  errors,
-  dayIndex,
-  stopIndex,
-}: {
-  control: Control<FormValues>;
-  register: UseFormRegister<FormValues>;
-  errors: FieldErrors<FormValues>;
-  dayIndex: number;
-  stopIndex: number;
-}) {
-  const { fields, append, remove } = useFieldArray({ control, name: `days.${dayIndex}.stops.${stopIndex}.facts` });
-  const factErrors = errors.days?.[dayIndex]?.stops?.[stopIndex]?.facts;
-
-  return (
-    <Repeater
-      label="Facts"
-      description="Key/value facts for this stop (e.g. max altitude, walking hours)"
-      fields={fields}
-      onAdd={() => append({ factTitle: "", factValue: "" })}
-      onRemove={remove}
-      addLabel="+ Add fact"
-      emptyMessage="No facts yet."
-      renderRow={(_field, factIndex) => (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Input
-            label="Title"
-            required
-            {...register(`days.${dayIndex}.stops.${stopIndex}.facts.${factIndex}.factTitle`)}
-            error={factErrors?.[factIndex]?.factTitle?.message}
-          />
-          <Input
-            label="Value"
-            required
-            {...register(`days.${dayIndex}.stops.${stopIndex}.facts.${factIndex}.factValue`)}
-            error={factErrors?.[factIndex]?.factValue?.message}
-          />
-        </div>
-      )}
-    />
-  );
-}
-
 function StopGallery({ control, dayIndex, stopIndex }: { control: Control<FormValues>; dayIndex: number; stopIndex: number }) {
   const dbId = useWatch({ control, name: `days.${dayIndex}.stops.${stopIndex}.dbId` });
   return (
@@ -221,66 +167,15 @@ function StopGallery({ control, dayIndex, stopIndex }: { control: Control<FormVa
   );
 }
 
-/** The slice of useInlineCreate's return that a picker needs. */
-interface InlineCreateApi<TVars> {
-  error: string | null;
-  submit: (vars: TVars, onCreated: (option: CreatedOption) => void) => void;
-  isLoading: boolean;
-  clearError: () => void;
-}
-
-interface PlacePickerProps {
-  control: Control<FormValues>;
-  name: `days.${number}.stops.${number}.originPlaceId` | `days.${number}.stops.${number}.destinationPlaceId`;
-  label: string;
-  options: { value: string; label: string }[];
-  onCreate: InlineCreateApi<PlaceFormValues>;
-}
-
-function PlacePicker({ control, name, label, options, onCreate }: PlacePickerProps) {
-  return (
-    <Controller
-      name={name}
-      control={control}
-      render={({ field }) => (
-        <div>
-          <label className="mb-1.5 block text-sm font-medium text-gray-700">{label}</label>
-          <CreatableSelect
-            options={options}
-            value={field.value ?? ""}
-            onChange={field.onChange}
-            placeholder="None"
-            create={{
-              label: "Place",
-              render: ({ isOpen, onClose, onCreated }) => (
-                <PlaceCreateDrawer
-                  isOpen={isOpen}
-                  onClose={onClose}
-                  onSubmit={(data) => onCreate.submit(data, onCreated)}
-                  isLoading={onCreate.isLoading}
-                  error={onCreate.error}
-                  onDismissError={onCreate.clearError}
-                />
-              ),
-            }}
-          />
-        </div>
-      )}
-    />
-  );
-}
-
 interface DayPanelProps {
   control: Control<FormValues>;
   register: UseFormRegister<FormValues>;
   errors: FieldErrors<FormValues>;
   dayIndex: number;
   onRemoveDay: () => void;
-  placeOptions: { value: string; label: string }[];
-  placeCreate: PlacePickerProps["onCreate"];
 }
 
-function DayPanel({ control, register, errors, dayIndex, onRemoveDay, placeOptions, placeCreate }: DayPanelProps) {
+function DayPanel({ control, register, errors, dayIndex, onRemoveDay }: DayPanelProps) {
   const [open, setOpen] = useState(dayIndex === 0);
   const { fields, append, remove } = useFieldArray({ control, name: `days.${dayIndex}.stops` });
   const dayErrors = errors.days?.[dayIndex];
@@ -347,9 +242,6 @@ function DayPanel({ control, register, errors, dayIndex, onRemoveDay, placeOptio
                     <Input label="Title" {...register(`days.${dayIndex}.stops.${stopIndex}.itineraryTitle`)} />
                   </div>
                   <div className="sm:col-span-2">
-                    <Textarea label="Short Description" rows={2} {...register(`days.${dayIndex}.stops.${stopIndex}.itineraryShortDescription`)} />
-                  </div>
-                  <div className="sm:col-span-2">
                     <label className="mb-1.5 block text-sm font-medium text-gray-700">Description</label>
                     <Controller
                       name={`days.${dayIndex}.stops.${stopIndex}.itineraryDescription`}
@@ -363,21 +255,6 @@ function DayPanel({ control, register, errors, dayIndex, onRemoveDay, placeOptio
                   <Input label="Meals" {...register(`days.${dayIndex}.stops.${stopIndex}.meals`)} />
                   <Input label="Accommodation" {...register(`days.${dayIndex}.stops.${stopIndex}.accommodation`)} />
                   <Input label="Lunch Place" {...register(`days.${dayIndex}.stops.${stopIndex}.lunchPlace`)} />
-
-                  <PlacePicker
-                    control={control}
-                    name={`days.${dayIndex}.stops.${stopIndex}.originPlaceId`}
-                    label="Origin Place"
-                    options={placeOptions}
-                    onCreate={placeCreate}
-                  />
-                  <PlacePicker
-                    control={control}
-                    name={`days.${dayIndex}.stops.${stopIndex}.destinationPlaceId`}
-                    label="Destination Place"
-                    options={placeOptions}
-                    onCreate={placeCreate}
-                  />
 
                   <Input label="Origin (free text)" {...register(`days.${dayIndex}.stops.${stopIndex}.origin`)} />
                   <Input label="Destination (free text)" {...register(`days.${dayIndex}.stops.${stopIndex}.destination`)} />
@@ -397,24 +274,6 @@ function DayPanel({ control, register, errors, dayIndex, onRemoveDay, placeOptio
                   <Input label="Distance" {...register(`days.${dayIndex}.stops.${stopIndex}.distance`)} />
                   <Input label="Duration" hint='e.g. "15 Min"' {...register(`days.${dayIndex}.stops.${stopIndex}.duration`)} />
                   <Input label="Mode of Transportation" {...register(`days.${dayIndex}.stops.${stopIndex}.travelMode`)} />
-                  <Input label="Footnote" {...register(`days.${dayIndex}.stops.${stopIndex}.footnote`)} />
-
-                  <div className="sm:col-span-2">
-                    <Textarea
-                      label="Encoded Polyline"
-                      rows={2}
-                      hint="Google-encoded polyline — draws this leg's real route on the map"
-                      {...register(`days.${dayIndex}.stops.${stopIndex}.encodedPolyline`)}
-                    />
-                  </div>
-
-                  <div className="flex items-end">
-                    <Checkbox label="Stop active" {...register(`days.${dayIndex}.stops.${stopIndex}.isActive`)} />
-                  </div>
-
-                  <div className="sm:col-span-2">
-                    <StopFacts control={control} register={register} errors={errors} dayIndex={dayIndex} stopIndex={stopIndex} />
-                  </div>
                   <div className="sm:col-span-2">
                     <StopGallery control={control} dayIndex={dayIndex} stopIndex={stopIndex} />
                   </div>
@@ -474,6 +333,7 @@ export function ItineraryForm({ defaultValues, onSubmit, isLoading, submitLabel 
       title: defaultValues?.title ?? "",
       slug: defaultValues?.slug ?? "",
       detailsText: defaultValues?.detailsText ?? "",
+      dailyPlanTitle: defaultValues?.dailyPlanTitle ?? "",
       days: groupIntoDays(defaultValues?.details ?? []),
       metaTitle: defaultValues?.meta?.metaTitle ?? "",
       metaKeywords: defaultValues?.meta?.metaKeywords ?? "",
@@ -483,15 +343,13 @@ export function ItineraryForm({ defaultValues, onSubmit, isLoading, submitLabel 
 
   const { fields: dayFields, append: appendDay, remove: removeDay } = useFieldArray({ control, name: "days" });
 
-  const { data: placesData } = usePlaces({ perPage: 200, isActive: true });
-  const placeOptions = (placesData?.data.items ?? []).map((p) => ({ value: p.id, label: p.placeName }));
-  const placeCreate = useInlineCreate(useCreatePlace(), (res) => ({ value: res.data.id, label: res.data.placeName }));
 
   const submit = (values: FormValues) => {
     onSubmit({
       title: values.title,
       slug: values.slug || undefined,
       detailsText: values.detailsText || undefined,
+      dailyPlanTitle: values.dailyPlanTitle?.trim() ?? "",
       details: flattenDays(values.days),
       metaTitle: values.metaTitle || undefined,
       metaKeywords: values.metaKeywords || undefined,
@@ -513,6 +371,9 @@ export function ItineraryForm({ defaultValues, onSubmit, isLoading, submitLabel 
               <RichTextEditor value={field.value ?? ""} onChange={field.onChange} placeholder="Notes shown above the day list…" />
             )}
           />
+        </div>
+        <div className="sm:col-span-2">
+          <Input label="Daily Plan Heading" hint={`Heading above the day list on the website. Leave blank to use "<Title> Daily Plan".`} error={errors.dailyPlanTitle?.message} {...register("dailyPlanTitle")} />
         </div>
       </FormSection>
 
@@ -547,8 +408,6 @@ export function ItineraryForm({ defaultValues, onSubmit, isLoading, submitLabel 
                   errors={errors}
                   dayIndex={dayIndex}
                   onRemoveDay={() => removeDay(dayIndex)}
-                  placeOptions={placeOptions}
-                  placeCreate={placeCreate}
                 />
               ))
             )}

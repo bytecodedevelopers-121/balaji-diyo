@@ -64,21 +64,9 @@ export function PhotoGrid({ photos, categories }: { photos: GridPhoto[]; categor
               decoding="async"
               data-zoom={p.full ?? p.src}
             />
-            {p.caption || p.credit || p.tripHref ? (
+            {p.caption ? (
               <figcaption>
                 {p.caption ? <b>{p.caption}</b> : null}
-                {p.credit ? (
-                  <small>
-                    {p.credit.href ? (
-                      <a href={p.credit.href} target="_blank" rel="noopener noreferrer">{p.credit.text}</a>
-                    ) : (
-                      p.credit.text
-                    )}
-                  </small>
-                ) : null}
-                {p.tripHref ? (
-                  <a className="gtrip" href={p.tripHref}>View this trip →</a>
-                ) : null}
               </figcaption>
             ) : null}
           </figure>

@@ -158,7 +158,7 @@ export const REVIEWS_DEFAULTS: HeadingContent & { count: number } = {
   eyebrow: "Testimonials",
   title: "Voices of our",
   titleAccent: "travellers",
-  count: 3,
+  count: 6,
 };
 
 export const BLOG_DEFAULTS: HeadingContent & { count: number } = {

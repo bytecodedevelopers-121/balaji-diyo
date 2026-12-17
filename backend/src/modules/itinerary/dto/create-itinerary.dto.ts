@@ -61,6 +61,7 @@ export const CreateItineraryDto = z.object({
   title: z.string().min(5).max(255),
   slug: z.string().min(1).optional(),
   detailsText: z.string().optional(),
+  dailyPlanTitle: z.string().max(255).optional(),
   mapData: z.string().optional(),
   details: z.array(ItineraryDetailItemDto).max(100).optional(),
 

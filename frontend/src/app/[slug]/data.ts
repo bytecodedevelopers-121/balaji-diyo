@@ -136,6 +136,12 @@ export interface PackageDetail {
   overview: string;
   shortItinerary: { day: number; title: string; altitudeM: number; durationHours: number }[];
   /** Lead-in copy for the "Detailed Itinerary" card, above the day-by-day cards. Real HTML (multiple `<p>`s, a `<strong>` phone number) — rendered via `CmsProse`, not plain text. */
+  /** Heading name for the itinerary section: the admin itinerary title, else the package title. */
+  itineraryTitle: string;
+  /** Admin-uploaded Trip Map image, shown in the "Altitude Map" panel; null when none was uploaded. */
+  tripMapImageUrl: string | null;
+  /** Full heading above the day list: the admin's "Daily Plan Heading", else "<itinerary title> Daily Plan". */
+  dailyPlanTitle: string;
   detailedItineraryIntro: string;
   detailedItinerary: ItineraryLeg[];
   includes: CostGroup[];

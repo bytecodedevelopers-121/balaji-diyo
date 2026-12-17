@@ -28,8 +28,8 @@ export const galleryAlbumService = {
   addPhotos: (albumId: string, mediaIds: string[], titles?: Record<string, string>) =>
     api.post<ApiResponse<null>>(`/gallery-albums/${albumId}/photos`, { mediaIds, titles }).then((r) => r.data),
 
-  updatePhoto: (id: string, title: string) =>
-    api.patch<ApiResponse<null>>(`/gallery-albums/photos/${id}`, { title }).then((r) => r.data),
+  updatePhoto: (id: string, data: { title?: string; packageId?: string }) =>
+    api.patch<ApiResponse<null>>(`/gallery-albums/photos/${id}`, data).then((r) => r.data),
 
   removePhoto: (id: string) => api.delete<ApiResponse<null>>(`/gallery-albums/photos/${id}`).then((r) => r.data),
 

@@ -543,6 +543,11 @@ export class PackageRepository {
     ]);
   }
 
+  // The single "Trip Map" image an admin uploads on the package's Trip Map tab (role MAP).
+  findTripMapImagePaths(packageIds: string[]): Promise<Map<string, string>> {
+    return findAttachmentImagePaths(this.prisma, OWNER_TYPE, packageIds, [AttachmentRole.MAP]);
+  }
+
   // Public detail page's hero gallery — same shape/pattern as
   // place.repository.ts's own findGalleryImages, but a *different* role
   // set: confirmed live (`SELECT "ownerType","role",count(*) ... GROUP

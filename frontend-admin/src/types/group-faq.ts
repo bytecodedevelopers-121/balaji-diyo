@@ -22,7 +22,7 @@ export interface CreateGroupFaqDto {
   question: string;
   answer: string;
   isActive?: boolean;
-  categoryIds: string[];
+  categoryIds?: string[];
   metaTitle?: string;
   metaKeywords?: string;
   metaDescription?: string;

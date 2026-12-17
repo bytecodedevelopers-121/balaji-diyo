@@ -51,4 +51,6 @@ export interface GalleryPhoto {
   height: number | null;
   albumId: string;
   albumTitle: string;
+  packageId: string | null;
+  packageTitle: string | null;
 }

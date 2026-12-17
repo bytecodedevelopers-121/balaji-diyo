@@ -66,7 +66,7 @@ export function TripPlacement({ categoryIds, onChange, destinationPicker }: Trip
         {destinationPicker}
 
         <div>
-          <p className="mb-2 text-sm font-medium text-gray-700">Type</p>
+          <p className="mb-2 text-sm font-medium text-gray-700">Category</p>
           <div className="flex flex-wrap gap-2">
             {tourTypes.map((t) => (
               <Chip key={t.id} active={selected.has(t.id)} onClick={() => toggle(t.id)}>
@@ -74,7 +74,7 @@ export function TripPlacement({ categoryIds, onChange, destinationPicker }: Trip
               </Chip>
             ))}
             {data && tourTypes.length === 0 && (
-              <p className="text-sm text-gray-500">No types yet — add them under Travel → Tour Types.</p>
+              <p className="text-sm text-gray-500">No categories yet — add them under Travel → Tour Category.</p>
             )}
           </div>
         </div>

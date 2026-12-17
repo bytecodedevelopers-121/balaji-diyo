@@ -5,7 +5,6 @@ import { Backpack, Info } from "lucide-react";
 import { CmsProse } from "@/components/ui/CmsProse";
 import type { PackageDetail } from "../data";
 import { hasRichContent } from "../has-rich-content";
-import { DownloadPdfButton } from "./DownloadPdfButton";
 import { ChevronDownIcon } from "./icons";
 import { EmptyNote, SectionRow, STAR_BULLETS } from "./SectionRow";
 
@@ -17,10 +16,7 @@ import { EmptyNote, SectionRow, STAR_BULLETS } from "./SectionRow";
 export function EquipmentSection({ trip }: { trip: PackageDetail }) {
   return (
     <SectionRow id="gear" label="Equipments" icon={<Backpack aria-hidden="true" className="size-14" strokeWidth={1} />}>
-      <div className="flex items-start justify-between gap-4">
-        <h3 className="text-[28px] leading-tight font-bold text-brand-neutral-900">Equipment &amp; Packing</h3>
-        <DownloadPdfButton slug={trip.slug} compact />
-      </div>
+      <h3 className="text-[28px] leading-tight font-bold text-brand-neutral-900">Equipment &amp; Packing</h3>
       {hasRichContent(trip.packingListIntro) ? (
         <CmsProse
           html={trip.packingListIntro}

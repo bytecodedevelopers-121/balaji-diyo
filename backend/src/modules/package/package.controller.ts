@@ -32,7 +32,7 @@ export class PackageController {
 
   findPublicBySlug = async (req: Request, res: Response) => {
     const result = await this.service.findPublicBySlug(req.params.slug as string);
-    const withFeaturedImage = withAbsoluteImageField(req, result, 'imageUrl');
+    const withFeaturedImage = withAbsoluteImageField(req, withAbsoluteImageField(req, result, 'imageUrl'), 'tripMapImageUrl');
 
     SuccessResponseDto.send(res, {
       message: 'Package retrieved successfully',

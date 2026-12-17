@@ -5,7 +5,6 @@ import Link from "next/link";
 import { setTawkVisible } from "@/components/analytics/TawkChat";
 import type { PackageDetail } from "../data";
 import { useBookingFlow } from "./booking-flow-context";
-import { DownloadPdfButton } from "./DownloadPdfButton";
 
 /**
  * Sticky enquiry sidebar: an "Enquire Now" action (opens the enquiry form
@@ -86,7 +85,6 @@ export function BookingSidebar({ trip }: { trip: PackageDetail }) {
             <Link href="/customize-trip" className="hover:underline">
               Customize a Trip
             </Link>
-            <DownloadPdfButton slug={trip.slug} />
           </div>
         </div>
       </aside>

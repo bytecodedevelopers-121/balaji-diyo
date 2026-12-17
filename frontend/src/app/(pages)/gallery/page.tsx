@@ -21,7 +21,7 @@ interface ShowcaseImage {
   credit?: string | null;
 }
 interface Showcase {
-  destinations?: { albums: { slug: string | null; title: string; displayOrder: number }[]; images: ShowcaseImage[] }[];
+  destinations?: { albums: { slug: string | null; title: string; displayOrder: number; packageId?: string | null }[]; images: ShowcaseImage[] }[];
 }
 
 /** Credits are saved as "Photo: <name> · <licence> · <link>". */
@@ -48,8 +48,9 @@ async function adminGallery(): Promise<{ photos: GridPhoto[]; categories: [strin
     .map((img) => ({ src: img.url, caption: img.caption ?? "", category: img.albumSlug ?? "", credit: parseCredit(img.credit),
       tripHref: img.packageSlug ? tripHref(img.packageSlug) : undefined,
     }));
+  // Filter buttons are the packages that have photos.
   const used = new Set(photos.map((p) => p.category));
-  const categories: [string, string][] = [["all", "All photos"], ...albums.filter((a) => used.has(a.slug!)).map((a): [string, string] => [a.slug!, a.title])];
+  const categories: [string, string][] = [["all", "All photos"], ...albums.filter((a) => a.packageId && used.has(a.slug!)).map((a): [string, string] => [a.slug!, a.title])];
   return { photos, categories };
 }
 
@@ -68,11 +69,10 @@ export default async function GalleryPage() {
             <h2>Every photo, a journey</h2>
           </div>
           {admin.photos.length ? (
-            <PhotoGrid photos={admin.photos} categories={admin.categories.length > 2 ? admin.categories : undefined} />
+            <PhotoGrid photos={admin.photos} categories={admin.categories.length > 1 ? admin.categories : undefined} />
           ) : (
             <PhotoGallery keys={Object.keys(PHOTOS)} filter />
           )}
-          <p className="gcred">Photos marked with a photographer&apos;s name are from Wikimedia Commons under Creative Commons licences.</p>
         </div>
       </section>
       <Cta />

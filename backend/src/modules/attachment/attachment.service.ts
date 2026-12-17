@@ -53,6 +53,15 @@ export class AttachmentService {
       void revalidateFrontendTags(['places', 'attractions']);
       return;
     }
+    if (ownerType === 'category') {
+      void revalidateFrontendTags(['categories']);
+      return;
+    }
+    if (ownerType === 'package') {
+      const slug = await this.repository.findPackageSlugById(ownerId).catch(() => null);
+      if (slug) void revalidateFrontendTags(packageTags(slug), packagePaths(slug));
+      return;
+    }
     if (ownerType === ITINERARY_DETAIL_OWNER_TYPE || ownerType === 'itinerary-detail') {
       const slug = await this.repository.findPackageSlugByItineraryDetailId(ownerId).catch(() => null);
       if (slug) void revalidateFrontendTags(packageTags(slug), packagePaths(slug));

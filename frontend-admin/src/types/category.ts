@@ -17,6 +17,8 @@ export interface Category {
   type?: CategoryType;
   parentId: string | null;
   slug: string | null;
+  /** Featured image (absolute URL) — only on list responses. */
+  imageUrl?: string | null;
   meta: CategoryMeta | null;
   /** Active packages tagged with this category — only on list responses. */
   packageCount?: number;

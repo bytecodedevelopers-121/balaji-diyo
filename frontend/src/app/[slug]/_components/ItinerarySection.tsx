@@ -51,10 +51,10 @@ export function ItinerarySection({ trip }: { trip: PackageDetail }) {
 
   return (
     <section>
-      <h3 className="text-[32px] leading-tight font-bold text-brand-neutral-900">{trip.title} Detailed Itinerary</h3>
+      <h3 className="text-[32px] leading-tight font-bold text-brand-neutral-900">{trip.itineraryTitle} Detailed Itinerary</h3>
       <CmsProse html={trip.detailedItineraryIntro} className="mt-5 text-[16px]" />
 
-      <h4 className="mt-9 text-[26px] leading-tight font-medium text-brand-neutral-900">{trip.title} Daily Plan</h4>
+      <h4 className="mt-9 text-[26px] leading-tight font-medium text-brand-neutral-900">{trip.dailyPlanTitle}</h4>
 
       <ItineraryControls days={days.map(({ day, title }) => ({ day, title }))} />
 

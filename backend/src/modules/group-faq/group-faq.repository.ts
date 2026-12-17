@@ -8,7 +8,7 @@ export interface GroupFaqCoreFields {
   question: string;
   answer: string;
   isActive?: boolean;
-  categoryIds: string[];
+  categoryIds?: string[];
 }
 
 export interface GroupFaqSeoFields {
@@ -38,7 +38,7 @@ export class GroupFaqRepository {
           answer: data.answer,
           isActive: data.isActive ?? true,
           faqOrder: (await tx.groupFAQ.count()) + 1,
-          categories: { connect: data.categoryIds.map((id) => ({ id })) },
+          categories: { connect: (data.categoryIds ?? []).map((id) => ({ id })) },
         },
         include: groupFaqInclude,
       });

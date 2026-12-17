@@ -80,8 +80,8 @@ export const useAddGalleryPhotos = () => {
 export const useUpdateGalleryPhoto = () => {
   const qc = useQueryClient();
   return useSafeMutation({
-    mutationFn: ({ id, title }: { id: string; title: string }) =>
-      galleryAlbumService.updatePhoto(id, title),
+    mutationFn: ({ id, ...data }: { id: string; title?: string; packageId?: string }) =>
+      galleryAlbumService.updatePhoto(id, data),
     onSuccess: () =>
       qc.invalidateQueries({ queryKey: queryKeys.galleryAlbums.all }),
   });

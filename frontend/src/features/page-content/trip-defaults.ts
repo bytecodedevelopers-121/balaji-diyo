@@ -9,7 +9,7 @@ export interface TripPageContent {
 
 export const TRIP_DEFAULTS: TripPageContent = {
   addons: {
-    title: "{trip} Options: How would you like to experience the {trip}?",
+    title: "Options: How would you like to experience this trip?",
     body: [
       "<p><strong>Are you a solo traveller joining a group trek and want to have a private room?</strong></p>",
       "<ul><li>A solo traveller will be paired with another traveller when joining the group trek. We guarantee a single room in Kathmandu and most of the accommodation during the trek. Please select ‘Single room’ at checkout time if you want to have a private room.</li></ul>",

@@ -302,7 +302,7 @@ export class GalleryAlbumRepository {
   async findAllPhotos(albumId?: string) {
     const albums = await this.prisma.galleryAlbum.findMany({
       where: { deletedAt: null, ...(albumId ? { id: albumId } : {}) },
-      select: { id: true, title: true },
+      select: { id: true, title: true, packageId: true, package: { select: { title: true } } },
       orderBy: [{ displayOrder: 'asc' }, { title: 'asc' }],
     });
     const attachments = await this.prisma.attachment.findMany({
@@ -328,6 +328,32 @@ export class GalleryAlbumRepository {
 
   updatePhotoTitle(mediaId: string, title: string) {
     return this.prisma.media.update({ where: { id: mediaId }, data: { caption: title || null, altText: title || null } });
+  }
+
+  /** The active album that holds a package's photos, if there is one. */
+  findAlbumIdByPackage(packageId: string) {
+    return this.prisma.galleryAlbum
+      .findFirst({ where: { packageId, deletedAt: null }, select: { id: true }, orderBy: { createdAt: 'asc' } })
+      .then((album) => album?.id ?? null);
+  }
+
+  findPackageBasics(packageId: string) {
+    return this.prisma.package.findFirst({
+      where: { id: packageId, deletedAt: null },
+      select: { id: true, title: true, destinationId: true },
+    });
+  }
+
+  /** Moves a photo to the end of another album. */
+  async movePhoto(attachmentId: string, albumId: string) {
+    const last = await this.prisma.attachment.aggregate({
+      where: { ownerType: OWNER_TYPE, ownerId: albumId, role: AttachmentRole.GALLERY },
+      _max: { sortOrder: true },
+    });
+    return this.prisma.attachment.update({
+      where: { id: attachmentId },
+      data: { ownerId: albumId, sortOrder: (last._max.sortOrder ?? -1) + 1 },
+    });
   }
 
   deletePhoto(attachmentId: string) {

@@ -1078,6 +1078,7 @@ model Itinerary {
   packageId   String  @unique
   package     Package @relation(fields: [packageId], references: [id])
   detailsText String? @db.Text // itinerary_details free text
+  dailyPlanTitle String? // full heading above the public "Daily Plan" day list; blank = "<title> Daily Plan"
   mapData     String? @db.Text // map_data — likely serialized GeoJSON, unconfirmed
 
   details ItineraryDetail[]

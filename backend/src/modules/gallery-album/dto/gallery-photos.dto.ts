@@ -14,7 +14,9 @@ export const AddGalleryPhotosDto = z.object({
 });
 
 export const UpdateGalleryPhotoDto = z.object({
-  title: z.string().trim().max(255),
+  title: z.string().trim().max(255).optional(),
+  // Moves the photo to this package's gallery.
+  packageId: z.string().min(1).optional(),
 });
 
 export type GetGalleryPhotosDtoType = z.infer<typeof GetGalleryPhotosDto>;

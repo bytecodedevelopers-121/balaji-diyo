@@ -134,6 +134,10 @@ export interface ItineraryDetailResponse {
 }
 
 export interface ItineraryResponse {
+  /** Admin-entered itinerary title — headings on the public itinerary section. */
+  title?: string | null;
+  /** Admin-entered full heading for the "Daily Plan" day list. */
+  dailyPlanTitle?: string | null;
   detailsText?: string | null;
   details: ItineraryDetailResponse[];
 }
@@ -217,5 +221,7 @@ export interface PackageResponse {
   testimonials: TestimonialResponse[];
 
   imageUrl: string | null;
+  /** The single Trip Map image the admin uploads on the package's Trip Map tab (absolute URL). */
+  tripMapImageUrl?: string | null;
   galleryImages: GalleryImageResponse[];
 }

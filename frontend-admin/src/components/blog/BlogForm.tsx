@@ -12,13 +12,10 @@ import { MultiSelectTags } from "@/components/ui/MultiSelectTags";
 import { AttachmentField } from "@/components/media/AttachmentField";
 import { BlogAuthorFormDrawer } from "@/components/blog-author/BlogAuthorFormDrawer";
 import { TagFormDrawer } from "@/components/tag/TagFormDrawer";
-import { ScopedCategoryCreateDrawer } from "@/components/category/ScopedCategoryCreateDrawer";
 import { PlaceCreateDrawer } from "@/components/place/PlaceCreateDrawer";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { useInlineCreate } from "@/hooks/useInlineCreate";
 import { useBlogAuthors, useCreateBlogAuthor } from "@/hooks/queries/useBlogAuthors";
-import { useCategoriesByTypeKey } from "@/hooks/useCategoriesByTypeKey";
-import { useCreateCategory } from "@/hooks/queries/useCategories";
 import { useTags, useCreateTag } from "@/hooks/queries/useTags";
 import { usePlaces, useCreatePlace } from "@/hooks/queries/usePlaces";
 import type { Blog, BlogFormValues } from "@/types/blog";
@@ -80,10 +77,6 @@ export function BlogForm({ defaultValues, onSubmit, isLoading, submitLabel }: Bl
   const { data: authorsData } = useBlogAuthors({ perPage: 200, isActive: true });
   const authorOptions = (authorsData?.data.items ?? []).map((a) => ({ value: a.id, label: a.name }));
 
-  // Blog categorization uses the generic Category/CategoryType taxonomy,
-  // scoped to whichever CategoryType has key "blog".
-  const blogCategories = useCategoriesByTypeKey("blog");
-
   const { data: tagsData } = useTags({ perPage: 200 });
   const tagOptions = (tagsData?.data.items ?? []).map((t) => ({ value: t.id, label: t.name }));
 
@@ -92,7 +85,6 @@ export function BlogForm({ defaultValues, onSubmit, isLoading, submitLabel }: Bl
 
   const authorCreate = useInlineCreate(useCreateBlogAuthor(), (res) => ({ value: res.data.id, label: res.data.name }));
   const tagCreate = useInlineCreate(useCreateTag(), (res) => ({ value: res.data.id, label: res.data.name }));
-  const categoryCreate = useInlineCreate(useCreateCategory(), (res) => ({ value: res.data.id, label: res.data.title }));
   const placeCreate = useInlineCreate(useCreatePlace(), (res) => ({ value: res.data.id, label: res.data.placeName }));
 
   const submit = (values: FormValues) => {
@@ -207,45 +199,6 @@ export function BlogForm({ defaultValues, onSubmit, isLoading, submitLabel }: Bl
               </div>
             )}
           />
-          <div className="sm:col-span-2">
-            <Controller
-              name="categoryIds"
-              control={control}
-              render={({ field }) => (
-                <div>
-                  <label className="mb-1.5 block text-sm font-medium text-gray-700">Categories</label>
-                  {blogCategories.categoryType ? (
-                    <MultiSelectTags
-                      options={blogCategories.options}
-                      value={field.value}
-                      onChange={field.onChange}
-                      placeholder="Add category…"
-                      create={{
-                        label: "Category",
-                        render: ({ isOpen, onClose, onCreated }) => (
-                          <ScopedCategoryCreateDrawer
-                            isOpen={isOpen}
-                            onClose={onClose}
-                            typeLabel="Blog"
-                            onSubmit={(data) =>
-                              categoryCreate.submit({ ...data, typeId: blogCategories.categoryType!.id }, onCreated)
-                            }
-                            isLoading={categoryCreate.isLoading}
-                            error={categoryCreate.error}
-                            onDismissError={categoryCreate.clearError}
-                          />
-                        ),
-                      }}
-                    />
-                  ) : (
-                    <p className="text-xs text-gray-500">
-                      No "blog" category type exists yet — create one under Category Types first.
-                    </p>
-                  )}
-                </div>
-              )}
-            />
-          </div>
           <div className="sm:col-span-2">
             <Controller
               name="placeIds"
