@@ -169,3 +169,14 @@ export const BLOG_DEFAULTS: HeadingContent & { count: number } = {
 };
 
 export const iconName = (value: string): IconName => (Object.hasOwn(ICONS, value) ? (value as IconName) : "diya");
+
+export const ASSOCIATED_DEFAULTS: { title: string; partners: { name: string; src: string; href?: string }[] } = {
+  title: "We're Associated With",
+  partners: [
+    { name: "Nepal Government", src: "/images/associate/nepal-goverment-logo.svg" },
+    { name: "Nepal Mountaineering Association", src: "/images/associate/nma-logo.svg" },
+    { name: "Nepal Tourism Board", src: "/images/associate/ntb-logo.svg" },
+    { name: "Trekking Agencies' Association of Nepal (TAAN)", src: "/images/associate/taan-logo.svg" },
+    { name: "Kathmandu Environmental Education Project (KEEP)", src: "/images/associate/keep-logo.svg" },
+  ],
+};

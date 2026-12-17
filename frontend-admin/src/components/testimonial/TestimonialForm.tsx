@@ -24,7 +24,7 @@ const schema = z.object({
   reviewAbstract: z.string().optional(),
   reviewTitle: z.string().optional(),
   review: z.string().refine((v) => stripHtml(v).length >= 1, "Review is required"),
-  reviewRating: z.number().min(0).max(10).optional(),
+  reviewRating: z.number().min(0).max(5).optional(),
   reviewDate: z.string().optional(),
   countryCode: z.string().optional(),
   countryName: z.string().optional(),
@@ -143,13 +143,13 @@ export function TestimonialForm({ defaultValues, presetPackageIds, onSubmit, isL
 
         <FormSection title="Review" columns={2}>
           <Input
-            label="Rating"
+            label="Rating (0–5)"
             type="number"
-            step="0.1"
+            step="0.5"
             min={0}
-            max={10}
+            max={5}
             error={errors.reviewRating?.message}
-            {...register("reviewRating", { valueAsNumber: true })}
+            {...register("reviewRating", { setValueAs: (v) => (v === "" || v == null || Number.isNaN(Number(v)) ? undefined : Number(v)) })}
           />
           <Input label="Review Date" type="date" error={errors.reviewDate?.message} {...register("reviewDate")} />
           <div className="sm:col-span-2">
