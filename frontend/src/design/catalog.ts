@@ -65,9 +65,20 @@ function getCategories() {
 
 async function categoryIds(): Promise<Record<CategoryKey, string | null>> {
   const page = await getCategories();
-  const bySlug = new Map((page?.items ?? []).map((c) => [c.slug, c.id]));
+  const items = page?.items ?? [];
+  const bySlug = new Map(items.map((c) => [c.slug, c.id]));
+  // Tour categories only (destinations are a different category type with their own names).
+  const tourTypes = items.filter((c) => c.type?.key !== "destination" && c.isActive !== false);
+  const norm = (v: string) => v.trim().toLowerCase();
   return Object.fromEntries(
-    CATEGORY_KEYS.map((key) => [key, CATEGORIES[key].slugs.map((s) => bySlug.get(s)).find(Boolean) ?? null]),
+    CATEGORY_KEYS.map((key) => {
+      const { slugs, name } = CATEGORIES[key];
+      const exact = slugs.map((s) => bySlug.get(s)).find(Boolean);
+      // Admin often saves "tours", "trekking-2", "expedition-2": accept those slugs, then fall back to the title.
+      const loose = tourTypes.find((c) => c.slug && slugs.some((s) => new RegExp(`^${s}s?(-\\d+)?$`).test(c.slug as string)));
+      const byTitle = tourTypes.find((c) => norm(c.title) === norm(name) || slugs.includes(norm(c.title)));
+      return [key, exact ?? loose?.id ?? byTitle?.id ?? null];
+    }),
   ) as Record<CategoryKey, string | null>;
 }
 
@@ -109,8 +120,9 @@ export async function getCatalog(): Promise<CardPackage[]> {
 const keywords = (name: string, slug: string) => [slug, name.split(/[ ·]+/)[0]!.toLowerCase()];
 
 /**
- * The design's destinations first (with their photos and texts), then every other destination created in
- * the admin. An admin destination whose name matches a design one (e.g. "Janakpur") is merged into it.
+ * The destinations created in the admin (Travel → Destinations) — only those are shown on the site. An admin
+ * destination whose name matches a built-in design one (e.g. "Janakpur") borrows that one's photo, gallery and
+ * country as a fallback; built-in destinations with no admin counterpart are not shown.
  */
 export async function getDestinations(packages: CardPackage[]): Promise<Destination[]> {
   const listingSlugs = new Set(CATEGORY_KEYS.flatMap((key) => CATEGORIES[key].slugs));
@@ -131,7 +143,7 @@ export async function getDestinations(packages: CardPackage[]): Promise<Destinat
     const text = matches.map((c) => stripHtml(c.description)).find(Boolean);
     const image = matches.map((c) => c.imageUrl).find(Boolean);
     return { ...d, image: image || d.image, text: text || d.text, categoryIds: matches.map((c) => c.id) };
-  });
+  }).filter((d) => d.categoryIds.length > 0);
 
   const used = new Set(designed.map((d) => d.slug));
   const added = own

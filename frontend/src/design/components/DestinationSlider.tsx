@@ -2,24 +2,24 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { DESIGN_DESTINATIONS } from "../destinations";
+import type { Destination } from "../catalog.shared";
 
 /** Expanding destination panels; advances on its own and pauses while hovered. */
-export function DestinationSlider({ counts }: { counts: number[] }) {
+export function DestinationSlider({ destinations, counts }: { destinations: Destination[]; counts: number[] }) {
   const [active, setActive] = useState(0);
   const hold = useRef(false);
 
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const timer = setInterval(() => {
-      if (!hold.current && !document.hidden) setActive((i) => (i + 1) % DESIGN_DESTINATIONS.length);
+      if (!hold.current && !document.hidden) setActive((i) => (i + 1) % destinations.length);
     }, 4200);
     return () => clearInterval(timer);
-  }, []);
+  }, [destinations.length]);
 
   return (
     <div className="dxp" onMouseLeave={() => (hold.current = false)}>
-      {DESIGN_DESTINATIONS.map((d, i) => (
+      {destinations.map((d, i) => (
         <article
           key={d.slug}
           className={i === active ? "dp on" : "dp"}

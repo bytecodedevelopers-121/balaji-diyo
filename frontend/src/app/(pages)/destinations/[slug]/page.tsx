@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CATEGORIES, CATEGORY_KEYS, getCatalog, getDestinations, packagesFor } from "@/design/catalog";
-import { DESIGN_DESTINATIONS } from "@/design/destinations";
 import { PhotoGallery } from "@/design/components/PhotoGallery";
 import { PackageCard } from "@/design/components/PackageCard";
 import { Cta, Empty } from "@/design/components/ui";
@@ -19,8 +18,9 @@ async function load(slug: string) {
   return { packages, destinations, destination: destinations.find((d) => d.slug === slug) };
 }
 
-export function generateStaticParams() {
-  return DESIGN_DESTINATIONS.map((d) => ({ slug: d.slug }));
+export async function generateStaticParams() {
+  const { destinations } = await load("");
+  return destinations.map((d) => ({ slug: d.slug }));
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
