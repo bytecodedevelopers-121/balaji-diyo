@@ -67,8 +67,11 @@ async function categoryIds(): Promise<Record<CategoryKey, string | null>> {
   const page = await getCategories();
   const items = page?.items ?? [];
   const bySlug = new Map(items.map((c) => [c.slug, c.id]));
-  // Tour categories only (destinations are a different category type with their own names).
-  const tourTypes = items.filter((c) => c.type?.key !== "destination" && c.isActive !== false);
+  // Tour categories only. Tour categories and destinations share the "destination" category type; the ones
+  // created in admin → Travel → Tour Category carry extraField1 = "tour-type" (see getDestinations below).
+  const tourTypes = items.filter(
+    (c) => c.isActive !== false && (c.extraField1 === "tour-type" || c.type?.key !== "destination"),
+  );
   const norm = (v: string) => v.trim().toLowerCase();
   return Object.fromEntries(
     CATEGORY_KEYS.map((key) => {
@@ -76,7 +79,8 @@ async function categoryIds(): Promise<Record<CategoryKey, string | null>> {
       const exact = slugs.map((s) => bySlug.get(s)).find(Boolean);
       // Admin often saves "tours", "trekking-2", "expedition-2": accept those slugs, then fall back to the title.
       const loose = tourTypes.find((c) => c.slug && slugs.some((s) => new RegExp(`^${s}s?(-\\d+)?$`).test(c.slug as string)));
-      const byTitle = tourTypes.find((c) => norm(c.title) === norm(name) || slugs.includes(norm(c.title)));
+      // Title fallback only among admin tour types, so a blog category also called "Trekking" is never picked.
+      const byTitle = tourTypes.find((c) => c.extraField1 === "tour-type" && norm(c.title) === norm(name));
       return [key, exact ?? loose?.id ?? byTitle?.id ?? null];
     }),
   ) as Record<CategoryKey, string | null>;
