@@ -35,7 +35,7 @@ export default async function DestinationsPage() {
               return (
                 <Reveal key={d.slug} href={`/destinations/${d.slug}`} className={`dest-tile${i === 0 ? " featured" : ""}`}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={d.image} alt={d.name} loading={i < 3 ? "eager" : "lazy"} style={{ objectPosition: d.position }} />
+                  {d.image ? <img src={d.image} alt={d.name} loading={i < 3 ? "eager" : "lazy"} style={{ objectPosition: d.position }} /> : null}
                   <div className="dest-top">
                     {d.country ? <span className="dest-chip">{d.country}</span> : <span />}
                     {count ? (

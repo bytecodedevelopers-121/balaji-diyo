@@ -125,10 +125,10 @@ const keywords = (name: string, slug: string) => [slug, name.split(/[ ·]+/)[0]!
 
 /**
  * The destinations created in the admin (Travel → Destinations) — only those are shown on the site. An admin
- * destination whose name matches a built-in design one (e.g. "Janakpur") borrows that one's photo, gallery and
- * country as a fallback; built-in destinations with no admin counterpart are not shown.
+ * destination whose name matches a built-in design one (e.g. "Janakpur") borrows that one's gallery and country;
+ * the photo is always the one uploaded in the admin (a dark tile when there is none); built-in destinations with no admin counterpart are not shown.
  */
-export async function getDestinations(packages: CardPackage[]): Promise<Destination[]> {
+export async function getDestinations(_packages: CardPackage[]): Promise<Destination[]> {
   const listingSlugs = new Set(CATEGORY_KEYS.flatMap((key) => CATEGORIES[key].slugs));
   const own = ((await getCategories())?.items ?? []).filter(
     (c) =>
@@ -146,7 +146,8 @@ export async function getDestinations(packages: CardPackage[]): Promise<Destinat
     matches.forEach((c) => merged.add(c.id));
     const text = matches.map((c) => stripHtml(c.description)).find(Boolean);
     const image = matches.map((c) => c.imageUrl).find(Boolean);
-    return { ...d, image: image || d.image, text: text || d.text, categoryIds: matches.map((c) => c.id) };
+    // Only the photo uploaded in the admin; no stock photo when there is none.
+    return { ...d, image: image || "", text: text || d.text, categoryIds: matches.map((c) => c.id) };
   }).filter((d) => d.categoryIds.length > 0);
 
   const used = new Set(designed.map((d) => d.slug));
@@ -161,7 +162,7 @@ export async function getDestinations(packages: CardPackage[]): Promise<Destinat
         name: c.title,
         country: "",
         text: stripHtml(c.description),
-        image: c.imageUrl ?? packages.find((p) => p.destinationId === c.id && p.image)?.image ?? "/design/d-valley.jpg",
+        image: c.imageUrl || "",
         position: "50% 50%",
         gallery: [],
         categoryIds: [c.id],

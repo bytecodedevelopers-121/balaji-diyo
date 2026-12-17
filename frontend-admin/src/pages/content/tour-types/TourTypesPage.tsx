@@ -116,7 +116,11 @@ export default function TourTypesPage() {
     }
   };
 
-  const columns: DataTableColumn<Category>[] = [
+  // The Tours / Trekking / Expedition categories are fixed, so the row's edit and delete buttons are hidden.
+  // Set to true to bring them back.
+  const SHOW_ROW_ACTIONS = false;
+
+  const allColumns: DataTableColumn<Category>[] = [
     { key: "title", header: noun, render: (c) => tourTypeLabel(c) },
     { key: "slug", header: "Slug", render: (c) => c.slug ?? "—" },
     { key: "packages", header: "Packages", render: (c) => String(c.packageCount ?? 0) },
@@ -139,6 +143,7 @@ export default function TourTypesPage() {
       ),
     },
   ];
+  const columns = allColumns.filter((column) => SHOW_ROW_ACTIONS || column.key !== "actions");
 
   return (
     <div className="space-y-6">
