@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { getCatalog } from "@/design/catalog";
+import { getCatalog, getDestinations } from "@/design/catalog";
 import { COMPANY } from "@/design/company";
-import { DESIGN_DESTINATIONS } from "@/design/destinations";
 import { PHOTOS } from "@/design/photos";
 import { Cta, Icon } from "@/design/components/ui";
 import { Reveal } from "@/design/components/Reveal";
@@ -43,6 +42,7 @@ const background = (image: string) => ({ backgroundImage: `url("${image}")` });
 export default async function AboutPage() {
   // Every section is edited in the admin: Page Content → About Us.
   const [sections, packages] = await Promise.all([getPageSections("about"), getCatalog().catch(() => [])]);
+  const destinations = await getDestinations(packages).catch(() => []);
   const hero = resolveSection(sections, "hero", ABOUT_DEFAULTS.hero, ["subtitle"]);
   const who = resolveSection(sections, "who", ABOUT_DEFAULTS.who, ["eyebrow", "titleAccent", "text"]);
   const banner = resolveSection(sections, "banner", ABOUT_DEFAULTS.banner, ["text", "videoUrl"]);
@@ -56,7 +56,7 @@ export default async function AboutPage() {
     ? ownStats
     : [
         ...(packages.length ? [{ value: String(packages.length), label: "Travel Packages" }] : []),
-        { value: String(DESIGN_DESTINATIONS.length), label: "Destinations" },
+        ...(destinations.length ? [{ value: String(destinations.length), label: "Destinations" }] : []),
         { value: String(COMPANY.offices.length), label: "Offices" },
         { value: "24/7", label: "Trip Support" },
       ];

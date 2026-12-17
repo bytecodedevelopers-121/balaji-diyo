@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { getCatalog, getDestinations, packagesFor } from "@/design/catalog";
 import { COMPANY } from "@/design/company";
-import { DESIGN_DESTINATIONS } from "@/design/destinations";
 import { BlogCard } from "@/design/components/BlogCard";
 import { DestinationSlider } from "@/design/components/DestinationSlider";
 import { SacredJourney } from "@/design/components/SacredJourney";
@@ -45,8 +44,8 @@ export default async function HomePage() {
     getBlogs({ perPage: blog.content.count }).then((r) => r.items).catch(() => []),
     getTestimonials().then((r) => r.items).catch(() => []),
   ]);
-  // The slider shows the design's destinations; getDestinations returns those first, in the same order.
-  const destinations = (await getDestinations(packages)).slice(0, DESIGN_DESTINATIONS.length);
+  // The destinations created in the admin.
+  const destinations = await getDestinations(packages);
   const featured = [...packages].sort((a, b) => Number(b.isFeatured) - Number(a.isFeatured)).slice(0, featuredSection.content.count);
   const kailash = packages.find((p) => p.slug.startsWith("kailash"));
   const kailashHref = kailash ? tripHref(kailash.slug) : "/inquiry";
@@ -64,7 +63,7 @@ export default async function HomePage() {
     ? ownStats
     : [
         ...(packages.length ? [{ value: String(packages.length), label: "Travel packages" }] : []),
-        { value: String(DESIGN_DESTINATIONS.length), label: "Destinations" },
+        ...(destinations.length ? [{ value: String(destinations.length), label: "Destinations" }] : []),
         { value: String(COMPANY.offices.length), label: "Offices" },
         { value: "24/7", label: "Support" },
       ];
@@ -143,13 +142,13 @@ export default async function HomePage() {
         </section>
       ) : null}
 
-      {places.isActive ? (
+      {places.isActive && destinations.length ? (
         <section className="sec dark">
           <div className="wrap">
             <SectionTitle eyebrow={places.content.eyebrow} lead={places.content.text}>
               {places.content.title} <em>{places.content.titleAccent}</em>
             </SectionTitle>
-            <DestinationSlider counts={destinations.map((d) => packagesFor(packages, d).length)} />
+            <DestinationSlider destinations={destinations} counts={destinations.map((d) => packagesFor(packages, d).length)} />
             {places.content.buttonLabel ? (
               <div className="center"><Link className="btn ghost" href={places.content.buttonHref}>{places.content.buttonLabel}</Link></div>
             ) : null}
