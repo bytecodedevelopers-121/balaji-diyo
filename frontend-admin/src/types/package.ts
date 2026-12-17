@@ -98,6 +98,8 @@ export interface ExtraFaqItem {
 
 export interface Package {
   id: string;
+  /** Featured image URL, when the list response includes it. */
+  imageUrl?: string | null;
   title: string;
   abstract: string | null;
   details: string | null;

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Cta, Empty, PageHero } from "@/design/components/ui";
 import { Pagination } from "@/components/ui/Pagination";
-import { getBlogCategories, getBlogs } from "@/features/blogs/api/get-blogs";
+import { getBlogs } from "@/features/blogs/api/get-blogs";
 import { buildMetadata } from "@/lib/seo/metadata";
 import { formatDate, stripHtml, truncate } from "@/design/format";
 import type { BlogPost } from "@/features/blogs/types/blog.types";
@@ -79,9 +79,8 @@ export default async function BlogPage({ searchParams }: PageProps) {
   const categoryId = query.category || undefined;
   const search = query.search?.trim() || undefined;
 
-  const [list, categories, sections] = await Promise.all([
+  const [list, sections] = await Promise.all([
     getBlogs({ page, perPage: PER_PAGE, categoryId, search }),
-    getBlogCategories().catch(() => []),
     getPageSections("blog"),
   ]);
   // Banner text and photo are editable in the admin (Page Content → Blog Page).
@@ -105,12 +104,11 @@ export default async function BlogPage({ searchParams }: PageProps) {
       <PageHero title={hero.content.title} sub={hero.content.subtitle} crumb="Blog" image={hero.isActive ? hero.content.image : undefined} edge="peaks" />
       <section className="sec blogx">
         <div className="wrap">
-          <nav className="chiprow" aria-label="Blog categories">
-            <Link className={categoryId ? "chip" : "chip on"} href="/blog">All posts</Link>
-            {categories.map((c) => (
-              <Link key={c.id} className={c.id === categoryId ? "chip on" : "chip"} href={`/blog?category=${c.id}`}>{c.title}</Link>
-            ))}
-          </nav>
+          <form className="blogsearch" action="/blog" method="get" role="search">
+            <input type="search" name="search" defaultValue={search ?? ""} placeholder="Search by blog name or tag…" aria-label="Search blog posts" />
+            <button type="submit">Search</button>
+            {search ? <Link href="/blog" className="blogsearch-clear">Clear</Link> : null}
+          </form>
           {stories.length ? (
             <div className={`bmag n${stories.length}`}>
               {stories.map((post, i) => <StoryCard key={post.id} post={post} lead={i === 0} />)}

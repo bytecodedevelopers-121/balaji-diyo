@@ -52,6 +52,7 @@ export interface Itinerary {
   title: string;
   packageId: string;
   detailsText: string | null;
+  dailyPlanTitle: string | null;
   mapData: string | null;
   details: ItineraryDetail[];
   slug: string | null;
@@ -102,6 +103,7 @@ export interface ItineraryFormValues {
   title: string;
   slug?: string;
   detailsText?: string;
+  dailyPlanTitle?: string;
   mapData?: string;
   details?: ItineraryDetailInput[];
   metaTitle?: string;

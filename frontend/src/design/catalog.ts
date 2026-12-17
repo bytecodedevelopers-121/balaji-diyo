@@ -48,6 +48,7 @@ interface RawCategory {
   title: string;
   description?: string | null;
   extraField1?: string | null;
+  imageUrl?: string | null;
   parentId?: string | null;
   isActive?: boolean;
   type?: { key: string } | null;
@@ -128,7 +129,8 @@ export async function getDestinations(packages: CardPackage[]): Promise<Destinat
     const matches = own.filter((c) => words.some((w) => c.title.toLowerCase().includes(w)));
     matches.forEach((c) => merged.add(c.id));
     const text = matches.map((c) => stripHtml(c.description)).find(Boolean);
-    return { ...d, text: text || d.text, categoryIds: matches.map((c) => c.id) };
+    const image = matches.map((c) => c.imageUrl).find(Boolean);
+    return { ...d, image: image || d.image, text: text || d.text, categoryIds: matches.map((c) => c.id) };
   });
 
   const used = new Set(designed.map((d) => d.slug));
@@ -143,7 +145,7 @@ export async function getDestinations(packages: CardPackage[]): Promise<Destinat
         name: c.title,
         country: "",
         text: stripHtml(c.description),
-        image: packages.find((p) => p.destinationId === c.id && p.image)?.image ?? "/design/d-valley.jpg",
+        image: c.imageUrl ?? packages.find((p) => p.destinationId === c.id && p.image)?.image ?? "/design/d-valley.jpg",
         position: "50% 50%",
         gallery: [],
         categoryIds: [c.id],

@@ -161,14 +161,19 @@ export function AltitudeChart({ trip, bare = false }: { trip: PackageDetail; bar
             />
             {coords.map((c, index) => {
               const point = points[index];
+              // Keep the first and last labels inside the chart instead of clipped by its edges.
+              const isFirst = index === 0 && points.length > 1;
+              const isLast = index === points.length - 1 && points.length > 1;
+              const anchor = isFirst ? "start" : isLast ? "end" : "middle";
+              const labelX = isFirst ? c.x - 8 : isLast ? c.x + 8 : c.x;
               return (
                 <g key={index}>
                   <circle cx={c.x} cy={c.y} r="3.5" fill="var(--color-primary-500)" stroke="white" strokeWidth="1.5" />
                   {point.label ? (
                     <text
-                      x={c.x}
+                      x={labelX}
                       y={c.y - 28}
-                      textAnchor="middle"
+                      textAnchor={anchor}
                       className="font-poppins text-[11px] font-medium"
                       fill="var(--color-brand-neutral-800)"
                     >
@@ -176,9 +181,9 @@ export function AltitudeChart({ trip, bare = false }: { trip: PackageDetail; bar
                     </text>
                   ) : null}
                   <text
-                    x={c.x}
+                    x={labelX}
                     y={c.y - 14}
-                    textAnchor="middle"
+                    textAnchor={anchor}
                     className="font-poppins text-[11px] font-medium"
                     fill="var(--color-brand-neutral-800)"
                   >

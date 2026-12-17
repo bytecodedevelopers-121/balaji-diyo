@@ -91,7 +91,14 @@ export class BlogService {
     const pagination = new PaginationQueryDto({ page: dto.page, perPage: dto.perPage });
     const where: Prisma.BlogWhereInput = {
       ...extraWhere,
-      ...(dto.search ? { title: { contains: dto.search, mode: 'insensitive' } } : {}),
+      ...(dto.search
+        ? {
+            OR: [
+              { title: { contains: dto.search, mode: 'insensitive' } },
+              { tags: { some: { name: { contains: dto.search, mode: 'insensitive' } } } },
+            ],
+          }
+        : {}),
       ...(dto.categoryId ? { categories: { some: { id: dto.categoryId } } } : {}),
       ...(dto.tagId ? { tags: { some: { id: dto.tagId } } } : {}),
       ...(dto.authorId ? { authors: { some: { id: dto.authorId } } } : {}),

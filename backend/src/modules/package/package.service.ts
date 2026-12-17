@@ -174,15 +174,22 @@ export class PackageService {
     const pkg = await this.repository.findBySlug(slug, { isActive: true, deletedAt: null });
     if (!pkg) throw new ApiError(404, 'Package not found');
     const detailIds = pkg.itinerary?.details.map((detail) => detail.id) ?? [];
-    const [imagePaths, galleryImages, itineraryPhotos] = await Promise.all([
+    const [imagePaths, tripMapPaths, galleryImages, itineraryPhotos] = await Promise.all([
       this.repository.findFeaturedImagePaths([pkg.id]),
+      this.repository.findTripMapImagePaths([pkg.id]),
       this.repository.findGalleryImages(pkg.id),
       this.repository.findItineraryDetailPhotos(detailIds),
     ]);
     const itinerary = pkg.itinerary
       ? { ...pkg.itinerary, details: pkg.itinerary.details.map((detail) => ({ ...detail, photos: itineraryPhotos.get(detail.id) ?? [] })) }
       : pkg.itinerary;
-    return { ...pkg, imageUrl: imagePaths.get(pkg.id) ?? null, galleryImages, itinerary };
+    return {
+      ...pkg,
+      imageUrl: imagePaths.get(pkg.id) ?? null,
+      tripMapImageUrl: tripMapPaths.get(pkg.id) ?? null,
+      galleryImages,
+      itinerary,
+    };
   }
 
   async findById(id: string) {

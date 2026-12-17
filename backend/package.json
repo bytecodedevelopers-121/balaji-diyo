@@ -22,7 +22,9 @@
     "seed:b2b-roles": "ts-node -O \"{\\\"module\\\":\\\"CommonJS\\\"}\" prisma/seed-b2b-roles.ts",
     "seed:gallery": "ts-node -O \"{\\\"module\\\":\\\"CommonJS\\\"}\" prisma/seed-gallery.ts",
     "seed:routes": "ts-node -O \"{\\\"module\\\":\\\"CommonJS\\\"}\" prisma/seed-itinerary-routes.ts",
-    "seed:last-minute": "ts-node -O \"{\\\"module\\\":\\\"CommonJS\\\"}\" prisma/seed-last-minute.ts"
+    "seed:last-minute": "ts-node -O \"{\\\"module\\\":\\\"CommonJS\\\"}\" prisma/seed-last-minute.ts",
+    "seed:testimonials": "ts-node -O \"{\\\"module\\\":\\\"CommonJS\\\"}\" prisma/seed-testimonials.ts",
+    "seed:abc": "ts-node -O \"{\\\"module\\\":\\\"CommonJS\\\"}\" prisma/seed-abc-content.ts"
   },
   "author": "",
   "license": "ISC",

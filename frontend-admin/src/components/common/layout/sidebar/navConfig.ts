@@ -3,7 +3,6 @@ import {
   LayoutDashboard,
   Newspaper,
   FileText,
-  FolderTree,
   Tags,
   Mail,
   Image,
@@ -12,7 +11,6 @@ import {
   UserCog,
   Lock,
   HelpCircle,
-  MapPin,
   Images,
   Contact,
   FileCheck,
@@ -96,25 +94,6 @@ export const NAV_ITEMS: NavItem[] = [
     section: "main",
   },
   {
-    label: "Categories",
-    path: PATHS.CATEGORIES,
-    icon: FolderTree,
-    permission: "read:category",
-    section: "main",
-    children: [
-      {
-        label: "Categories",
-        path: PATHS.CATEGORIES,
-        permission: "read:category",
-      },
-      {
-        label: "Category Types",
-        path: PATHS.CATEGORY_TYPES,
-        permission: "read:category",
-      },
-    ],
-  },
-  {
     label: "Tags",
     path: PATHS.TAGS,
     icon: Tags,
@@ -150,21 +129,6 @@ export const NAV_ITEMS: NavItem[] = [
     children: [
       { label: "FAQs", path: PATHS.FAQS, permission: "read:faq" },
       { label: "Group FAQs", path: PATHS.GROUP_FAQS, permission: "read:faq" },
-    ],
-  },
-  {
-    label: "Places",
-    path: PATHS.PLACES,
-    icon: MapPin,
-    permission: "read:place",
-    section: "main",
-    children: [
-      { label: "All Places", path: PATHS.PLACES, permission: "read:place" },
-      {
-        label: "Add Place",
-        path: PATHS.PLACE_CREATE,
-        permission: "create:place",
-      },
     ],
   },
   {
@@ -248,8 +212,6 @@ export const NAV_ITEMS: NavItem[] = [
         path: PATHS.PACKAGE_CREATE,
         permission: "create:travel",
       },
-      { label: "Trip Maps", path: PATHS.TRIP_MAPS, permission: "read:travel" },
-      { label: "Trip Info", path: PATHS.TRIP_INFOS, permission: "read:travel" },
       {
         label: "Include / Exclude",
         path: PATHS.COST_CATEGORIES,
@@ -261,7 +223,7 @@ export const NAV_ITEMS: NavItem[] = [
         permission: "read:travel",
       },
       {
-        label: "Tour Types",
+        label: "Tour Category",
         path: PATHS.TOUR_TYPES,
         permission: "read:travel",
       },

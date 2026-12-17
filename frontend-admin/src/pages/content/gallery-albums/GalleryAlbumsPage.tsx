@@ -47,8 +47,13 @@ export default function GalleryAlbumsPage() {
   const categories = (data?.data.items ?? []).map((album) => ({
     value: album.id,
     label: album.title,
-    tripTitle: album.package?.title ?? null,
+    packageId: album.packageId ?? null,
+    photoCount: album.photoCount ?? 0,
   }));
+  // Filter buttons are the packages that have photos; photos without a package stay under "All photos".
+  const packageFilters = categories
+    .filter((c) => c.packageId && c.photoCount > 0)
+    .sort((a, b) => a.label.localeCompare(b.label));
 
   return (
     <div className="space-y-6">
@@ -76,7 +81,7 @@ export default function GalleryAlbumsPage() {
 
       <PageCard padding="sm">
         <GalleryPhotosView
-          categories={categories}
+          categories={packageFilters}
           categoryId={categoryId}
           onCategoryChange={setCategoryId}
           onAddPhotos={canAdd ? () => setAddOpen(true) : undefined}

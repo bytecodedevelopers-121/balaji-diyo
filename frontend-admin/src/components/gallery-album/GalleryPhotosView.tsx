@@ -12,6 +12,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Pagination } from "@/components/table/Pagination";
 import { SearchInput } from "@/components/table/SearchInput";
+import { usePackagesForReorder } from "@/hooks/queries/usePackages";
 import {
   useGalleryPhotos,
   useUpdateGalleryPhoto,
@@ -148,9 +149,12 @@ export function GalleryPhotosView({
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [previewIndex, setPreviewIndex] = useState<number | null>(null);
-  const [editing, setEditing] = useState<{ id: string; title: string } | null>(
-    null,
-  );
+  const [editing, setEditing] = useState<{
+    id: string;
+    title: string;
+    packageId: string;
+  } | null>(null);
+  const { data: allPackages = [] } = usePackagesForReorder(true);
   const [deleteTarget, setDeleteTarget] = useState<GalleryPhoto | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -175,13 +179,20 @@ export function GalleryPhotosView({
   const saveTitle = () => {
     if (!editing) return;
     setError(null);
-    updatePhoto.mutate(editing, {
-      onSuccess: () => {
-        setEditing(null);
-        toast.success("Title saved");
+    updatePhoto.mutate(
+      {
+        id: editing.id,
+        title: editing.title,
+        packageId: editing.packageId || undefined,
       },
-      onError: (err) => setError(getErrorMessage(err)),
-    });
+      {
+        onSuccess: () => {
+          setEditing(null);
+          toast.success("Photo saved");
+        },
+        onError: (err) => setError(getErrorMessage(err)),
+      },
+    );
   };
 
   const confirmDelete = () => {
@@ -294,7 +305,7 @@ export function GalleryPhotosView({
                         autoFocus
                         value={editing.title}
                         onChange={(e) =>
-                          setEditing({ id: photo.id, title: e.target.value })
+                          setEditing({ ...editing, title: e.target.value })
                         }
                         onKeyDown={(e) => {
                           if (e.key === "Enter") saveTitle();
@@ -333,20 +344,50 @@ export function GalleryPhotosView({
                       )}
                     </p>
                   )}
-                  <p className="truncate text-xs text-gray-500">
-                    {photo.albumTitle}
-                  </p>
+                  {isEditing ? (
+                    <select
+                      aria-label="Package"
+                      value={editing.packageId}
+                      onChange={(e) =>
+                        setEditing({ ...editing, packageId: e.target.value })
+                      }
+                      className="mt-1 w-full rounded-md border border-gray-300 px-2 py-1 text-xs focus:border-gray-500 focus:outline-none"
+                    >
+                      <option value="">Select a package</option>
+                      {allPackages.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.title}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <p
+                      className={
+                        photo.packageTitle
+                          ? "truncate text-xs text-gray-500"
+                          : "truncate text-xs italic text-amber-600"
+                      }
+                    >
+                      {photo.packageTitle
+                        ? `Package: ${photo.packageTitle}`
+                        : "No package yet"}
+                    </p>
+                  )}
                   {(canEdit || canDelete) && !isEditing && (
                     <div className="flex gap-1 pt-2">
                       {canEdit && (
                         <button
                           type="button"
                           onClick={() =>
-                            setEditing({ id: photo.id, title: photo.title })
+                            setEditing({
+                              id: photo.id,
+                              title: photo.title,
+                              packageId: photo.packageId ?? "",
+                            })
                           }
                           className="flex flex-1 items-center justify-center gap-1 rounded-md border border-gray-200 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50"
                         >
-                          <Pencil className="h-3 w-3" /> Rename
+                          <Pencil className="h-3 w-3" /> Edit
                         </button>
                       )}
                       {canDelete && (

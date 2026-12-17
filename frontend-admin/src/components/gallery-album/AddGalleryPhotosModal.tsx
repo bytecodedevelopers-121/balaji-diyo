@@ -10,8 +10,7 @@ import {
   useAddGalleryPhotos,
   useCreateGalleryAlbum,
 } from "@/hooks/queries/useGalleryAlbums";
-import { useCategoriesByTypeKey } from "@/hooks/useCategoriesByTypeKey";
-import { usePackageOptions } from "@/hooks/queries/usePackages";
+import { usePackagesForReorder } from "@/hooks/queries/usePackages";
 import { getErrorMessage } from "@/lib/apiError";
 import { toast } from "@/lib/toast";
 import { getPublicUrl } from "@/lib/storage";
@@ -20,7 +19,6 @@ import type { Media } from "@/types/media";
 
 const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const MAX_FILE_SIZE_BYTES = 60 * 1024 * 1024;
-const NEW_CATEGORY = "__new__";
 
 interface PendingPhoto {
   key: string;
@@ -66,13 +64,13 @@ function Step({
 interface AddGalleryPhotosModalProps {
   isOpen: boolean;
   onClose: () => void;
-  /** Existing categories (gallery albums behind the scenes). */
-  categories: { value: string; label: string; tripTitle: string | null }[];
-  /** Category picked when the dialog opens (e.g. the filter in use). */
+  /** Existing gallery albums (one per package, behind the scenes). */
+  categories: { value: string; label: string; packageId: string | null }[];
+  /** Album picked when the dialog opens (e.g. the filter in use); its package is preselected. */
   defaultCategoryId?: string;
 }
 
-/** Upload one or more photos, each with its own title, into a category (new or existing). */
+/** Upload one or more photos, each with its own title, to a package. */
 export function AddGalleryPhotosModal({
   isOpen,
   onClose,
@@ -80,12 +78,9 @@ export function AddGalleryPhotosModal({
   defaultCategoryId,
 }: AddGalleryPhotosModalProps) {
   // The page mounts this only while open, so state starts fresh each time.
-  const [categoryId, setCategoryId] = useState(
-    defaultCategoryId ?? (categories.length ? "" : NEW_CATEGORY),
+  const [packageId, setPackageId] = useState(
+    categories.find((c) => c.value === defaultCategoryId)?.packageId ?? "",
   );
-  const [newName, setNewName] = useState("");
-  const [newDestinationId, setNewDestinationId] = useState("");
-  const [newTripId, setNewTripId] = useState("");
   const [photos, setPhotos] = useState<PendingPhoto[]>([]);
   const [progress, setProgress] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -93,10 +88,11 @@ export function AddGalleryPhotosModal({
   const [libraryOpen, setLibraryOpen] = useState(false);
   const addPhotos = useAddGalleryPhotos();
   const createCategory = useCreateGalleryAlbum();
-  const { options: destinationOptions } = useCategoriesByTypeKey("destination");
-  const { data: tripOptions = [] } = usePackageOptions();
+  const { data: allPackages = [] } = usePackagesForReorder(true);
+  const packageOptions = allPackages
+    .map((p) => ({ value: p.id, label: p.title }))
+    .sort((a, b) => a.label.localeCompare(b.label));
   const busy = progress !== null;
-  const isNew = categoryId === NEW_CATEGORY;
 
   // Free any preview URLs still held when the dialog unmounts.
   const photosRef = useRef(photos);
@@ -174,29 +170,23 @@ export function AddGalleryPhotosModal({
   };
 
   const save = async () => {
-    if (!categoryId) return setError("Choose a category for these photos.");
-    if (isNew && newName.trim().length < 3)
-      return setError("Give the new category a name (at least 3 letters).");
-    if (isNew && !newDestinationId)
-      return setError("Choose where the new category's photos were taken.");
+    const trip = allPackages.find((p) => p.id === packageId);
+    if (!trip) return setError("Choose a package for these photos.");
     if (photos.length === 0) return setError("Choose at least one photo.");
     setError(null);
     try {
-      let targetId = categoryId;
-      let targetName =
-        categories.find((c) => c.value === categoryId)?.label ?? "the gallery";
-      if (isNew) {
-        setProgress("Creating category…");
+      // Each package keeps one gallery album behind the scenes; reuse it or create it.
+      let targetId = categories.find((c) => c.packageId === trip.id)?.value;
+      const targetName = trip.title;
+      if (!targetId) {
+        setProgress("Preparing package gallery…");
         const created = await createCategory.mutateAsync({
-          title: newName.trim(),
-          destinationId: newDestinationId,
-          packageId: newTripId || null,
+          title: trip.title,
+          destinationId: trip.destinationId,
+          packageId: trip.id,
           isActive: true,
         });
         targetId = created.data.id;
-        targetName = created.data.title;
-        // A later failure keeps the category, so a retry adds to it instead of creating another.
-        setCategoryId(targetId);
       }
 
       const mediaIds: string[] = [];
@@ -360,56 +350,19 @@ export function AddGalleryPhotosModal({
 
         <Step
           n={photos.length > 0 ? 3 : 2}
-          title="Which category do they belong to?"
+          title="Which package do they belong to?"
         >
           <div className="max-w-sm">
             <Select
-              aria-label="Category"
-              placeholder="Select a category"
-              hint="Visitors can filter the website's gallery by category."
-              options={[
-                ...categories.map((c) => ({
-                  value: c.value,
-                  label: c.tripTitle
-                    ? `${c.label} (also on trip: ${c.tripTitle})`
-                    : c.label,
-                })),
-                { value: NEW_CATEGORY, label: "+ New category…" },
-              ]}
-              value={categoryId}
-              onChange={(e) => setCategoryId(e.target.value)}
+              aria-label="Package"
+              placeholder="Select a package"
+              hint="Visitors can filter the website gallery by package."
+              options={packageOptions}
+              value={packageId}
+              onChange={(e) => setPackageId(e.target.value)}
               disabled={busy}
             />
           </div>
-          {isNew && (
-            <div className="grid gap-4 rounded-xl border border-gray-200 bg-gray-50 p-4 sm:grid-cols-3">
-              <Input
-                label="Category name"
-                placeholder="e.g. Everest Base Camp"
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-                disabled={busy}
-              />
-              <Select
-                label="Where were they taken?"
-                placeholder="Select a place"
-                options={destinationOptions}
-                value={newDestinationId}
-                onChange={(e) => setNewDestinationId(e.target.value)}
-                disabled={busy}
-              />
-              <Select
-                label="Also show on a trip page? (optional)"
-                options={[
-                  { value: "", label: "No — gallery only" },
-                  ...tripOptions,
-                ]}
-                value={newTripId}
-                onChange={(e) => setNewTripId(e.target.value)}
-                disabled={busy}
-              />
-            </div>
-          )}
         </Step>
       </div>
       {libraryOpen && (

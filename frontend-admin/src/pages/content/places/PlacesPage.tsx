@@ -53,12 +53,6 @@ export default function PlacesPage() {
 
   const columns: DataTableColumn<Place>[] = [
     { key: "placeName", header: "Name", render: (p) => <span className="font-medium text-gray-900">{p.placeName}</span> },
-    { key: "placeElevation", header: "Elevation", render: (p) => p.placeElevation || "—" },
-    {
-      key: "isFeatured",
-      header: "Featured",
-      render: (p) => <Badge label={p.isFeatured ? "Featured" : "—"} variant={p.isFeatured ? "indigo" : "gray"} />,
-    },
     {
       key: "isActive",
       header: "Status",

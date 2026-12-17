@@ -10,7 +10,7 @@ import { DataTable, type DataTableColumn } from "@/components/table/DataTable";
 import { TableActions } from "@/components/table/TableActions";
 import { Pagination } from "@/components/table/Pagination";
 import { SearchInput } from "@/components/table/SearchInput";
-import { GroupFaqFormDrawer } from "@/components/group-faq/GroupFaqFormDrawer";
+import { GroupFaqFormDrawer, type CreateManyResult } from "@/components/group-faq/GroupFaqFormDrawer";
 import { usePermission } from "@/hooks/usePermission";
 import { useGroupFaqs, useCreateGroupFaq, useUpdateGroupFaq, useDeleteGroupFaq } from "@/hooks/queries/useGroupFaqs";
 import { getErrorMessage } from "@/lib/apiError";
@@ -55,6 +55,22 @@ export default function GroupFaqsPage() {
         onError: (err) => setError(getErrorMessage(err)),
       });
     }
+  };
+
+  // Several questions at once: each one becomes its own Group FAQ, saved one after another.
+  const handleCreateMany = async (items: CreateGroupFaqDto[]): Promise<CreateManyResult> => {
+    setError(null);
+    let created = 0;
+    for (const item of items) {
+      try {
+        await createGroupFaq.mutateAsync(item);
+        created += 1;
+      } catch (err) {
+        return { created, error: `Saved ${created} of ${items.length}. ${getErrorMessage(err)}` };
+      }
+    }
+    closeForm();
+    return { created };
   };
 
   const handleDelete = () => {
@@ -149,6 +165,7 @@ export default function GroupFaqsPage() {
           onClose={closeForm}
           groupFaq={formTarget}
           onSubmit={handleFormSubmit}
+          onSubmitMany={handleCreateMany}
           isLoading={createGroupFaq.isPending || updateGroupFaq.isPending}
         />
       )}

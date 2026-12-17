@@ -24,27 +24,20 @@ import { AttachmentGallery } from "@/components/media/AttachmentGallery";
 import { CostCategoriesEditor } from "@/components/package/CostCategoriesEditor";
 import { groupCostDetails, toCostDetailPayload, type CostFormShape } from "@/components/package/costCategoryGroups";
 import { LegacyPackagePhotos } from "@/components/package/LegacyPackagePhotos";
-import { ScopedCategoryCreateDrawer } from "@/components/category/ScopedCategoryCreateDrawer";
-import { PlaceCreateDrawer } from "@/components/place/PlaceCreateDrawer";
 import { FaqFormDrawer } from "@/components/faq/FaqFormDrawer";
 import { GroupFaqFormDrawer } from "@/components/group-faq/GroupFaqFormDrawer";
-import { TripInfoFormDrawer } from "@/components/trip-info/TripInfoFormDrawer";
-import { PackageCreateDrawer } from "@/components/package/PackageCreateDrawer";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { useInlineCreate } from "@/hooks/useInlineCreate";
 import { useCategoriesByTypeKey } from "@/hooks/useCategoriesByTypeKey";
-import { useCategories, useCreateCategory } from "@/hooks/queries/useCategories";
+import { useCategories } from "@/hooks/queries/useCategories";
 import { isTourType } from "@/lib/tourTypes";
-import { usePlaces, useCreatePlace } from "@/hooks/queries/usePlaces";
 import { useFaqs, useCreateFaq } from "@/hooks/queries/useFaqs";
 import { useGroupFaqs, useCreateGroupFaq } from "@/hooks/queries/useGroupFaqs";
-import { useTripInfos, useCreateTripInfo } from "@/hooks/queries/useTripInfos";
-import { usePackages, useCreatePackage } from "@/hooks/queries/usePackages";
 import { toNumber } from "@/lib/decimal";
+import { getErrorMessage } from "@/lib/apiError";
 import type { Package, PackageFormValues } from "@/types/package";
 import type { CreateFaqDto } from "@/types/faq";
 import type { CreateGroupFaqDto } from "@/types/group-faq";
-import type { CreateTripInfoDto } from "@/types/trip-info";
 
 /**
  * An optional number field fed by a plain `<input type="number">` via
@@ -134,8 +127,8 @@ const schema = z.object({
   highlights: z.string().optional(),
   packingListIntro: z.string().optional(),
 
-  price: z.number().min(0, "Price is required"),
-  duration: z.number().min(0, "Duration is required"),
+  price: z.number({ message: "Price is required" }).min(1, "Price must be at least 1"),
+  duration: z.number({ message: "Duration is required" }).min(1, "Duration must be at least 1"),
   durationType: z.string().min(1, "Duration type is required"),
   groupSize: z.string().optional(),
   discount: optionalNumber(),
@@ -223,13 +216,8 @@ const INCLUSION_SECTIONS: PanelSection[] = [
 const FACTS_SECTIONS: PanelSection[] = [
   { id: "trip-facts", label: "Trip Facts" },
   { id: "trip-highlights", label: "Trip Highlights" },
-  { id: "departure-note", label: "Departure Note" },
-  { id: "good-to-know", label: "Good to Know" },
-  { id: "trip-info", label: "Trip Info" },
+  { id: "practical-info", label: "Practical Info" },
   { id: "faqs", label: "FAQs" },
-  { id: "related", label: "Related" },
-  { id: "additional", label: "Additional" },
-  { id: "trip-map", label: "Trip Map" },
 ];
 
 const GEAR_SECTIONS: PanelSection[] = [{ id: "packing-list", label: "Packing List" }];
@@ -292,8 +280,8 @@ export function PackageForm({ defaultValues, initialPlacement, onSubmit, isLoadi
       packingListIntro: defaultValues?.packingListIntro ?? "",
 
       price: toNumber(defaultValues?.price) ?? 0,
-      duration: toNumber(defaultValues?.duration) ?? 0,
-      durationType: defaultValues?.durationType ?? "",
+      duration: toNumber(defaultValues?.duration) ?? 1,
+      durationType: defaultValues?.durationType ?? "Days",
       groupSize: defaultValues?.groupSize ?? "",
       discount: toNumber(defaultValues?.discount),
       b2bNetPrice: toNumber(defaultValues?.b2bNetPrice),
@@ -371,7 +359,6 @@ export function PackageForm({ defaultValues, initialPlacement, onSubmit, isLoadi
   const addOnsArray = useFieldArray({ control, name: "addOns" });
   const watchedAddOns = useWatch({ control, name: "addOns" });
   const tiersArray = useFieldArray({ control, name: "tiers" });
-  const extraFaqsArray = useFieldArray({ control, name: "extraFaqs" });
 
   // Classification pickers — each scoped to the CategoryType of the same key,
   // per the schema's own comment listing these as example keys.
@@ -381,20 +368,6 @@ export function PackageForm({ defaultValues, initialPlacement, onSubmit, isLoadi
   const tourTypeIds = new Set((destinationTree?.data.items ?? []).filter(isTourType).map((c) => c.id));
   const destinationOnly = { ...destination, options: destination.options.filter((o) => !tourTypeIds.has(o.value)) };
   const grade = useCategoriesByTypeKey("trip_gradings");
-  const style = useCategoriesByTypeKey("trip_style");
-  const transportation = useCategoriesByTypeKey("transportation");
-  const meals = useCategoriesByTypeKey("meals");
-  const accommodation = useCategoriesByTypeKey("accommodation");
-  // The "Categories" tags (Nepal Tours, Everest Region Treks, ...) that decide
-  // which public category pages a package appears on live in the same
-  // "destination" tree as the single Destination field above — that's how the
-  // legacy data is modeled (there is no separate "package" category type).
-  const generalCategories = useCategoriesByTypeKey("destination");
-  // Package's "FAQ categories" pulls from the same taxonomy GroupFAQ questions are grouped under.
-  const faqCategories = useCategoriesByTypeKey("faq-group");
-
-  const { data: placesData } = usePlaces({ perPage: 200, isActive: true });
-  const placeOptions = (placesData?.data.items ?? []).map((p) => ({ value: p.id, label: p.placeName }));
 
   const { data: faqsData } = useFaqs({ perPage: 200, isActive: true });
   const faqOptions = (faqsData?.data.items ?? []).map((f) => ({ value: f.id, label: f.question }));
@@ -402,22 +375,22 @@ export function PackageForm({ defaultValues, initialPlacement, onSubmit, isLoadi
   const { data: groupFaqsData } = useGroupFaqs({ perPage: 200, isActive: true });
   const groupFaqOptions = (groupFaqsData?.data.items ?? []).map((f) => ({ value: f.id, label: f.question }));
 
-  const { data: tripInfosData } = useTripInfos({ perPage: 200, isActive: true });
-  const tripInfoOptions = (tripInfosData?.data.items ?? []).map((t) => ({ value: t.id, label: t.title }));
-
-  const { data: relatedPackagesData } = usePackages({ perPage: 200 });
-  const relatedPackageOptions = (relatedPackagesData?.data.items ?? [])
-    .filter((p) => p.id !== defaultValues?.id)
-    .map((p) => ({ value: p.id, label: p.title }));
-
-  // One useCreateCategory() mutation, reused for all 8 category-based pickers
-  // (each ScopedCategoryCreateDrawer attaches its own scope's typeId on submit).
-  const categoryCreate = useInlineCreate(useCreateCategory(), (res) => ({ value: res.data.id, label: res.data.title }));
-  const placeCreate = useInlineCreate(useCreatePlace(), (res) => ({ value: res.data.id, label: res.data.placeName }));
   const faqCreate = useInlineCreate(useCreateFaq(), (res) => ({ value: res.data.id, label: res.data.question }));
-  const groupFaqCreate = useInlineCreate(useCreateGroupFaq(), (res) => ({ value: res.data.id, label: res.data.question }));
-  const tripInfoCreate = useInlineCreate(useCreateTripInfo(), (res) => ({ value: res.data.id, label: res.data.title }));
-  const relatedPackageCreate = useInlineCreate(useCreatePackage(), (res) => ({ value: res.data.id, label: res.data.title }));
+  const createGroupFaqMutation = useCreateGroupFaq();
+  const groupFaqCreate = useInlineCreate(createGroupFaqMutation, (res) => ({ value: res.data.id, label: res.data.question }));
+  // Several questions at once: each becomes its own Group FAQ, saved one after another.
+  const createManyGroupFaqs = async (items: CreateGroupFaqDto[]) => {
+    const created: { value: string; label: string }[] = [];
+    for (const item of items) {
+      try {
+        const res = await createGroupFaqMutation.mutateAsync(item);
+        created.push({ value: res.data.id, label: res.data.question });
+      } catch (err) {
+        return { created, error: `Saved ${created.length} of ${items.length}. ${getErrorMessage(err)}` };
+      }
+    }
+    return { created };
+  };
 
   const submit = (values: FormValues) => {
     onSubmit({
@@ -487,56 +460,6 @@ export function PackageForm({ defaultValues, initialPlacement, onSubmit, isLoadi
 
   type ScopedCategories = { categoryType: { id: string } | undefined; options: { value: string; label: string }[] };
 
-  const categoryCreateDrawer = (scoped: ScopedCategories, label: string) => ({
-    label: "Category",
-    render: ({
-      isOpen,
-      onClose,
-      onCreated,
-    }: {
-      isOpen: boolean;
-      onClose: () => void;
-      onCreated: (opt: { value: string; label: string }) => void;
-    }) => (
-      <ScopedCategoryCreateDrawer
-        isOpen={isOpen}
-        onClose={onClose}
-        typeLabel={label}
-        onSubmit={(data) => categoryCreate.submit({ ...data, typeId: scoped.categoryType!.id }, onCreated)}
-        isLoading={categoryCreate.isLoading}
-        error={categoryCreate.error}
-        onDismissError={categoryCreate.clearError}
-      />
-    ),
-  });
-
-  const scopedPicker = (scoped: ScopedCategories, name: "categoryIds" | "faqCategoryIds", label: string, keyLabel: string) => (
-    <div className="sm:col-span-2">
-      <Controller
-        name={name}
-        control={control}
-        render={({ field }) => (
-          <div>
-            <label className="mb-1.5 block text-sm font-medium text-gray-700">{label}</label>
-            {scoped.categoryType ? (
-              <MultiSelectTags
-                options={scoped.options}
-                value={field.value}
-                onChange={field.onChange}
-                placeholder={`Add ${label.toLowerCase()}…`}
-                create={categoryCreateDrawer(scoped, label)}
-              />
-            ) : (
-              <p className="text-xs text-gray-500">
-                No "{keyLabel}" category type exists yet — create one under Category Types first.
-              </p>
-            )}
-          </div>
-        )}
-      />
-    </div>
-  );
-
   const singleScopedPicker = (
     scoped: ScopedCategories,
     name: "destinationId" | "gradeId" | "styleId" | "transportationId" | "mealsId" | "accommodationId",
@@ -561,7 +484,6 @@ export function PackageForm({ defaultValues, initialPlacement, onSubmit, isLoadi
               onChange={field.onChange}
               placeholder={required ? `Select ${label.toLowerCase()}…` : "None"}
               error={errors[name]?.message}
-              create={categoryCreateDrawer(scoped, label)}
             />
           )}
         />
@@ -583,6 +505,7 @@ export function PackageForm({ defaultValues, initialPlacement, onSubmit, isLoadi
       isOpen: boolean;
       onClose: () => void;
       onCreated: (opt: { value: string; label: string }) => void;
+      onCreatedMany?: (opts: { value: string; label: string }[]) => void;
     }) => React.ReactNode,
   ) => (
     <div className="sm:col-span-2">
@@ -605,17 +528,6 @@ export function PackageForm({ defaultValues, initialPlacement, onSubmit, isLoadi
     </div>
   );
 
-  const placesPicker = relationPicker("placeIds", "Places", placeOptions, "Place", ({ isOpen, onClose, onCreated }) => (
-    <PlaceCreateDrawer
-      isOpen={isOpen}
-      onClose={onClose}
-      onSubmit={(data) => placeCreate.submit(data, onCreated)}
-      isLoading={placeCreate.isLoading}
-      error={placeCreate.error}
-      onDismissError={placeCreate.clearError}
-    />
-  ));
-
   const faqsPicker = relationPicker("faqIds", "FAQs", faqOptions, "FAQ", ({ isOpen, onClose, onCreated }) => (
     <FaqFormDrawer
       isOpen={isOpen}
@@ -628,46 +540,24 @@ export function PackageForm({ defaultValues, initialPlacement, onSubmit, isLoadi
     />
   ));
 
-  const groupFaqsPicker = relationPicker("groupFaqIds", "Group FAQs", groupFaqOptions, "Group FAQ", ({ isOpen, onClose, onCreated }) => (
+  const groupFaqsPicker = relationPicker("groupFaqIds", "Group FAQs", groupFaqOptions, "Group FAQ", ({ isOpen, onClose, onCreated, onCreatedMany }) => (
     <GroupFaqFormDrawer
       isOpen={isOpen}
       onClose={onClose}
       groupFaq={null}
       onSubmit={(data) => groupFaqCreate.submit(data as CreateGroupFaqDto, onCreated)}
+      onSubmitMany={async (items) => {
+        const { created, error } = await createManyGroupFaqs(items);
+        // Tick everything that was saved, even when a later one failed.
+        if (created.length > 0) onCreatedMany?.(created);
+        if (!error) onClose();
+        return { created: created.length, error };
+      }}
       isLoading={groupFaqCreate.isLoading}
       error={groupFaqCreate.error}
       onDismissError={groupFaqCreate.clearError}
     />
   ));
-
-  const tripInfosPicker = relationPicker("tripInfoIds", "Trip Info", tripInfoOptions, "Trip Info", ({ isOpen, onClose, onCreated }) => (
-    <TripInfoFormDrawer
-      isOpen={isOpen}
-      onClose={onClose}
-      tripInfo={null}
-      onSubmit={(data) => tripInfoCreate.submit(data as CreateTripInfoDto, onCreated)}
-      isLoading={tripInfoCreate.isLoading}
-      error={tripInfoCreate.error}
-      onDismissError={tripInfoCreate.clearError}
-    />
-  ));
-
-  const relatedPackagesPicker = relationPicker(
-    "customRelatedIds",
-    "Related Packages",
-    relatedPackageOptions,
-    "Package",
-    ({ isOpen, onClose, onCreated }) => (
-      <PackageCreateDrawer
-        isOpen={isOpen}
-        onClose={onClose}
-        onSubmit={(data) => relatedPackageCreate.submit(data, onCreated)}
-        isLoading={relatedPackageCreate.isLoading}
-        error={relatedPackageCreate.error}
-        onDismissError={relatedPackageCreate.clearError}
-      />
-    ),
-  );
 
   const richText = (
     name: "abstract" | "details" | "highlights" | "tripInfoText" | "usefulInfo" | "departureNote" | "packingListIntro",
@@ -752,28 +642,25 @@ export function PackageForm({ defaultValues, initialPlacement, onSubmit, isLoadi
                 <Input label="URL Title" hint="Defaults to the package title" error={errors.urlTitle?.message} {...register("urlTitle")} />
                 <Input label="Slug" hint="Leave blank to auto-generate" error={errors.slug?.message} {...register("slug")} />
                 <div className="sm:col-span-2">
-                  <Input label="Canonical" hint="Leave blank to use this package's own URL" error={errors.canonical?.message} {...register("canonical")} />
                 </div>
               </FormSection>
             </SectionAnchor>
 
             <SectionAnchor id="categorization">
               <FormSection title="Categorization" columns={2}>
-                <Input label="Package Duration" type="number" step="0.5" required error={errors.duration?.message} {...register("duration", { valueAsNumber: true })} />
+                <Input label="Package Duration" type="number" step="0.5" min={1} required error={errors.duration?.message} {...register("duration", { valueAsNumber: true })} />
                 <Input label="Duration Unit" hint='e.g. "Days", "Nights"' required error={errors.durationType?.message} {...register("durationType")} />
                 <TripPlacementField
                   control={control}
                   setValue={setValue}
                   destinationPicker={singleScopedPicker(destinationOnly, "destinationId", "Destination", "destination", true)}
                 />
-                {scopedPicker(generalCategories, "categoryIds", "Categories", "destination")}
-                {placesPicker}
               </FormSection>
             </SectionAnchor>
 
             <SectionAnchor id="pricing">
               <FormSection title="Pricing" description="Headline price — group-size tiers live under Group Price" columns={2}>
-                <Input label="Price" type="number" step="0.01" required error={errors.price?.message} {...register("price", { valueAsNumber: true })} />
+                <Input label="Price" type="number" step="0.01" min={1} required error={errors.price?.message} {...register("price", { valueAsNumber: true })} />
                 <Input label="Discount" type="number" step="0.01" error={errors.discount?.message} {...register("discount", { valueAsNumber: true })} />
               </FormSection>
             </SectionAnchor>
@@ -941,10 +828,6 @@ export function PackageForm({ defaultValues, initialPlacement, onSubmit, isLoadi
             <SectionAnchor id="trip-facts">
               <FormSection title="Trip Facts" columns={2}>
                 {singleScopedPicker(grade, "gradeId", "Trip Grade", "trip_gradings")}
-                {singleScopedPicker(style, "styleId", "Trip Style", "trip_style")}
-                {singleScopedPicker(transportation, "transportationId", "Transportation", "transportation")}
-                {singleScopedPicker(accommodation, "accommodationId", "Accommodation", "accommodation")}
-                {singleScopedPicker(meals, "mealsId", "Meals", "meals")}
                 <Input label="Group Size" error={errors.groupSize?.message} {...register("groupSize")} />
                 <Input label="Max Altitude" error={errors.maxAltitude?.message} {...register("maxAltitude")} />
                 <div />
@@ -981,71 +864,21 @@ export function PackageForm({ defaultValues, initialPlacement, onSubmit, isLoadi
               <FormSection title="Trip Highlights">{richText("highlights", "Highlights")}</FormSection>
             </SectionAnchor>
 
-            <SectionAnchor id="departure-note">
-              <FormSection title="Departure Note">{richText("departureNote", "Departure Note")}</FormSection>
-            </SectionAnchor>
-
-            <SectionAnchor id="good-to-know">
-              <FormSection title="Good to Know">{richText("usefulInfo", "Useful Info")}</FormSection>
-            </SectionAnchor>
-
-            <SectionAnchor id="trip-info">
-              <FormSection title="Trip Info" columns={2}>
-                {tripInfosPicker}
-                {richText("tripInfoText", "Trip Note")}
+            <SectionAnchor id="practical-info">
+              <FormSection
+                title="Practical Info"
+                description="Shown on the public page under “Know Before You Go”. Use a Heading for each topic (e.g. Permits) and write the details below it."
+              >
+                {richText("tripInfoText", "Practical Info")}
               </FormSection>
             </SectionAnchor>
 
             <SectionAnchor id="faqs">
               <FormSection title="FAQs" columns={2}>
-                {scopedPicker(faqCategories, "faqCategoryIds", "FAQ Categories", "faq-group")}
                 {faqsPicker}
                 {groupFaqsPicker}
               </FormSection>
 
-              <div className="mt-4">
-                {!extraFaqsIsStructured && (
-                  <div className="mb-4">
-                    <Alert
-                      variant="warning"
-                      message="This package's FAQ content is legacy raw HTML, not the structured question/answer pairs below — it still renders on the public site, but isn't editable from this form. Adding an item here starts a fresh structured list instead; saving afterward replaces the legacy HTML with whatever's in this list."
-                    />
-                  </div>
-                )}
-                <Repeater
-                  label="Extra FAQs"
-                  description="Ad-hoc question/answer pairs specific to this package — not linked to the shared FAQ library"
-                  fields={extraFaqsArray.fields}
-                  onAdd={() => extraFaqsArray.append({ question: "", answer: "" })}
-                  onRemove={extraFaqsArray.remove}
-                  emptyMessage="No extra FAQs yet."
-                  renderRow={(_field, index) => (
-                    <div className="space-y-3">
-                      <Input label="Question" required {...register(`extraFaqs.${index}.question`)} error={errors.extraFaqs?.[index]?.question?.message} />
-                      {repeaterRichText(`extraFaqs.${index}.answer`, "Answer")}
-                    </div>
-                  )}
-                />
-              </div>
-            </SectionAnchor>
-
-            <SectionAnchor id="related">
-              <FormSection title="Related" columns={2}>
-                {relatedPackagesPicker}
-              </FormSection>
-            </SectionAnchor>
-
-            <SectionAnchor id="additional">
-              <FormSection title="Additional Fields" description="Free-form fields carried over from the legacy system, no fixed purpose" columns={2}>
-                <Input label="Additional Field 1" error={errors.additionalField1?.message} {...register("additionalField1")} />
-                <Input label="Additional Field 2" error={errors.additionalField2?.message} {...register("additionalField2")} />
-              </FormSection>
-            </SectionAnchor>
-
-            <SectionAnchor id="trip-map">
-              <FormSection title="Trip Map" description="Route/trek map shown on the package page" columns={2}>
-                <AttachmentField label="Map Image" ownerType={PACKAGE_OWNER_TYPE} ownerId={defaultValues?.id} role="MAP" />
-              </FormSection>
             </SectionAnchor>
           </SectionedLayout>
         </div>

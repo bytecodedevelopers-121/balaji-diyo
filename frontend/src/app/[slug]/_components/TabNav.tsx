@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 const ALL_TABS = [
   { id: "trip-facts", label: "Trip Facts" },
   { id: "overview", label: "Overview" },
-  { id: "map", label: "Route Map" },
+  { id: "map", label: "Maps" },
   { id: "includes", label: "Service Details & Add-Ons" },
   { id: "departures", label: "Departures" },
   { id: "media-gallery", label: "Media Gallery" },

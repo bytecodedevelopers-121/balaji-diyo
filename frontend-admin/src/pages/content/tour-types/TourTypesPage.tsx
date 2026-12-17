@@ -38,8 +38,7 @@ const emptyForm = (): FormState => ({ title: "", slug: "", description: "", isAc
  * categories, so each has a public browse page at /<slug> like every other category.
  */
 export default function TourTypesPage() {
-  const noun = "Tour Type";
-  const canCreate = usePermission("create:category");
+  const noun = "Tour Category";
   const canEdit = usePermission("update:category");
   const canDelete = usePermission("delete:category");
   const qc = useQueryClient();
@@ -51,7 +50,7 @@ export default function TourTypesPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    document.title = `${noun}s | ${COMPANY_INFO.name} Admin`;
+    document.title = `Tour Categories | ${COMPANY_INFO.name} Admin`;
   }, []);
 
   const { data: typesData } = useCategoryTypes({ perPage: 100 });
@@ -144,20 +143,15 @@ export default function TourTypesPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title={`${noun}s`}
-        action={
-          <>
-            <RefreshButton isFetching={isFetching} onRefresh={refetch} />
-            {canCreate && <Button onClick={() => open(null)}>+ Add {noun}</Button>}
-          </>
-        }
+        title="Tour Categories"
+        action={<RefreshButton isFetching={isFetching} onRefresh={refetch} />}
       />
 
-      {isError && <Alert variant="error" message={`Failed to load ${noun.toLowerCase()}s.`} />}
+      {isError && <Alert variant="error" message={"Failed to load tour categories."} />}
       {error && target === undefined && <Alert variant="error" message={error} onClose={() => setError(null)} />}
 
       <PageCard padding="sm">
-        <DataTable columns={columns} data={rows} isLoading={isLoading} emptyMessage={`No ${noun.toLowerCase()}s yet.`} />
+        <DataTable columns={columns} data={rows} isLoading={isLoading} emptyMessage={"No tour categories yet."} />
       </PageCard>
 
       <Drawer
@@ -179,7 +173,7 @@ export default function TourTypesPage() {
         <div className="space-y-4">
           {error && <Alert variant="error" message={error} onClose={() => setError(null)} />}
           <Input
-            label="Tour type name"
+            label="Tour category name"
             required
             value={form.title}
             onChange={(e) => {

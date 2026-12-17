@@ -51,7 +51,7 @@ const GALLERY_COPY = {
 /** What every trip page's "Add-ons & Options" box says until an admin saves something (same as frontend/src/features/page-content/trip-defaults.ts). */
 const TRIP_COPY = {
   addons: {
-    title: "{trip} Options: How would you like to experience the {trip}?",
+    title: "Options: How would you like to experience this trip?",
     body: [
       "<p><strong>Are you a solo traveller joining a group trek and want to have a private room?</strong></p>",
       "<ul><li>A solo traveller will be paired with another traveller when joining the group trek. We guarantee a single room in Kathmandu and most of the accommodation during the trek. Please select ‘Single room’ at checkout time if you want to have a private room.</li></ul>",
@@ -516,14 +516,14 @@ export const PAGE_DEFS: PageDef[] = [
         key: "addons",
         title: "Add-ons & Options box",
         description:
-          "Shown on every trip page above the package's optional add-ons. Write {trip} where the package name should go. The add-ons and their prices are set per package in Packages → What's Included → Add-ons.",
+          "Shown on every trip page above the package's optional add-ons. The add-ons and their prices are set per package in Packages → What's Included → Add-ons.",
         fields: [
           {
-            ...text("title", "Heading", "{trip} is replaced by the package name. Leave empty to show no heading."),
+            ...text("title", "Heading", "Plain text shown as the heading of this box. Leave empty to show no heading."),
             defaultValue: TRIP_COPY.addons.title,
           },
           {
-            ...rich("body", "Text", "Bold, lists and links are kept. {trip} works here too."),
+            ...rich("body", "Text", "Bold, lists and links are kept."),
             defaultValue: TRIP_COPY.addons.body,
           },
         ],

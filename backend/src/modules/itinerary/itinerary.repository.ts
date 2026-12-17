@@ -56,6 +56,7 @@ export interface ItineraryCreateData {
   packageId: string;
   title: string;
   detailsText?: string | null;
+  dailyPlanTitle?: string | null;
   mapData?: string | null;
   details?: DetailItem[];
   slug?: string;
@@ -101,6 +102,7 @@ export class ItineraryRepository {
           packageId: data.packageId,
           title: data.title,
           detailsText: data.detailsText ?? null,
+          dailyPlanTitle: data.dailyPlanTitle ?? null,
           mapData: data.mapData ?? null,
           details: { create: detailRows(data.details ?? []) },
         },
@@ -190,6 +192,7 @@ export class ItineraryRepository {
         data: {
           title: data.title,
           detailsText: data.detailsText,
+          dailyPlanTitle: data.dailyPlanTitle,
           mapData: data.mapData,
         },
         include: itineraryInclude,
