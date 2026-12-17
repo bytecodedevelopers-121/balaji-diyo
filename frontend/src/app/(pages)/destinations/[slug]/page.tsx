@@ -41,7 +41,7 @@ export default async function DestinationPage({ params }: PageProps) {
 
   return (
     <>
-      <section className="dhero" style={{ backgroundImage: `url('${destination.image}')`, backgroundPosition: destination.position }}>
+      <section className="dhero" style={{ ...(destination.image ? { backgroundImage: `url('${destination.image}')` } : { backgroundColor: "#1c0d0a" }), backgroundPosition: destination.position }}>
         <div className="wrap">
           <div className="crumbs"><Link href="/">Home</Link> · <Link href="/destinations">Destinations</Link> · {destination.name}</div>
           {destination.country ? <span className="dtag">{destination.country}</span> : null}

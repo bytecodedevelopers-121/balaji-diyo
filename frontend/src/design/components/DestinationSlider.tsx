@@ -32,7 +32,7 @@ export function DestinationSlider({ destinations, counts }: { destinations: Dest
           onClick={() => setActive(i)}
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={d.image} alt={d.name} style={{ objectPosition: d.position }} loading="lazy" />
+          {d.image ? <img src={d.image} alt={d.name} style={{ objectPosition: d.position }} loading="lazy" /> : null}
           <div className="dsh" />
           <div className="dnum">0{i + 1}</div>
           <div className="dtx">
