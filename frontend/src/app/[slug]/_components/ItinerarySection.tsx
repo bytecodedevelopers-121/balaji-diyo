@@ -80,9 +80,15 @@ export function ItinerarySection({ trip }: { trip: PackageDetail }) {
                 <h5 className="min-w-0 flex-1 text-[17px] leading-snug font-semibold">
                   <span className="uppercase">Day {String(day.day).padStart(2, "0")}:</span> {day.title}
                 </h5>
-                {day.altitudeM > 0 ? (
-                  <span className="hidden shrink-0 rounded-pill bg-white/20 px-2.5 py-0.5 text-[12px] font-semibold sm:inline">
-                    {day.altitudeM.toLocaleString()} m
+                {day.originElevationM || day.destinationElevationM ? (
+                  <span className="hidden shrink-0 items-center gap-1.5 rounded-pill bg-white/20 px-2.5 py-0.5 text-[12px] font-semibold sm:inline-flex">
+                    {day.originElevationM ? (
+                      <span title="Origin elevation">{day.originElevationM.toLocaleString()} m</span>
+                    ) : null}
+                    {day.originElevationM && day.destinationElevationM ? <span aria-hidden="true">→</span> : null}
+                    {day.destinationElevationM ? (
+                      <span title="Destination elevation">{day.destinationElevationM.toLocaleString()} m</span>
+                    ) : null}
                   </span>
                 ) : null}
                 <ChevronDown
@@ -93,6 +99,40 @@ export function ItinerarySection({ trip }: { trip: PackageDetail }) {
 
               <div className="itin-day-body ml-4 border-l border-dashed border-[#c8962e] pt-4 pb-8 pl-6 sm:pl-8">
                 <p className="text-[16px] leading-[1.75] whitespace-pre-line text-brand-neutral-800">{day.description}</p>
+
+                {day.stops && day.stops.length > 1
+                  ? day.stops.map((stop, i) => (
+                      <div key={i} className="mt-5 rounded-md border border-[#e7dfd2] bg-[#fbf8f2] p-4">
+                        <p className="text-[15px] font-semibold text-brand-neutral-900">
+                          Stop {i + 1}
+                          {stop.title ? `: ${stop.title}` : ""}
+                        </p>
+                        {stop.locations.length > 0 || stop.originElevationM || stop.destinationElevationM ? (
+                          <p className="mt-1 text-[13px] text-brand-neutral-700">
+                            {stop.locations.map((l) => l.label).join(" → ")}
+                            {stop.originElevationM || stop.destinationElevationM
+                              ? ` (${stop.originElevationM ?? "–"} m → ${stop.destinationElevationM ?? "–"} m)`
+                              : ""}
+                          </p>
+                        ) : null}
+                        {stop.description ? (
+                          <p className="mt-2 text-[15px] leading-[1.7] whitespace-pre-line text-brand-neutral-800">
+                            {stop.description}
+                          </p>
+                        ) : null}
+                        <p className="mt-2 text-[13px] text-brand-neutral-700">
+                          {[
+                            stop.distanceKm !== undefined ? `Distance: ${stop.distanceKm} km` : "",
+                            stop.meals ? `Meals: ${stop.meals}` : "",
+                            stop.accommodation ? `Accommodation: ${stop.accommodation}` : "",
+                            stop.lunchPlace ? `Lunch: ${stop.lunchPlace}` : "",
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </p>
+                      </div>
+                    ))
+                  : null}
 
                 <ul className="mt-4 flex flex-wrap gap-x-7 gap-y-3 text-[13px] text-brand-neutral-800">
                   {facts.map(({ Icon, text }) => (

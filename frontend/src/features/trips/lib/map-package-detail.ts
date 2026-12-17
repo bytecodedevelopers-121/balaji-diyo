@@ -2,8 +2,10 @@ import { toNumber } from "@/lib/decimal";
 import type {
   PackageDetail,
   ItineraryDay,
+  ItineraryStop,
   ItineraryLocation,
   CostTier,
+  PriceRow,
   AddOn,
   Departure,
   FaqItem,
@@ -134,12 +136,30 @@ function parseDurationHours(duration: string | null | undefined): number {
   return /min/i.test(duration) ? Math.round((value / 60) * 100) / 100 : value;
 }
 
-/** `"1,400"` / `"5,364"` (elevation in meters) or literal `"undefined"`/`"null"` junk from the migration → a clean number, or `undefined` when unparseable. */
+/** First number in a free-text admin value (`"1,400"`, `"12km"`, `"3,440 m"`) with its unit text, or null — also null for the literal `"undefined"`/`"null"` junk from the migration. */
+function numberWithUnit(value: string | null | undefined): { n: number; unit: string } | null {
+  if (!value || /undefined|null/i.test(value)) return null;
+  const match = value.match(/(\d[\d,]*(?:\.\d+)?)\s*([a-zA-Z]*)/);
+  if (!match) return null;
+  const n = Number(match[1]!.replace(/,/g, ""));
+  return Number.isFinite(n) ? { n, unit: match[2]!.toLowerCase() } : null;
+}
+
+/** Elevation in metres from `"1,400"`, `"5,364 m"` or `"10,000 ft"`; `undefined` when unparseable. */
 function parseMeters(value: string | null | undefined): number | undefined {
-  if (!value) return undefined;
-  const cleaned = value.replace(/,/g, "");
-  const n = Number(cleaned);
-  return Number.isFinite(n) && !/undefined|null/i.test(value) ? n : undefined;
+  const parsed = numberWithUnit(value);
+  if (!parsed) return undefined;
+  return parsed.unit.startsWith("f") ? Math.round(parsed.n * 0.3048) : parsed.n;
+}
+
+/** Distance in km from `"12"`, `"12km"`, `"12.5 km"`, `"800 m"` (metres) or `"5 miles"`; `undefined` when unparseable. */
+function parseDistanceKm(value: string | null | undefined): number | undefined {
+  const parsed = numberWithUnit(value);
+  if (!parsed) return undefined;
+  const { n, unit } = parsed;
+  if (unit === "m" || unit.startsWith("meter") || unit.startsWith("metre")) return Math.round(n) / 1000;
+  if (unit === "mi" || unit.startsWith("mile")) return Math.round(n * 1.609 * 10) / 10;
+  return n;
 }
 
 const TRAVEL_MODE_LABELS: Record<string, string> = {
@@ -211,16 +231,33 @@ function buildItineraryDays(
   placeSlugMaps: PlaceSlugMaps,
 ): ItineraryDay[] {
   const sorted = [...details].sort((a, b) => a.sortOrder - b.sortOrder);
-  const seenDays = new Set<string>();
-  const rows = sorted.filter((detail) => {
-    // A blank/missing itineraryDay never collides with another blank one
-    // — each gets its own unique fallback key so rows genuinely lacking a
-    // day number are kept, not silently merged away.
+  // Group legs by day: the first leg is the day's main entry, every leg (when a day has more than one) becomes a "stop".
+  const groups = new Map<string, ItineraryDetailResponse[]>();
+  for (const detail of sorted) {
     const key = detail.itineraryDay || `__row-${detail.sortOrder}`;
-    if (seenDays.has(key)) return false;
-    seenDays.add(key);
-    return true;
-  });
+    const list = groups.get(key);
+    if (list) list.push(detail);
+    else groups.set(key, [detail]);
+  }
+  const rows = [...groups.values()].map((g) => g[0]);
+
+  const toStop = (detail: ItineraryDetailResponse): ItineraryStop => {
+    const dest = resolveLocation(detail.destinationPlace, detail.destination, placeSlugMaps);
+    const orig = resolveLocation(detail.originPlace, detail.origin, placeSlugMaps);
+    return {
+      title: detail.itineraryTitle ?? "",
+      description: detail.itineraryDescription ? stripHtml(detail.itineraryDescription) : "",
+      locations: [orig, dest].filter(
+        (loc, i, all): loc is NonNullable<typeof loc> => !!loc && all.findIndex((o) => o?.label === loc.label) === i,
+      ),
+      originElevationM: parseMeters(detail.originElevation),
+      destinationElevationM: parseMeters(detail.destinationElevation),
+      distanceKm: parseDistanceKm(detail.distance),
+      meals: detail.meals ?? undefined,
+      accommodation: detail.accommodation ?? undefined,
+      lunchPlace: detail.lunchPlace ?? undefined,
+    };
+  };
 
   return rows.map((detail, index) => {
     const dayNumber = Number(detail.itineraryDay);
@@ -253,15 +290,21 @@ function buildItineraryDays(
       day: Number.isFinite(dayNumber) && dayNumber > 0 ? dayNumber : index + 1,
       title: detail.itineraryTitle ?? `Day ${index + 1}`,
       altitudeM: parseMeters(detail.destinationElevation) ?? parseMeters(detail.originElevation) ?? 0,
+      originElevationM: parseMeters(detail.originElevation),
+      destinationElevationM: parseMeters(detail.destinationElevation),
       durationHours: parseDurationHours(detail.duration),
       description: detail.itineraryDescription ? stripHtml(detail.itineraryDescription) : "",
       locations,
-      distanceKm: parseMeters(detail.distance),
+      distanceKm: parseDistanceKm(detail.distance),
       transport: mapTravelMode(detail.travelMode),
       meals: detail.meals ?? undefined,
       photos: detail.photos && detail.photos.length > 0 ? detail.photos : undefined,
       lunchPlace: detail.lunchPlace ?? undefined,
       accommodation: detail.accommodation ?? undefined,
+      stops: (() => {
+        const g = groups.get(detail.itineraryDay || `__row-${detail.sortOrder}`) ?? [];
+        return g.length > 1 ? g.map(toStop) : undefined;
+      })(),
       lat,
       lng,
     };
@@ -375,6 +418,26 @@ function formatGroupSize(minPeople: number, maxPeople: number): string {
 }
 
 /** Real `PriceGroup` rows cross a `packageTier` (Silver/Gold/Platinum-style) with people-count ranges (confirmed live) — the "Cost" section only renders one flat group-size table, so this picks the tier marked `isDefault` (falling back to the first tier present) rather than dumping every tier's rows together. */
+function buildPriceRows(priceGroups: PackageResponse["priceGroups"]): PriceRow[] {
+  if (priceGroups.length === 0) return [];
+  // Every price group is listed (a package can have e.g. a "Per person" and a "couple" tier); the tier name is shown when there are several.
+  const manyTiers = new Set(priceGroups.map((g) => g.packageTier)).size > 1;
+  return [...priceGroups]
+    .sort((a, b) => a.minPeople - b.minPeople)
+    .map((g) => {
+      const list = toNumber(g.unitPrice) ?? 0;
+      const offer = toNumber(g.offerUnitPrice ?? undefined);
+      const onOffer = offer !== undefined && offer > 0 && offer < list;
+      return {
+        groupSize: manyTiers ? `${g.packageTier} (${formatGroupSize(g.minPeople, g.maxPeople)})` : formatGroupSize(g.minPeople, g.maxPeople),
+        price: onOffer ? offer : list,
+        listPrice: onOffer ? list : undefined,
+        offerLabel: onOffer && g.offerLabel ? g.offerLabel : undefined,
+      };
+    })
+    .filter((row) => row.price > 0);
+}
+
 function buildCostTiers(priceGroups: PackageResponse["priceGroups"]): CostTier[] {
   if (priceGroups.length === 0) return [];
   const defaultTier = priceGroups.find((g) => g.isDefault)?.packageTier ?? priceGroups[0].packageTier;
@@ -508,14 +571,15 @@ function buildCostList(
 
 // ---- quick facts ----------------------------------------------------------
 
-function buildQuickFacts(pkg: PackageResponse): { label: string; value: string }[] {
+function buildQuickFacts(pkg: PackageResponse, maxAltitudeM: number): { label: string; value: string }[] {
   const facts: { label: string; value: string }[] = [
     { label: "Destination", value: pkg.destination.title },
     { label: "Duration", value: `${toNumber(pkg.duration) ?? pkg.duration} ${pkg.durationType}` },
   ];
   if (pkg.grade) facts.push({ label: "Difficulty", value: pkg.grade.title });
   if (pkg.style) facts.push({ label: "Activity", value: pkg.style.title });
-  if (pkg.maxAltitude) facts.push({ label: "Max Altitude", value: pkg.maxAltitude });
+  // Max altitude comes from the itinerary (highest elevation of any day/stop), not a separately typed field.
+  if (maxAltitudeM > 0) facts.push({ label: "Max Altitude", value: `${maxAltitudeM.toLocaleString()} m` });
   if (pkg.groupSize) facts.push({ label: "Group Size", value: pkg.groupSize });
   if (pkg.accommodation) facts.push({ label: "Accommodation", value: pkg.accommodation.title });
   if (pkg.meals) facts.push({ label: "Meals", value: pkg.meals.title });
@@ -582,9 +646,19 @@ function buildReviewBreakdown(testimonials: PackageResponse["testimonials"]): { 
  * visible DOM node) — dropped to match.
  */
 function buildKnowBeforeYouGo(pkg: PackageResponse): { heading: string; body: string }[] {
-  const entries = splitByHeading(pkg.tripInfoText ?? "", "h2")
-    .map(({ heading, bodyHtml }) => ({ heading, body: bodyHtml.trim() }))
-    .filter((entry) => entry.heading.length > 0 && entry.body.length > 0);
+  const info = pkg.tripInfoText ?? "";
+  // The admin editor's headings may be h2, h3 or h4 — use the first level that is present.
+  let entries: { heading: string; body: string }[] = [];
+  for (const tag of ["h2", "h3", "h4"]) {
+    entries = splitByHeading(info, tag)
+      .map(({ heading, bodyHtml }) => ({ heading, body: bodyHtml.trim() }))
+      .filter((entry) => entry.heading.length > 0 && entry.body.length > 0);
+    if (entries.length > 0) break;
+  }
+  // No headings at all: still show the text, as one entry.
+  if (entries.length === 0 && stripHtml(info).length > 0) {
+    entries = [{ heading: "Practical Information", body: info.trim() }];
+  }
 
   if (pkg.usefulInfo && stripHtml(pkg.usefulInfo).length > 0) {
     entries.push({ heading: "Useful Information", body: pkg.usefulInfo });
@@ -609,6 +683,12 @@ function buildFaqCategories(pkg: PackageResponse): { category: string; questions
   const uncategorised = pkg.groupFaqs
     .filter((g) => !shown.has(g.question))
     .map((g) => ({ question: g.question, answer: stripHtml(g.answer) }));
+  // FAQs picked directly on the package (the admin's "FAQs" field) also belong on the page.
+  for (const q of pkg.faqs ?? []) {
+    if (!shown.has(q.question) && !uncategorised.some((u) => u.question === q.question)) {
+      uncategorised.push({ question: q.question, answer: stripHtml(q.answer) });
+    }
+  }
   if (uncategorised.length > 0) groups.push({ category: "Frequently Asked Questions", questions: uncategorised });
 
   if (groups.length > 0) return groups;
@@ -655,15 +735,24 @@ export function mapPackageDetail(
     heroImages,
     rating,
     reviewCount: pkg.testimonials.length,
-    quickFacts: buildQuickFacts(pkg),
+    quickFacts: buildQuickFacts(pkg, Math.max(0, ...days.map((d) => d.altitudeM), ...days.flatMap((d) => (d.stops ?? []).flatMap((st) => [st.originElevationM ?? 0, st.destinationElevationM ?? 0])), ...days.map((d) => d.originElevationM ?? 0))),
     priceFrom,
     showPrice: pkg.showPrice !== false,
+    priceRows: buildPriceRows(pkg.priceGroups),
     intro: pkg.abstract ? stripHtml(pkg.abstract) : "",
     highlights: splitHtmlBlocks(pkg.highlights),
     // Raw HTML straight through — see `PackageDetail.overview`'s own doc
     // comment on why this stopped going through `splitHtmlBlocks`.
     overview: pkg.details || pkg.abstract || "",
-    shortItinerary: days.map((d) => ({ day: d.day, title: d.title, altitudeM: d.altitudeM, durationHours: d.durationHours })),
+    shortItinerary: days.map((d) => ({
+      day: d.day,
+      title: d.title,
+      altitudeM: d.altitudeM,
+      durationHours: d.durationHours,
+      originM: d.originElevationM,
+      destinationM: d.destinationElevationM,
+      stops: d.stops?.map((st) => ({ title: st.title, originM: st.originElevationM, destinationM: st.destinationElevationM })),
+    })),
     itineraryTitle: pkg.itinerary?.title?.trim() || pkg.title,
     tripMapImageUrl: pkg.tripMapImageUrl ?? null,
     dailyPlanTitle: pkg.itinerary?.dailyPlanTitle?.trim() || `${pkg.itinerary?.title?.trim() || pkg.title} Daily Plan`,
@@ -673,7 +762,7 @@ export function mapPackageDetail(
     excludes: buildCostList(pkg.costDetails, "EXCLUDE", [pkg.costExcludesText, pkg.tiers[0]?.costExcludes]),
     costTiers: buildCostTiers(pkg.priceGroups),
     addOns: pkg.addOns.map(
-      (a): AddOn => ({ label: a.addonTitle, price: toNumber(a.addonPrice) ?? 0, unit: normalizeAddOnUnit(a.addonUnit), chargeBy: a.chargeBy ?? "PERSON", peoplePerRoom: a.peoplePerRoom ?? 2 }),
+      (a): AddOn => ({ label: a.addonTitle, description: a.addonDescription && stripHtml(a.addonDescription).length > 0 ? a.addonDescription : undefined, price: toNumber(a.addonPrice) ?? 0, unit: normalizeAddOnUnit(a.addonUnit), chargeBy: a.chargeBy ?? "PERSON", peoplePerRoom: a.peoplePerRoom ?? 2 }),
     ),
     departures: buildDepartures(pkg),
     altitudeProfile: buildAltitudeProfile(rawDetails, placeSlugMaps),

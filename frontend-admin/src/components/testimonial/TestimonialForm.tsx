@@ -10,11 +10,9 @@ import { FormSection } from "@/components/form/FormSection";
 import { RichTextEditor } from "@/components/form/RichTextEditor";
 import { MultiSelectTags } from "@/components/ui/MultiSelectTags";
 import { PackageCreateDrawer } from "@/components/package/PackageCreateDrawer";
-import { TeamMemberCreateDrawer } from "@/components/team-member/TeamMemberCreateDrawer";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { useInlineCreate } from "@/hooks/useInlineCreate";
 import { usePackages, useCreatePackage } from "@/hooks/queries/usePackages";
-import { useTeamMembers, useCreateTeamMember } from "@/hooks/queries/useTeamMembers";
 import { toNumber } from "@/lib/decimal";
 import { stripHtml } from "@/lib/richText";
 import type { Testimonial, TestimonialFormValues } from "@/types/testimonial";
@@ -28,8 +26,8 @@ const schema = z.object({
   review: z.string().refine((v) => stripHtml(v).length >= 1, "Review is required"),
   reviewRating: z.number().min(0).max(10).optional(),
   reviewDate: z.string().optional(),
-  countryCode: z.string().min(1, "Country code is required"),
-  countryName: z.string().min(1, "Country name is required"),
+  countryCode: z.string().optional(),
+  countryName: z.string().optional(),
   address: z.string().optional(),
   affiliateOrganization: z.string().optional(),
   organizationAddress: z.string().optional(),
@@ -96,11 +94,7 @@ export function TestimonialForm({ defaultValues, presetPackageIds, onSubmit, isL
   const { data: packagesData, isError: packagesError } = usePackages({ perPage: 200 });
   const packageOptions = (packagesData?.data.items ?? []).map((p) => ({ value: p.id, label: p.title }));
 
-  const { data: membersData } = useTeamMembers({ perPage: 200, isActive: true });
-  const memberOptions = (membersData?.data.items ?? []).map((m) => ({ value: m.id, label: m.fullName }));
-
   const packageCreate = useInlineCreate(useCreatePackage(), (res) => ({ value: res.data.id, label: res.data.title }));
-  const memberCreate = useInlineCreate(useCreateTeamMember(), (res) => ({ value: res.data.id, label: res.data.fullName }));
 
   const submit = (values: FormValues) => {
     onSubmit({
@@ -112,8 +106,8 @@ export function TestimonialForm({ defaultValues, presetPackageIds, onSubmit, isL
       review: values.review,
       reviewRating: values.reviewRating,
       reviewDate: values.reviewDate || undefined,
-      countryCode: values.countryCode,
-      countryName: values.countryName,
+      countryCode: values.countryCode ?? "",
+      countryName: values.countryName ?? "",
       address: values.address || undefined,
       affiliateOrganization: values.affiliateOrganization || undefined,
       organizationAddress: values.organizationAddress || undefined,
@@ -138,14 +132,6 @@ export function TestimonialForm({ defaultValues, presetPackageIds, onSubmit, isL
         <FormSection title="Reviewer" columns={2}>
           <Input label="Salutation" hint="e.g. Mr, Ms, Dr" error={errors.salutation?.message} {...register("salutation")} />
           <Input label="Full Name" required error={errors.fullName?.message} {...register("fullName")} />
-          <Input
-            label="Slug"
-            hint="Leave blank to auto-generate from the name"
-            error={errors.slug?.message}
-            {...register("slug")}
-          />
-          <Input label="Country Code" required error={errors.countryCode?.message} {...register("countryCode")} />
-          <Input label="Country Name" required error={errors.countryName?.message} {...register("countryName")} />
           <div className="sm:col-span-2">
             <Textarea label="Address" rows={2} error={errors.address?.message} {...register("address")} />
           </div>
@@ -156,7 +142,6 @@ export function TestimonialForm({ defaultValues, presetPackageIds, onSubmit, isL
         </FormSection>
 
         <FormSection title="Review" columns={2}>
-          <Input label="Review Title" error={errors.reviewTitle?.message} {...register("reviewTitle")} />
           <Input
             label="Rating"
             type="number"
@@ -167,9 +152,6 @@ export function TestimonialForm({ defaultValues, presetPackageIds, onSubmit, isL
             {...register("reviewRating", { valueAsNumber: true })}
           />
           <Input label="Review Date" type="date" error={errors.reviewDate?.message} {...register("reviewDate")} />
-          <div className="sm:col-span-2">
-            <Textarea label="Review Abstract" rows={2} error={errors.reviewAbstract?.message} {...register("reviewAbstract")} />
-          </div>
           <div className="sm:col-span-2">
             <label className="mb-1.5 block text-sm font-medium text-gray-700">
               Review <span className="text-red-500">*</span>
@@ -182,21 +164,6 @@ export function TestimonialForm({ defaultValues, presetPackageIds, onSubmit, isL
               )}
             />
             {errors.review && <p className="mt-1 text-xs text-red-600">{errors.review.message}</p>}
-          </div>
-        </FormSection>
-
-        <FormSection title="Affiliate Organization" description="Optional — for corporate or agency reviewers" columns={2}>
-          <Input label="Organization Name" error={errors.affiliateOrganization?.message} {...register("affiliateOrganization")} />
-          <Input label="Position" error={errors.organizationPosition?.message} {...register("organizationPosition")} />
-          <Input label="Organization Address" error={errors.organizationAddress?.message} {...register("organizationAddress")} />
-          <Input label="Organization Link" error={errors.organizationLink?.message} {...register("organizationLink")} />
-          <div className="sm:col-span-2">
-            <Textarea
-              label="Organization Description"
-              rows={2}
-              error={errors.organizationDescription?.message}
-              {...register("organizationDescription")}
-            />
           </div>
         </FormSection>
 
@@ -236,36 +203,6 @@ export function TestimonialForm({ defaultValues, presetPackageIds, onSubmit, isL
                     />
                   )}
                   {errors.packageIds && <p className="mt-1 text-xs text-red-600">{errors.packageIds.message}</p>}
-                </div>
-              )}
-            />
-          </div>
-          <div className="sm:col-span-2">
-            <Controller
-              name="memberIds"
-              control={control}
-              render={({ field }) => (
-                <div>
-                  <label className="mb-1.5 block text-sm font-medium text-gray-700">Team Members</label>
-                  <MultiSelectTags
-                    options={memberOptions}
-                    value={field.value}
-                    onChange={field.onChange}
-                    placeholder="Tag a team member…"
-                    create={{
-                      label: "Team Member",
-                      render: ({ isOpen, onClose, onCreated }) => (
-                        <TeamMemberCreateDrawer
-                          isOpen={isOpen}
-                          onClose={onClose}
-                          onSubmit={(data) => memberCreate.submit(data, onCreated)}
-                          isLoading={memberCreate.isLoading}
-                          error={memberCreate.error}
-                          onDismissError={memberCreate.clearError}
-                        />
-                      ),
-                    }}
-                  />
                 </div>
               )}
             />
