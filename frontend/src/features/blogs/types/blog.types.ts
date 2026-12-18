@@ -10,6 +10,8 @@ export interface BlogPost {
   slug: string | null;
   authors: { id: string; name: string }[];
   categories: { id: string; title: string }[];
+  /** Destinations (categories) the post is tagged with in admin. */
+  destinations?: { id: string; title: string }[];
   /** Absolute URL of the post's featured image, or null when it has none. */
   imageUrl: string | null;
   imageIsWideBanner: boolean;

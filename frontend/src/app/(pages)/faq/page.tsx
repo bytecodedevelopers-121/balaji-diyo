@@ -24,7 +24,7 @@ export default async function FaqPage() {
           <Accordion items={items} />
           <div className="center" style={{ marginTop: 30 }}>
             <p>Still have a question?</p>
-            <Link className="btn red" style={{ marginTop: 10 }} href="/inquiry">Ask us</Link>
+            <Link className="btn red" style={{ marginTop: 10 }} href="/contact">Ask us</Link>
           </div>
         </div>
       </section>

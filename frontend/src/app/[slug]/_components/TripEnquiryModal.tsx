@@ -4,9 +4,11 @@ import { useEffect, useRef } from "react";
 import { ContactForm } from "@/components/sections/ContactSection/ContactForm";
 import type { PackageDetail } from "../data";
 import { CrossIcon } from "./icons";
+import type { EnquiryPrefill } from "./booking-flow-context";
 
 interface TripEnquiryModalProps {
   trip: PackageDetail;
+  prefill?: EnquiryPrefill;
   onClose: () => void;
 }
 
@@ -31,7 +33,7 @@ interface TripEnquiryModalProps {
  * lost whatever the visitor had typed); only the X button, Escape or a
  * successful submit close it.
  */
-export function TripEnquiryModal({ trip, onClose }: TripEnquiryModalProps) {
+export function TripEnquiryModal({ trip, prefill, onClose }: TripEnquiryModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -58,6 +60,9 @@ export function TripEnquiryModal({ trip, onClose }: TripEnquiryModalProps) {
           heading={`Enquire about ${trip.title}`}
           type="trip-enquiry"
           packageId={trip.id}
+          initialTravelers={prefill?.travellers}
+          // The package is always named; anything chosen on the page (dates, price) follows. All read-only.
+          lockedDetails={[{ label: "Package", value: trip.title }, ...(prefill?.details ?? [])]}
           maxWidthClassName="max-w-full"
           redirectOnSuccess={`/thank-you?trip=${encodeURIComponent(trip.title)}`}
         />

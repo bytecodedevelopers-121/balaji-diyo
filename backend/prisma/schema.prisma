@@ -331,6 +331,7 @@ model Category {
 
   // Package taxonomy: 6 single-value dimension FKs + 2 distinct many-to-many uses
   destinationPackages    Package[]              @relation("PackageDestination")
+  blogsAboutDestination  Blog[]                 @relation("BlogDestinations")
   gradePackages          Package[]              @relation("PackageGrade")
   stylePackages          Package[]              @relation("PackageStyle")
   transportationPackages Package[]              @relation("PackageTransportation")
@@ -459,11 +460,13 @@ model Blog {
   blogDate DateTime
   isActive Boolean  @default(true)
 
-  authors    BlogAuthor[]  @relation("BlogAuthors")
-  categories Category[]    @relation("BlogCategories")
-  tags       Tag[]         @relation("BlogTags")
-  places     Place[]       @relation("BlogPlaces")
-  comments   BlogComment[]
+  authors      BlogAuthor[]  @relation("BlogAuthors")
+  categories   Category[]    @relation("BlogCategories")
+  tags         Tag[]         @relation("BlogTags")
+  places       Place[]       @relation("BlogPlaces")
+  // Destination categories (type "destination") this post is about.
+  destinations Category[]    @relation("BlogDestinations")
+  comments     BlogComment[]
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -1073,13 +1076,13 @@ model TripInfo {
 }
 
 model Itinerary {
-  id          String  @id @default(cuid())
-  title       String
-  packageId   String  @unique
-  package     Package @relation(fields: [packageId], references: [id])
-  detailsText String? @db.Text // itinerary_details free text
+  id             String  @id @default(cuid())
+  title          String
+  packageId      String  @unique
+  package        Package @relation(fields: [packageId], references: [id])
+  detailsText    String? @db.Text // itinerary_details free text
   dailyPlanTitle String? // full heading above the public "Daily Plan" day list; blank = "<title> Daily Plan"
-  mapData     String? @db.Text // map_data — likely serialized GeoJSON, unconfirmed
+  mapData        String? @db.Text // map_data — likely serialized GeoJSON, unconfirmed
 
   details ItineraryDetail[]
 

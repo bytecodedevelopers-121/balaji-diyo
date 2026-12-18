@@ -362,11 +362,21 @@ function buildAltitudeProfile(
 ): { day: number; altitudeM: number; label: string }[] {
   const sorted = [...details].sort((a, b) => a.sortOrder - b.sortOrder);
 
+  // Day numbers: use the digits in the stored day ("1", "Day 2", "Day 03"); when there are none, number the days in order.
+  const order = new Map<string, number>();
+  const dayOf = (detail: ItineraryDetailResponse): number => {
+    const key = detail.itineraryDay || `__row-${detail.sortOrder}`;
+    const digits = String(detail.itineraryDay ?? "").match(/\d+/);
+    if (digits && Number(digits[0]) > 0) return Number(digits[0]);
+    if (!order.has(key)) order.set(key, order.size + 1);
+    return order.get(key)!;
+  };
+
   // The trip's starting point: the first leg's origin, so the chart begins where the journey does
   // rather than at the end of the first leg.
   const first = sorted[0];
   const startAltitudeM = first ? (parseMeters(first.originElevation) ?? 0) : 0;
-  const startDay = first ? Number(first.itineraryDay) : 0;
+  const startDay = first ? dayOf(first) : 0;
   const startPoint =
     first && startAltitudeM > 0
       ? [
@@ -383,7 +393,7 @@ function buildAltitudeProfile(
       const altitudeM = parseMeters(detail.destinationElevation) ?? parseMeters(detail.originElevation) ?? 0;
       const destination = resolveLocation(detail.destinationPlace, detail.destination, placeSlugMaps);
       const origin = resolveLocation(detail.originPlace, detail.origin, placeSlugMaps);
-      const dayNumber = Number(detail.itineraryDay);
+      const dayNumber = dayOf(detail);
       return {
         day: Number.isFinite(dayNumber) && dayNumber > 0 ? dayNumber : 0,
         altitudeM,

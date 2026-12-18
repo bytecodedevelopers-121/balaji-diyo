@@ -63,7 +63,7 @@ export function DatePicker({
       </button>
 
       {open ? (
-        <div className="absolute z-20 mt-2 w-[264px] max-w-full rounded-lg border border-[#d6dbe6] bg-white p-2 shadow-card-strong">
+        <div className="mt-2 w-full max-w-full rounded-lg border border-[#d6dbe6] bg-white p-2 shadow-card-strong">
           <div className="flex items-center justify-between pb-2">
             <button type="button" aria-label="Previous month" onClick={() => shift(-1)} className="p-1.5 text-brand-neutral-800">
               <ChevronLeft className="size-5" />

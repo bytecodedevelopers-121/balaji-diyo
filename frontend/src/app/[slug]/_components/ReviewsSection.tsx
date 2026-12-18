@@ -53,7 +53,12 @@ function ReviewCard({ review }: { review: PackageDetail["reviews"][number] }) {
  * of review cards (four at a time, "Load More" for the rest), and the
  * review-platform badges underneath.
  */
-export function ReviewsSection({ trip }: { trip: PackageDetail }) {
+export function ReviewsSection({ trip, platforms }: { trip: PackageDetail; platforms?: { title: string; rating: string; href: string }[] }) {
+  // Names, scores and links come from Page Content; the logo and star colour are matched by name from the built-in list.
+  const badges = (platforms ?? reviewPlatforms).map((p) => {
+    const known = reviewPlatforms.find((k) => k.title.toLowerCase() === p.title.trim().toLowerCase()) ?? reviewPlatforms[0];
+    return { ...known, title: p.title, rating: p.rating, href: "href" in p && p.href ? p.href : undefined };
+  });
   const [visible, setVisible] = useState(PAGE_SIZE);
   const shown = trip.reviews.slice(0, visible);
 
@@ -61,15 +66,6 @@ export function ReviewsSection({ trip }: { trip: PackageDetail }) {
     <section>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <h3 className="text-[28px] leading-tight font-bold text-brand-neutral-900">{trip.title} Review</h3>
-        <p className="flex items-center gap-2 text-[12px] font-semibold text-brand-neutral-900">
-          <span className="grid size-8 place-items-center rounded-full bg-[#34e0a1] text-[#00381f]">
-            <StarIcon className="size-4" />
-          </span>
-          <span>
-            Travelers&apos; Choice
-            <span className="block font-normal">2026</span>
-          </span>
-        </p>
       </div>
       <p className="mt-3 max-w-[640px] text-[13px] leading-relaxed text-brand-neutral-800">
         We collect reviews from popular platforms, including Google Maps, TripAdvisor, Facebook, Trustpilot, and others; they
@@ -98,7 +94,7 @@ export function ReviewsSection({ trip }: { trip: PackageDetail }) {
       </div>
 
       <div className="mt-4 flex flex-wrap items-center gap-3">
-        {reviewPlatforms.map((platform) => (
+        {badges.map((platform) => (
           <ReviewPlatformBadge key={platform.title} platform={platform} />
         ))}
       </div>

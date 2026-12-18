@@ -8,8 +8,13 @@ import { CATEGORIES, CATEGORY_KEYS, type CardPackage, type Destination } from ".
 import { truncate } from "../format";
 import { isHomePath } from "../is-home";
 
+const ABOUT_LINKS = [
+  ["/about-us", "About Us"],
+  ["/company/legal-documents", "Documents"],
+  ["/company/team", "Team"],
+] as const;
+
 const LINKS = [
-  ["/about-us", "About"],
   ["/gallery", "Gallery"],
   ["/blog", "Blog"],
 ] as const;
@@ -121,12 +126,18 @@ export function SiteHeader({ packages, destinations }: { packages: CardPackage[]
                 ) : null}
               </aside>
               <div className="mfoot">
-                <b>By place</b>
+                <b>By destination</b>
                 {destinations.map((d) => <Link key={d.slug} href={`/destinations/${d.slug}`}>{d.name}</Link>)}
                 <Link href="/packages" style={{ marginLeft: "auto", color: "var(--red)", fontWeight: 700, border: 0 }}>
                   All {packages.length} packages →
                 </Link>
               </div>
+            </div>
+          </div>
+          <div className="dd2">
+            <Link href="/about-us" className={ABOUT_LINKS.some(([href]) => on(href)) ? "on" : undefined}>About Us</Link>
+            <div className="sub">
+              {ABOUT_LINKS.map(([href, label]) => <Link key={href} href={href} className={on(href)}>{label}</Link>)}
             </div>
           </div>
           {LINKS.map(([href, label]) => <Link key={href} href={href} className={on(href)}>{label}</Link>)}

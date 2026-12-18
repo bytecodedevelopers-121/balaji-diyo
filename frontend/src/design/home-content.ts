@@ -74,7 +74,7 @@ export const PARTNERS_DEFAULTS: PartnersContent = {
   buttonLabel: "Open B2B Portal",
   buttonHref: "/b2b",
   secondButtonLabel: "Talk to our partner desk",
-  secondButtonHref: "/contact",
+  secondButtonHref: "/company/partner-with-us",
   image: "/design/shiva-handshake.jpg",
   imageAlt: "Om Namah Shivaya – partnership handshake",
 };

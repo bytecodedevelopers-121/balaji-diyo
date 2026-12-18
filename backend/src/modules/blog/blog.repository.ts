@@ -9,6 +9,7 @@ const blogInclude = {
   categories: true,
   tags: true,
   places: true,
+  destinations: true,
 } satisfies Prisma.BlogInclude;
 
 export interface BlogCoreFields {
@@ -24,6 +25,7 @@ export interface BlogRelationFields {
   categoryIds?: string[];
   tagIds?: string[];
   placeIds?: string[];
+  destinationIds?: string[];
 }
 
 export interface BlogSeoFields {
@@ -68,6 +70,7 @@ export class BlogRepository {
           categories: toConnect(data.categoryIds),
           tags: toConnect(data.tagIds),
           places: toConnect(data.placeIds),
+          destinations: toConnect(data.destinationIds),
         },
         include: blogInclude,
       });
@@ -110,6 +113,7 @@ export class BlogRepository {
           categories: toSet(data.categoryIds),
           tags: toSet(data.tagIds),
           places: toSet(data.placeIds),
+          destinations: toSet(data.destinationIds),
         },
         include: blogInclude,
       });

@@ -4,7 +4,16 @@ import { createContext, useCallback, useContext, useMemo, useState, type ReactNo
 import type { PackageDetail } from "../data";
 import { TripEnquiryModal } from "./TripEnquiryModal";
 
+/** What the visitor already chose on the page (Start Booking card), carried into the enquiry form. */
+export interface EnquiryPrefill {
+  travellers?: number;
+  /** Read-only lines shown at the top of the form (dates, price) and added to the message. */
+  details?: { label: string; value: string }[];
+}
+
 interface BookingFlowContextValue {
+  /** Same, with the visitor's choices (travellers, dates, price) filled into the form. */
+  openEnquiryWith: (prefill: EnquiryPrefill) => void;
   /** Opens the "Trip Enquiry" pop-up form with this package attached. */
   openEnquiry: () => void;
 }
@@ -27,11 +36,19 @@ export function useBookingFlow(): BookingFlowContextValue {
  */
 export function BookingFlowProvider({ trip, children }: { trip: PackageDetail; children: ReactNode }) {
   const [isEnquiryOpen, setIsEnquiryOpen] = useState(false);
+  const [prefill, setPrefill] = useState<EnquiryPrefill>({});
 
-  const openEnquiry = useCallback(() => setIsEnquiryOpen(true), []);
+  const openEnquiry = useCallback(() => {
+    setPrefill({});
+    setIsEnquiryOpen(true);
+  }, []);
+  const openEnquiryWith = useCallback((next: EnquiryPrefill) => {
+    setPrefill(next);
+    setIsEnquiryOpen(true);
+  }, []);
   const closeEnquiry = useCallback(() => setIsEnquiryOpen(false), []);
 
-  const contextValue = useMemo(() => ({ openEnquiry }), [openEnquiry]);
+  const contextValue = useMemo(() => ({ openEnquiry, openEnquiryWith }), [openEnquiry, openEnquiryWith]);
 
   return (
     <BookingFlowContext.Provider value={contextValue}>
@@ -39,6 +56,7 @@ export function BookingFlowProvider({ trip, children }: { trip: PackageDetail; c
       {isEnquiryOpen ? (
         <TripEnquiryModal
           trip={trip}
+          prefill={prefill}
           onClose={closeEnquiry}
         />
       ) : null}

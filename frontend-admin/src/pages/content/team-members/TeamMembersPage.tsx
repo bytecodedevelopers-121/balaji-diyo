@@ -55,16 +55,6 @@ export default function TeamMembersPage() {
     { key: "fullName", header: "Name", render: (m) => <span className="font-medium text-gray-900">{m.fullName}</span> },
     { key: "position", header: "Position", render: (m) => m.position },
     {
-      key: "categories",
-      header: "Categories",
-      render: (m) => m.categories.map((c) => c.title).join(", ") || "—",
-    },
-    {
-      key: "isFeatured",
-      header: "Featured",
-      render: (m) => <Badge label={m.isFeatured ? "Featured" : "—"} variant={m.isFeatured ? "indigo" : "gray"} />,
-    },
-    {
       key: "isActive",
       header: "Status",
       render: (m) => <Badge label={m.isActive ? "Active" : "Inactive"} variant={m.isActive ? "green" : "gray"} />,

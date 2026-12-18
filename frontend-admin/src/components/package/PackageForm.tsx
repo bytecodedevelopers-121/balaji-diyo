@@ -159,7 +159,24 @@ const schema = z.object({
   tripInfoIds: z.array(z.string()),
   customRelatedIds: z.array(z.string()),
 
-  priceGroups: z.array(priceGroupSchema),
+  priceGroups: z.array(priceGroupSchema).superRefine((groups, ctx) => {
+    // Group sizes must not overlap (e.g. 1–20 and 1–8), and each range must be valid.
+    groups.forEach((g, i) => {
+      if (g.maxPeople < g.minPeople) {
+        ctx.addIssue({ code: "custom", path: [i, "maxPeople"], message: "Max people must be at least Min people" });
+        return;
+      }
+      const clash = groups.findIndex((o, j) => j < i && o.maxPeople >= o.minPeople && g.minPeople <= o.maxPeople && o.minPeople <= g.maxPeople);
+      if (clash >= 0) {
+        const o = groups[clash];
+        ctx.addIssue({
+          code: "custom",
+          path: [i, "minPeople"],
+          message: `Overlaps group ${clash + 1} (${o.minPeople}–${o.maxPeople} people). Use a different range.`,
+        });
+      }
+    });
+  }),
   facts: z.array(factSchema),
   addOns: z.array(addOnSchema),
   tiers: z.array(tierSchema),
@@ -868,8 +885,8 @@ export function PackageForm({ defaultValues, initialPlacement, onSubmit, isLoadi
             renderRow={(_field, index) => (
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <Input label="Tier" required {...register(`priceGroups.${index}.packageTier`)} error={errors.priceGroups?.[index]?.packageTier?.message} />
-                <Input label="Min People" type="number" required {...register(`priceGroups.${index}.minPeople`, { valueAsNumber: true })} />
-                <Input label="Max People" type="number" required {...register(`priceGroups.${index}.maxPeople`, { valueAsNumber: true })} />
+                <Input label="Min People" type="number" required {...register(`priceGroups.${index}.minPeople`, { valueAsNumber: true })} error={errors.priceGroups?.[index]?.minPeople?.message} />
+                <Input label="Max People" type="number" required {...register(`priceGroups.${index}.maxPeople`, { valueAsNumber: true })} error={errors.priceGroups?.[index]?.maxPeople?.message} />
                 <Input label="Unit Price" type="number" step="0.01" required {...register(`priceGroups.${index}.unitPrice`, { valueAsNumber: true })} />
                 <Input label="Offer Price" type="number" step="0.01" {...register(`priceGroups.${index}.offerUnitPrice`, { valueAsNumber: true })} />
                 <Input label="Offer Label" {...register(`priceGroups.${index}.offerLabel`)} />

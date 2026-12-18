@@ -62,6 +62,7 @@ export class BlogService {
         categoryIds: dto.categoryIds,
         tagIds: dto.tagIds,
         placeIds: dto.placeIds,
+        destinationIds: dto.destinationIds,
         slug,
         metaTitle: dto.metaTitle ?? null,
         metaKeywords: dto.metaKeywords ?? null,

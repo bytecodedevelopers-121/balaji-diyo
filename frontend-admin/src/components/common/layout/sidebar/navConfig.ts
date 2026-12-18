@@ -16,8 +16,6 @@ import {
   FileCheck,
   Quote,
   Plane,
-  CalendarCheck,
-  CreditCard,
   Settings,
   LayoutTemplate,
   Link2,
@@ -107,12 +105,6 @@ export const NAV_ITEMS: NavItem[] = [
     permission: "read:contact",
     section: "main",
     children: [
-      {
-        label: "All Inquiries",
-        path: PATHS.INQUIRIES,
-        permission: "read:contact",
-        end: true,
-      },
       ...INQUIRY_TYPES.map((t) => ({
         label: t.label,
         path: `${PATHS.INQUIRIES}/${t.slug}`,
@@ -128,7 +120,6 @@ export const NAV_ITEMS: NavItem[] = [
     section: "main",
     children: [
       { label: "FAQs", path: PATHS.FAQS, permission: "read:faq" },
-      { label: "Group FAQs", path: PATHS.GROUP_FAQS, permission: "read:faq" },
     ],
   },
   {
@@ -228,32 +219,6 @@ export const NAV_ITEMS: NavItem[] = [
         permission: "read:travel",
       },
     ],
-  },
-  {
-    label: "Bookings",
-    path: PATHS.BOOKINGS,
-    icon: CalendarCheck,
-    permission: "read:booking",
-    section: "main",
-    children: [
-      {
-        label: "All Bookings",
-        path: PATHS.BOOKINGS,
-        permission: "read:booking",
-      },
-      {
-        label: "Custom Bookings",
-        path: PATHS.CUSTOM_BOOKINGS,
-        permission: "read:booking",
-      },
-    ],
-  },
-  {
-    label: "Payments",
-    path: PATHS.PAYMENTS,
-    icon: CreditCard,
-    permission: "read:payment",
-    section: "main",
   },
   {
     label: "Media Library",
