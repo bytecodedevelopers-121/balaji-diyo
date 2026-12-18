@@ -12,12 +12,11 @@ import { MultiSelectTags } from "@/components/ui/MultiSelectTags";
 import { AttachmentField } from "@/components/media/AttachmentField";
 import { BlogAuthorFormDrawer } from "@/components/blog-author/BlogAuthorFormDrawer";
 import { TagFormDrawer } from "@/components/tag/TagFormDrawer";
-import { PlaceCreateDrawer } from "@/components/place/PlaceCreateDrawer";
+import { useCategoriesByTypeKey } from "@/hooks/useCategoriesByTypeKey";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { useInlineCreate } from "@/hooks/useInlineCreate";
 import { useBlogAuthors, useCreateBlogAuthor } from "@/hooks/queries/useBlogAuthors";
 import { useTags, useCreateTag } from "@/hooks/queries/useTags";
-import { usePlaces, useCreatePlace } from "@/hooks/queries/usePlaces";
 import type { Blog, BlogFormValues } from "@/types/blog";
 import type { CreateBlogAuthorDto } from "@/types/blog-author";
 import type { CreateTagDto } from "@/types/tag";
@@ -33,6 +32,7 @@ const schema = z.object({
   categoryIds: z.array(z.string()),
   tagIds: z.array(z.string()),
   placeIds: z.array(z.string()),
+  destinationIds: z.array(z.string()),
   metaTitle: z.string().optional(),
   metaKeywords: z.string().optional(),
   metaDescription: z.string().optional(),
@@ -68,6 +68,7 @@ export function BlogForm({ defaultValues, onSubmit, isLoading, submitLabel }: Bl
       categoryIds: defaultValues?.categories.map((c) => c.id) ?? [],
       tagIds: defaultValues?.tags.map((t) => t.id) ?? [],
       placeIds: defaultValues?.places.map((p) => p.id) ?? [],
+      destinationIds: defaultValues?.destinations?.map((d) => d.id) ?? [],
       metaTitle: defaultValues?.meta?.metaTitle ?? "",
       metaKeywords: defaultValues?.meta?.metaKeywords ?? "",
       metaDescription: defaultValues?.meta?.metaDescription ?? "",
@@ -80,12 +81,11 @@ export function BlogForm({ defaultValues, onSubmit, isLoading, submitLabel }: Bl
   const { data: tagsData } = useTags({ perPage: 200 });
   const tagOptions = (tagsData?.data.items ?? []).map((t) => ({ value: t.id, label: t.name }));
 
-  const { data: placesData } = usePlaces({ perPage: 200, isActive: true });
-  const placeOptions = (placesData?.data.items ?? []).map((p) => ({ value: p.id, label: p.placeName }));
+  // Destinations are the categories of type "destination" (the ones listed on the Destinations page).
+  const destinations = useCategoriesByTypeKey("destination");
 
   const authorCreate = useInlineCreate(useCreateBlogAuthor(), (res) => ({ value: res.data.id, label: res.data.name }));
   const tagCreate = useInlineCreate(useCreateTag(), (res) => ({ value: res.data.id, label: res.data.name }));
-  const placeCreate = useInlineCreate(useCreatePlace(), (res) => ({ value: res.data.id, label: res.data.placeName }));
 
   const submit = (values: FormValues) => {
     onSubmit({
@@ -99,6 +99,7 @@ export function BlogForm({ defaultValues, onSubmit, isLoading, submitLabel }: Bl
       categoryIds: values.categoryIds,
       tagIds: values.tagIds,
       placeIds: values.placeIds,
+      destinationIds: values.destinationIds,
       metaTitle: values.metaTitle || undefined,
       metaKeywords: values.metaKeywords || undefined,
       metaDescription: values.metaDescription || undefined,
@@ -201,30 +202,16 @@ export function BlogForm({ defaultValues, onSubmit, isLoading, submitLabel }: Bl
           />
           <div className="sm:col-span-2">
             <Controller
-              name="placeIds"
+              name="destinationIds"
               control={control}
               render={({ field }) => (
                 <div>
-                  <label className="mb-1.5 block text-sm font-medium text-gray-700">Places</label>
-                  <MultiSelectTags
-                    options={placeOptions}
-                    value={field.value}
-                    onChange={field.onChange}
-                    placeholder="Add place…"
-                    create={{
-                      label: "Place",
-                      render: ({ isOpen, onClose, onCreated }) => (
-                        <PlaceCreateDrawer
-                          isOpen={isOpen}
-                          onClose={onClose}
-                          onSubmit={(data) => placeCreate.submit(data, onCreated)}
-                          isLoading={placeCreate.isLoading}
-                          error={placeCreate.error}
-                          onDismissError={placeCreate.clearError}
-                        />
-                      ),
-                    }}
-                  />
+                  <label className="mb-1.5 block text-sm font-medium text-gray-700">Destinations</label>
+                  {destinations.categoryType ? (
+                    <MultiSelectTags options={destinations.options} value={field.value} onChange={field.onChange} placeholder="Add destination…" />
+                  ) : (
+                    <p className="text-xs text-gray-500">No destinations yet — add them under Destinations first.</p>
+                  )}
                 </div>
               )}
             />
@@ -238,13 +225,6 @@ export function BlogForm({ defaultValues, onSubmit, isLoading, submitLabel }: Bl
             ownerType="blog"
             ownerId={defaultValues?.id}
             role="FEATURED"
-          />
-          <AttachmentField
-            label="Banner Image"
-            hint="Wide strip at the top of the post's detail page. 1650 × 650 px — ~2.5:1."
-            ownerType="blog"
-            ownerId={defaultValues?.id}
-            role="SINGLE_BANNER"
           />
         </FormSection>
 

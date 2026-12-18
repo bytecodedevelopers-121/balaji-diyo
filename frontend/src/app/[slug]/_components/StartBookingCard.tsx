@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Minus, Plus } from "lucide-react";
 import type { PackageDetail } from "../data";
-import { pricePerPersonForAdults } from "./booking-helpers";
+import { computeEndDate, parseGroupSizeRange, pricePerPersonForAdults, tripDurationDays } from "./booking-helpers";
 import { DatePicker } from "./DatePicker";
 import { useBookingFlow } from "./booking-flow-context";
 
@@ -22,7 +22,7 @@ function formatDate(iso: string): string {
  * takes enquiries only, so the button opens the enquiry form.
  */
 export function StartBookingCard({ trip }: { trip: PackageDetail }) {
-  const { openEnquiry } = useBookingFlow();
+  const { openEnquiryWith } = useBookingFlow();
   const departures = trip.departures.filter((d) => d.status === "Available");
   const [mode, setMode] = useState<Mode>(departures.length > 0 ? "fixed" : "custom");
   const [departure, setDeparture] = useState(departures[0]?.startDate ?? "");
@@ -31,8 +31,13 @@ export function StartBookingCard({ trip }: { trip: PackageDetail }) {
 
   // A fixed departure can carry its own price; otherwise the group-size price applies.
   const departurePrice = mode === "fixed" ? (departures.find((d) => d.startDate === departure)?.price ?? 0) : 0;
-  const perPerson = departurePrice > 0 ? departurePrice : pricePerPersonForAdults(trip, travellers);
-  const row = departurePrice > 0 ? undefined : trip.priceRows?.find((r) => r.price === perPerson);
+  // Group-size price: the first price row whose range covers the traveller count (e.g. "per person (1 person)" for 1).
+  const sizeRow = trip.priceRows?.find((r) => {
+    const [min, max] = parseGroupSizeRange(r.groupSize);
+    return travellers >= min && travellers <= max;
+  });
+  const perPerson = departurePrice > 0 ? departurePrice : (sizeRow?.price ?? pricePerPersonForAdults(trip, travellers));
+  const row = departurePrice > 0 ? undefined : sizeRow;
   const total = perPerson * travellers;
   // A private-trip date that falls on a group departure: tell the traveller one is already running.
   const matchingDeparture = mode === "custom" && date ? departures.find((d) => date >= d.startDate && date <= d.endDate) : undefined;
@@ -140,7 +145,20 @@ export function StartBookingCard({ trip }: { trip: PackageDetail }) {
 
       <button
         type="button"
-        onClick={openEnquiry}
+        onClick={() => {
+          const details: { label: string; value: string }[] = [];
+          if (mode === "fixed" && departure) {
+            const end = departures.find((d) => d.startDate === departure)?.endDate;
+            details.push({ label: "Group departure", value: end ? `${formatDate(departure)} – ${formatDate(end)}` : formatDate(departure) });
+          }
+          else if (date) {
+            // End date from the itinerary length (first day + number of itinerary days).
+            const end = computeEndDate(date, tripDurationDays(trip));
+            details.push({ label: "Private trip dates", value: `${formatDate(date)} – ${formatDate(end)}` });
+          }
+          details.push({ label: "Total price", value: "$" + total.toLocaleString("en-US") });
+          openEnquiryWith({ travellers, details });
+        }}
         className="mt-3 w-full rounded-sm bg-primary-500 px-4 py-2.5 text-[14px] font-semibold text-white transition-opacity hover:opacity-90"
       >
         Enquire for these dates

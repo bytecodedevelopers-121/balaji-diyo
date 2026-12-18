@@ -46,11 +46,14 @@ export function PackageDetailView({
   trip,
   albumPhotos = [],
   addOnsCopy,
+  reviewPlatforms,
 }: {
   trip: PackageDetail;
   albumPhotos?: string[];
   /** "Add-ons & Options" text from Page Content (built-in text when absent). */
   addOnsCopy?: TripPageContent["addons"];
+  /** Review-platform badges (names, scores, links) from Page Content. */
+  reviewPlatforms?: TripPageContent["reviewPlatforms"]["platforms"];
 }) {
   const touristTripJsonLd = {
     "@context": "https://schema.org",
@@ -147,7 +150,7 @@ export function PackageDetailView({
                   <FaqCategoriesSection trip={trip} />
                 </SectionRow>
                 <div id="reviews" className="scroll-mt-32 py-6">
-                  <ReviewsSection trip={trip} />
+                  <ReviewsSection trip={trip} platforms={reviewPlatforms} />
                 </div>
               </div>
 

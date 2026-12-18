@@ -7,6 +7,8 @@ export interface ContactListAdminParams {
   perPage?: number;
   search?: string;
   isRead?: boolean;
+  /** "true" = with a total price, "false" = without. */
+  hasCost?: "true" | "false";
   /** Comma-separated inquiry types. */
   types?: string;
 }

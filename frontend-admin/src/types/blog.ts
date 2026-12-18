@@ -24,6 +24,7 @@ export interface Blog {
   categories: Category[];
   tags: Tag[];
   places: BlogPlace[];
+  destinations?: { id: string; title: string }[];
   slug: string | null;
   meta: BlogMeta | null;
   createdAt: string;
@@ -42,6 +43,7 @@ export interface BlogFormValues {
   categoryIds?: string[];
   tagIds?: string[];
   placeIds?: string[];
+  destinationIds?: string[];
   metaTitle?: string;
   metaKeywords?: string;
   metaDescription?: string;

@@ -8,13 +8,8 @@ import { Button } from "@/components/ui/Button";
 import { Alert } from "@/components/ui/Alert";
 import { FormSection } from "@/components/form/FormSection";
 import { RichTextEditor } from "@/components/form/RichTextEditor";
-import { MultiSelectTags } from "@/components/ui/MultiSelectTags";
 import { MediaUrlField } from "@/components/media/MediaUrlField";
-import { ScopedCategoryCreateDrawer } from "@/components/category/ScopedCategoryCreateDrawer";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
-import { useCategoriesByTypeKey } from "@/hooks/useCategoriesByTypeKey";
-import { useInlineCreate } from "@/hooks/useInlineCreate";
-import { useCreateCategory } from "@/hooks/queries/useCategories";
 import { isRichTextEmpty } from "@/lib/richText";
 import type { TeamMember, TeamMemberFormValues } from "@/types/team-member";
 
@@ -39,7 +34,7 @@ const schema = z.object({
   description: z.string().optional(),
   isFeatured: z.boolean(),
   isActive: z.boolean(),
-  categoryIds: z.array(z.string()).min(1, "Select at least one category").max(5, "Up to 5 categories"),
+  categoryIds: z.array(z.string()).max(5, "Up to 5 categories"),
   metaTitle: z.string().optional(),
   metaKeywords: z.string().optional(),
   metaDescription: z.string().optional(),
@@ -91,11 +86,6 @@ export function TeamMemberForm({ defaultValues, onSubmit, isLoading, submitLabel
       metaDescription: defaultValues?.meta?.metaDescription ?? "",
     },
   });
-
-  // Team categorization uses the generic Category/CategoryType taxonomy,
-  // scoped to whichever CategoryType has key "team".
-  const teamCategories = useCategoriesByTypeKey("team");
-  const categoryCreate = useInlineCreate(useCreateCategory(), (res) => ({ value: res.data.id, label: res.data.title }));
 
   const submit = (values: FormValues) => {
     onSubmit({
@@ -191,56 +181,6 @@ export function TeamMemberForm({ defaultValues, onSubmit, isLoading, submitLabel
           <Input label="Twitter" error={errors.memberTwitter?.message} {...register("memberTwitter")} />
           <Input label="Instagram" error={errors.memberInstagram?.message} {...register("memberInstagram")} />
           <Input label="Website" error={errors.memberWebsite?.message} {...register("memberWebsite")} />
-        </FormSection>
-
-        <FormSection title="Quote" columns={2}>
-          <Input label="Quote Abstract" error={errors.quoteAbstract?.message} {...register("quoteAbstract")} />
-          <Input label="Quote" error={errors.quote?.message} {...register("quote")} />
-        </FormSection>
-
-        <FormSection title="Categories" columns={2}>
-          <div className="sm:col-span-2">
-            <Controller
-              name="categoryIds"
-              control={control}
-              render={({ field }) => (
-                <div>
-                  <label className="mb-1.5 block text-sm font-medium text-gray-700">
-                    Categories <span className="text-red-500">*</span>
-                  </label>
-                  {teamCategories.categoryType ? (
-                    <MultiSelectTags
-                      options={teamCategories.options}
-                      value={field.value}
-                      onChange={field.onChange}
-                      placeholder="Add category…"
-                      create={{
-                        label: "Category",
-                        render: ({ isOpen, onClose, onCreated }) => (
-                          <ScopedCategoryCreateDrawer
-                            isOpen={isOpen}
-                            onClose={onClose}
-                            typeLabel="Team"
-                            onSubmit={(data) =>
-                              categoryCreate.submit({ ...data, typeId: teamCategories.categoryType!.id }, onCreated)
-                            }
-                            isLoading={categoryCreate.isLoading}
-                            error={categoryCreate.error}
-                            onDismissError={categoryCreate.clearError}
-                          />
-                        ),
-                      }}
-                    />
-                  ) : (
-                    <p className="text-xs text-gray-500">
-                      No "team" category type exists yet — create one under Category Types first.
-                    </p>
-                  )}
-                  {errors.categoryIds && <p className="mt-1 text-xs text-red-600">{errors.categoryIds.message}</p>}
-                </div>
-              )}
-            />
-          </div>
         </FormSection>
 
         <FormSection title="SEO" description="Overrides for search engines" columns={2}>

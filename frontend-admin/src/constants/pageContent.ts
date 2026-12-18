@@ -50,6 +50,14 @@ const GALLERY_COPY = {
 };
 /** What every trip page's "Add-ons & Options" box says until an admin saves something (same as frontend/src/features/page-content/trip-defaults.ts). */
 const TRIP_COPY = {
+  reviewPlatforms: {
+    platforms: [
+      { title: "Tripadvisor", rating: "5.0", href: "" },
+      { title: "Facebook", rating: "4.9", href: "" },
+      { title: "Google", rating: "5.0", href: "" },
+      { title: "Trustpilot", rating: "5.0", href: "" },
+    ],
+  },
   addons: {
     title: "Options: How would you like to experience this trip?",
     body: [
@@ -72,6 +80,51 @@ const BLOG_COPY = {
     "subtitle": "Travel stories, yatra guides and trekking tips.",
     "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/04/Mount_Kailash_Houth_Face_View_2026.jpg/1920px-Mount_Kailash_Houth_Face_View_2026.jpg"
   }
+};
+
+/** Same as frontend/src/features/page-content/reviews-defaults.json. */
+const REVIEWS_COPY = {
+  "seo": {
+    "title": "Testimonials",
+    "description": "Reviews and travel experiences from our guests."
+  },
+  "hero": {
+    "title": "Testimonials",
+    "subtitle": "Reviews, ratings and travel experiences.",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fc/Nagarkot_Himalayas.jpg/1920px-Nagarkot_Himalayas.jpg"
+  }
+};
+
+/** Same as frontend/src/features/page-content/packages-defaults.json. */
+const PACKAGES_COPY = {
+  "seo": { "title": "All Packages", "description": "Tours, treks and expeditions." },
+  "hero": {
+    "title": "All Packages",
+    "subtitle": "Pilgrimage tours, treks and expeditions in one place.",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fc/Nagarkot_Himalayas.jpg/1920px-Nagarkot_Himalayas.jpg"
+  }
+};
+
+/** Same as the seo and hero of frontend/src/features/page-content/team-defaults.json. */
+const TEAM_COPY = {
+  "seo": {"title":"Our Team","description":"Know the heroes who work behind the scenes and make things happen on the ground to give you a remarkable travel story."},
+  "hero": {"title":"Our Team","subtitle":"Know the heroes who work behind the scenes and make things happen on the ground to give you a remarkable travel story.","image":"/images/team/hero.jpg"}
+};
+
+/** Same as frontend/src/features/page-content/{tours,trekking,expedition}-defaults.json. */
+const TOURS_COPY = {
+  "seo": { "title": "Tours", "description": "Pilgrimage, heritage and leisure journeys across Nepal and the Kailash region." },
+  "hero": { "title": "Tours", "subtitle": "Pilgrimage, heritage and leisure journeys across Nepal and the Kailash region.", "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fc/Nagarkot_Himalayas.jpg/1920px-Nagarkot_Himalayas.jpg" }
+};
+
+const TREKKING_COPY = {
+  "seo": { "title": "Trekking", "description": "Himalayan trails from gentle teahouse walks to high-altitude circuits." },
+  "hero": { "title": "Trekking", "subtitle": "Himalayan trails from gentle teahouse walks to high-altitude circuits.", "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fc/Nagarkot_Himalayas.jpg/1920px-Nagarkot_Himalayas.jpg" }
+};
+
+const EXPEDITION_COPY = {
+  "seo": { "title": "Expedition", "description": "Guided peak climbing and mountaineering with expert Sherpa teams." },
+  "hero": { "title": "Expedition", "subtitle": "Guided peak climbing and mountaineering with expert Sherpa teams.", "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fc/Nagarkot_Himalayas.jpg/1920px-Nagarkot_Himalayas.jpg" }
 };
 
 /** Same as frontend/src/features/page-content/destinations-defaults.json. */
@@ -297,7 +350,7 @@ const HOME_COPY = {
     "buttonLabel": "Open B2B Portal",
     "buttonHref": "/b2b",
     "secondButtonLabel": "Talk to our partner desk",
-    "secondButtonHref": "/contact",
+    "secondButtonHref": "/company/partner-with-us",
     "image": "/design/shiva-handshake.jpg",
     "imageAlt": "Om Namah Shivaya – partnership handshake"
   }
@@ -511,6 +564,12 @@ export const PAGE_DEFS: PageDef[] = [
   },
   listingDef("gallery", "Gallery Page", "/gallery", GALLERY_COPY),
   listingDef("blog", "Blog Page", "/blog", BLOG_COPY),
+  listingDef("reviews", "Testimonials Page", "/reviews", REVIEWS_COPY),
+  listingDef("packages", "Packages Page", "/packages", PACKAGES_COPY),
+  listingDef("team", "Team Page", "/company/team", TEAM_COPY),
+  listingDef("tours", "Tours Page", "/tours", TOURS_COPY),
+  listingDef("trekking", "Trekking Page", "/trekking", TREKKING_COPY),
+  listingDef("expedition", "Expedition Page", "/expedition", EXPEDITION_COPY),
   (() => {
     const def = listingDef("destinations", "Destinations Page", "/destinations", DESTINATIONS_COPY);
     return {
@@ -539,6 +598,22 @@ export const PAGE_DEFS: PageDef[] = [
     description: "Text shared by every trip (package) page, such as the “Add-ons & Options” box.",
     path: "/trip/everest-base-camp-trek",
     sections: [
+      {
+        key: "reviewPlatforms",
+        title: "Review platform badges",
+        description: "The Tripadvisor / Facebook / Google / Trustpilot badges under each trip's reviews. Add the link to your own profile and the badge opens it when clicked.",
+        fields: [
+          {
+            key: "platforms",
+            label: "Platforms",
+            kind: "list",
+            hint: "Name is matched to the built-in logo (Tripadvisor, Facebook, Google, Trustpilot).",
+            itemLabel: "platform",
+            itemFields: [text("title", "Name"), text("rating", "Score (e.g. 4.9)"), { key: "href", label: "Link", kind: "url", hint: "Your profile page on that platform. Leave empty for no link." }],
+            defaultValue: TRIP_COPY.reviewPlatforms.platforms,
+          },
+        ],
+      },
       {
         key: "addons",
         title: "Add-ons & Options box",

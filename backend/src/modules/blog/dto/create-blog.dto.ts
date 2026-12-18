@@ -12,6 +12,7 @@ export const CreateBlogDto = z.object({
   categoryIds: z.array(z.string()).max(5).optional(),
   tagIds: z.array(z.string()).optional(),
   placeIds: z.array(z.string()).max(5).optional(),
+  destinationIds: z.array(z.string()).max(10).optional(),
 
   metaTitle: z.string().max(255).optional(),
   metaKeywords: z.string().max(2000).optional(),

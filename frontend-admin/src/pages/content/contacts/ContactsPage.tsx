@@ -27,6 +27,7 @@ import { formatDate } from "@/lib/formatDate";
 import { COMPANY_INFO } from "@/constants";
 import { getInquiryType } from "@/constants/inquiryTypes";
 import type { ContactMessage } from "@/types/contact";
+import { parseInquiryMessage } from "@/lib/inquiryMessage";
 
 /** Contact messages / inquiries. `/inquiries/:type` narrows the list to one kind (affiliate, feedback, …). */
 export default function ContactsPage() {
@@ -43,7 +44,7 @@ function InquiriesView({ typeSlug }: { typeSlug?: string }) {
 
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
-  const [isRead, setIsRead] = useState<"" | "true" | "false">("");
+  const [hasCost, setHasCost] = useState<"" | "true" | "false">("");
   const [viewTarget, setViewTarget] = useState<ContactMessage | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ContactMessage | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -58,7 +59,7 @@ function InquiriesView({ typeSlug }: { typeSlug?: string }) {
     page,
     perPage: 15,
     search: search || undefined,
-    isRead: isRead === "" ? undefined : isRead === "true",
+    hasCost: hasCost === "" ? undefined : hasCost,
     types: group?.types.join(","),
   });
   const contacts = data?.data.items ?? [];
@@ -210,13 +211,13 @@ function InquiriesView({ typeSlug }: { typeSlug?: string }) {
           <div className="w-44">
             <Select
               options={[
-                { value: "", label: "All messages" },
-                { value: "false", label: "Unread" },
-                { value: "true", label: "Read" },
+                { value: "", label: "All inquiries" },
+                { value: "true", label: "With cost" },
+                { value: "false", label: "Without cost" },
               ]}
-              value={isRead}
+              value={hasCost}
               onChange={(e) => {
-                setIsRead(e.target.value as "" | "true" | "false");
+                setHasCost(e.target.value as "" | "true" | "false");
                 setPage(1);
               }}
             />
@@ -251,44 +252,7 @@ function InquiriesView({ typeSlug }: { typeSlug?: string }) {
               {viewTarget.phone && <span className="text-sm text-gray-500">· {viewTarget.phone}</span>}
               <span className="text-sm text-gray-500">· {formatDate(viewTarget.createdAt)}</span>
             </div>
-            <dl className="grid grid-cols-2 gap-3 text-sm">
-              <div>
-                <dt className="text-xs font-medium text-gray-400">Inquiry Type</dt>
-                <dd className="text-gray-700">{viewTarget.type}</dd>
-              </div>
-              <div>
-                <dt className="text-xs font-medium text-gray-400">Submitted From</dt>
-                <dd className="truncate text-gray-700">{viewTarget.url}</dd>
-              </div>
-              {viewTarget.packageId && (
-                <div className="col-span-2">
-                  <dt className="text-xs font-medium text-gray-400">Package</dt>
-                  <dd className="text-gray-700">{viewTarget.packageTitle ?? viewTarget.packageId}</dd>
-                </div>
-              )}
-              {viewTarget.numberOfTraveller != null && (
-                <div>
-                  <dt className="text-xs font-medium text-gray-400">Travellers</dt>
-                  <dd className="text-gray-700">{viewTarget.numberOfTraveller}</dd>
-                </div>
-              )}
-              {viewTarget.ipAddress && (
-                <div>
-                  <dt className="text-xs font-medium text-gray-400">IP Address</dt>
-                  <dd className="text-gray-700">{viewTarget.ipAddress}</dd>
-                </div>
-              )}
-              {viewTarget.country && (
-                <div>
-                  <dt className="text-xs font-medium text-gray-400">Country</dt>
-                  <dd className="text-gray-700">
-                    {viewTarget.country}
-                    {viewTarget.countryCode ? ` (${viewTarget.countryCode})` : ""}
-                  </dd>
-                </div>
-              )}
-            </dl>
-            <p className="whitespace-pre-line text-sm text-gray-700">{viewTarget.message}</p>
+            <InquiryDetails message={viewTarget} />
           </div>
         )}
       </Drawer>
@@ -312,4 +276,130 @@ function InquiriesView({ typeSlug }: { typeSlug?: string }) {
       />
     </div>
   );
+}
+
+/** An enquiry laid out like an invoice: a details table, the other travellers, then the visitor's own message. */
+function InquiryDetails({ message }: { message: ContactMessage }) {
+  const { parsed, rows } = buildInquiryRows(message);
+  const section = "mb-2 text-xs font-semibold tracking-wide text-gray-500 uppercase";
+  return (
+    <div className="space-y-5 text-sm">
+      <div className="flex justify-end">
+        <Button size="sm" variant="outline" onClick={() => downloadInquiry(message)}>
+          Download invoice (PDF)
+        </Button>
+      </div>
+      <div>
+        <h4 className={section}>Inquiry details</h4>
+        <table className="w-full overflow-hidden rounded-lg border border-gray-200">
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.label} className="border-b border-gray-200 last:border-0">
+                <th className="w-2/5 border-r border-gray-200 bg-gray-50 px-3 py-2 text-left font-medium text-gray-600">{r.label}</th>
+                <td className="px-3 py-2 break-words text-gray-800">{r.value}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {parsed.travellers.length > 0 && (
+        <div>
+          <h4 className={section}>Other travellers</h4>
+          <div className="overflow-x-auto rounded-lg border border-gray-200">
+            <table className="w-full text-left">
+              <thead className="bg-gray-50 text-xs text-gray-600">
+                <tr>
+                  {["#", "Name", "Country", "Phone", "Email"].map((h) => (
+                    <th key={h} className="border-r border-gray-200 px-3 py-2 font-semibold last:border-r-0">{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {parsed.travellers.map((t, i) => (
+                  <tr key={i} className="border-t border-gray-200 text-gray-800">
+                    <td className="border-r border-gray-200 px-3 py-2">{i + 2}</td>
+                    <td className="border-r border-gray-200 px-3 py-2">{t.name || "—"}</td>
+                    <td className="border-r border-gray-200 px-3 py-2">{t.country || "—"}</td>
+                    <td className="border-r border-gray-200 px-3 py-2">{t.phone || "—"}</td>
+                    <td className="px-3 py-2 break-all">{t.email || "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      <div>
+        <h4 className={section}>Message</h4>
+        <div className="rounded-lg border border-gray-200 px-3 py-3 whitespace-pre-line text-gray-800">
+          {parsed.text || <span className="text-gray-400">No additional message.</span>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const PARTNER_TYPE_LABELS: Record<string, string> = {
+  "partner-agency": "Travel agency / Tour operator",
+  "partner-brand": "Brand / Business",
+  "partner-creator": "Content creator / Influencer",
+  affiliate: "Affiliate programme",
+};
+
+function esc(v: string) {
+  return v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+function buildInquiryRows(message: ContactMessage) {
+  const parsed = parseInquiryMessage(message.message);
+  const country = parsed.country || message.country || "";
+  const tourType = parsed.details.some((d) => d.label === "Group departure")
+    ? "Group departure"
+    : parsed.details.some((d) => d.label.startsWith("Private trip"))
+      ? "Private trip"
+      : "";
+  const partnerType = PARTNER_TYPE_LABELS[message.type];
+  const rows: { label: string; value: string }[] = [
+    partnerType
+      ? { label: "Partnership type", value: partnerType }
+      : { label: "Inquiry type", value: message.type },
+    ...(message.packageId ? [{ label: "Package", value: message.packageTitle ?? message.packageId }] : []),
+    ...(tourType ? [{ label: "Tour type", value: tourType }] : []),
+    // Lines from the message, minus the package (already shown above).
+    ...parsed.details.filter((d) => d.label !== "Package"),
+    ...(message.numberOfTraveller != null ? [{ label: "Travellers", value: String(message.numberOfTraveller) }] : []),
+    ...(country ? [{ label: "Country", value: country }] : []),
+  ];
+  return { parsed, rows };
+}
+
+/** Opens a print-ready invoice; the browser's print dialog saves it as PDF. */
+function downloadInquiry(message: ContactMessage) {
+  const { parsed, rows } = buildInquiryRows(message);
+  const trs = rows.map((r) => `<tr><th>${esc(r.label)}</th><td>${esc(r.value)}</td></tr>`).join("");
+  const travellers = parsed.travellers.length
+    ? `<h3>Other travellers</h3><table class="grid"><thead><tr><th>#</th><th>Name</th><th>Country</th><th>Phone</th><th>Email</th></tr></thead><tbody>${parsed.travellers
+        .map((t, i) => `<tr><td>${i + 2}</td><td>${esc(t.name)}</td><td>${esc(t.country)}</td><td>${esc(t.phone)}</td><td>${esc(t.email)}</td></tr>`)
+        .join("")}</tbody></table>`
+    : "";
+  const html = `<!doctype html><html><head><meta charset="utf-8"><title>Inquiry - ${esc(message.name)}</title><style>
+body{font-family:Arial,sans-serif;color:#222;margin:40px;font-size:13px}
+h1{margin:0;font-size:22px}h3{margin:24px 0 8px;font-size:12px;text-transform:uppercase;color:#666;letter-spacing:.05em}
+.head{display:flex;justify-content:space-between;border-bottom:2px solid #222;padding-bottom:12px;margin-bottom:16px}
+table{width:100%;border-collapse:collapse}th,td{border:1px solid #ccc;padding:7px 10px;text-align:left;vertical-align:top}
+.kv th{width:35%;background:#f5f5f5}.grid thead th{background:#f5f5f5}
+.msg{border:1px solid #ccc;padding:10px;white-space:pre-line}
+</style></head><body>
+<div class="head"><div><h1>Inquiry</h1><div>${esc(COMPANY_INFO.name)}</div></div>
+<div style="text-align:right"><strong>${esc(message.name)}</strong><br>${esc(message.email)}<br>${esc(message.phone ?? "")}<br>${esc(formatDate(message.createdAt))}</div></div>
+<h3>Inquiry details</h3><table class="kv"><tbody>${trs}</tbody></table>
+${travellers}
+<h3>Message</h3><div class="msg">${esc(parsed.text || "No additional message.")}</div>
+<script>window.onload=function(){window.print()}</script></body></html>`;
+  const w = window.open("", "_blank");
+  if (!w) return;
+  w.document.write(html);
+  w.document.close();
 }

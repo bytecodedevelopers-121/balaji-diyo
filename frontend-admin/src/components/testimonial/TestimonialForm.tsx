@@ -136,7 +136,7 @@ export function TestimonialForm({ defaultValues, presetPackageIds, onSubmit, isL
             <Textarea label="Address" rows={2} error={errors.address?.message} {...register("address")} />
           </div>
           <div className="flex gap-4">
-            <Checkbox label="Featured" {...register("isFeatured")} />
+            <Checkbox label="Featured (shown on the home page — tick at most 6)" {...register("isFeatured")} />
             <Checkbox label="Active" {...register("isActive")} />
           </div>
         </FormSection>

@@ -46,11 +46,15 @@ export default async function DestinationPage({ params }: PageProps) {
           <div className="crumbs"><Link href="/">Home</Link> · <Link href="/destinations">Destinations</Link> · {destination.name}</div>
           {destination.country ? <span className="dtag">{destination.country}</span> : null}
           <h1>{destination.name}</h1>
-          <p>{destination.text}</p>
         </div>
       </section>
       <section className="sec">
         <div className="wrap">
+          {destination.text ? (
+            <Reveal className="center" style={{ maxWidth: 820, margin: "0 auto 40px" }}>
+              <p className="lead">{destination.text}</p>
+            </Reveal>
+          ) : null}
           <Reveal className="center" style={{ marginBottom: 30 }}>
             <h2 className="title">Packages in <em>{destination.name}</em></h2>
           </Reveal>

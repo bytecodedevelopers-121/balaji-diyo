@@ -22,7 +22,7 @@ export const CreateTeamMemberDto = z.object({
   isFeatured: z.boolean().optional(),
   isActive: z.boolean().optional(),
 
-  categoryIds: z.array(z.string()).min(1).max(5),
+  categoryIds: z.array(z.string()).max(5).optional(),
 
   metaTitle: z.string().max(255).optional(),
   metaKeywords: z.string().max(2000).optional(),

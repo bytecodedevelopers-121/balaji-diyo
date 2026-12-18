@@ -16,8 +16,13 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** About 200 words a minute, never less than one. */
 function readingTime(post: BlogPost): string {
-  const words = stripHtml(post.content).split(/s+/).filter(Boolean).length;
+  const words = stripHtml(post.content).split(/\s+/).filter(Boolean).length;
   return `${Math.max(1, Math.round(words / 200))} min read`;
+}
+
+/** "Everest · Annapurna" — the destinations the post is tagged with in admin (nothing when none). */
+function destinationNames(post: BlogPost): string {
+  return (post.destinations ?? []).map((d) => d.title).join(" · ");
 }
 
 /** A large photo story: picture fills the card, text sits on a shade at the bottom. */
@@ -34,6 +39,7 @@ function StoryCard({ post, lead }: { post: BlogPost; lead?: boolean }) {
           <time dateTime={post.blogDate}>{formatDate(post.blogDate)}</time>
           <span>{readingTime(post)}</span>
         </div>
+        {destinationNames(post) ? <div className="bmeta"><span>📍 {destinationNames(post)}</span></div> : null}
         <h2>{post.title}</h2>
         {lead ? <p>{truncate(post.abstract || stripHtml(post.content), 170)}</p> : null}
         <span className="bmore">Read the story <i>→</i></span>
@@ -58,6 +64,7 @@ function PostCard({ post, index }: { post: BlogPost; index: number }) {
           <time dateTime={post.blogDate}>{formatDate(post.blogDate)}</time>
           <span>{readingTime(post)}</span>
         </div>
+        {destinationNames(post) ? <div className="bmeta"><span>📍 {destinationNames(post)}</span></div> : null}
         <h3>{post.title}</h3>
         <p>{truncate(post.abstract || stripHtml(post.content), 120)}</p>
         <span className="bmore">Read more <i>→</i></span>

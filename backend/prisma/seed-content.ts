@@ -202,6 +202,12 @@ async function seedCompanyDocuments() {
 }
 
 async function main() {
+  // `npm run seed:team` seeds only the team members (prisma/seed-data/team.json).
+  if (process.argv.includes('--only=team')) {
+    await seedTeam();
+    console.log('Team seed complete.');
+    return;
+  }
   await seedDestinations();
   await seedTravelGuides();
   await seedWebStories();

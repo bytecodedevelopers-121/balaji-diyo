@@ -69,22 +69,18 @@ export function BookingSidebar({ trip }: { trip: PackageDetail }) {
   return (
     <>
       <MobileBookingBar onEnquiry={openEnquiry} />
-      <aside style={{ top: stickyTop }} className="md:sticky">
-        <button
-          type="button"
-          onClick={openEnquiry}
-          className="w-full rounded-sm bg-[#8a0f15] px-6 py-4 text-[19px] font-medium text-white shadow-card-strong transition-opacity hover:opacity-90"
-        >
-          Enquire Now
-        </button>
-
+      <aside
+        style={{ top: stickyTop, ["--aside-max" as string]: `calc(100vh - ${stickyTop + 16}px)` }}
+        // Taller than the screen (several group prices + the booking card): scroll inside the sidebar instead of being cut off.
+        className="md:sticky md:max-h-[var(--aside-max)] md:overflow-y-auto md:overscroll-contain md:pr-1 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#e3c9a0] [&::-webkit-scrollbar]:w-1.5"
+      >
         {trip.showPrice && trip.priceFrom > 0 ? (
           <div className="mt-4 rounded-sm bg-[#f4f4f2] p-4">
             <p className="flex items-center gap-2 text-[13px] font-medium tracking-wide text-brand-neutral-700 uppercase">
               <Tag aria-hidden="true" className="size-4 text-primary-500" strokeWidth={1.75} />
               Price per person
             </p>
-            <p className="mt-1 text-[30px] leading-none font-semibold text-primary-500">${trip.priceFrom.toLocaleString("en-US")}</p>
+            <p className="mt-1 text-[30px] leading-none font-semibold text-primary-500">${(trip.priceRows?.[0]?.price ?? trip.priceFrom).toLocaleString("en-US")}</p>
             {trip.priceRows && trip.priceRows.length > 0 ? (
               <ul className="mt-3 border-t border-[#d9d9d6]">
                 {trip.priceRows.map((row) => (

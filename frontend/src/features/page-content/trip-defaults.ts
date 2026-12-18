@@ -5,9 +5,19 @@
  */
 export interface TripPageContent {
   addons: { title: string; body: string };
+  /** The review-platform badges under a trip's reviews. A badge links to `href` when one is set. */
+  reviewPlatforms: { platforms: { title: string; rating: string; href: string }[] };
 }
 
 export const TRIP_DEFAULTS: TripPageContent = {
+  reviewPlatforms: {
+    platforms: [
+      { title: "Tripadvisor", rating: "5.0", href: "" },
+      { title: "Facebook", rating: "4.9", href: "" },
+      { title: "Google", rating: "5.0", href: "" },
+      { title: "Trustpilot", rating: "5.0", href: "" },
+    ],
+  },
   addons: {
     title: "Options: How would you like to experience this trip?",
     body: [

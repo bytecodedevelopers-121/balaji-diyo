@@ -11,7 +11,7 @@ const EXPLORE = [
 
 const SUPPORT = [
   ["/faq", "FAQ"], ["/reviews", "Testimonials"], ["/inquiry", "Inquiry"], ["/contact", "Contact Us"],
-  ["/online-payment", "Online Payment"], ["/banking-details", "Banking Details"], ["/company/legal-documents", "Legal Documents"],
+  ["/company/legal-documents", "Legal Documents"],
   ["/company/terms-and-conditions", "Terms & Conditions"], ["/company/privacy-policy", "Privacy Policy"], ["/company/refund-policy", "Refund Policy"],
 ];
 

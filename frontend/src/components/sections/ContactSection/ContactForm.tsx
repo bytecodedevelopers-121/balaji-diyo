@@ -55,6 +55,9 @@ import { toast } from "@/components/ui/Toast/toast";
  * opt-out rather than reaching for CSS container queries (not used
  * anywhere else in this codebase yet) for one call site.
  */
+/** Extra-traveller blocks shown for a trip enquiry (keeps the message under the backend's 3000-character limit). */
+const MAX_EXTRA_TRAVELLERS = 15;
+
 export function ContactForm({
   heading = "Simply fill out the form below, and we'll get back to you as soon as possible.",
   type = "general",
@@ -63,6 +66,8 @@ export function ContactForm({
   layout = "two-column",
   redirectOnSuccess,
   captchaSize = "flexible",
+  initialTravelers,
+  lockedDetails,
 }: {
   heading?: string;
   type?: string;
@@ -75,6 +80,10 @@ export function ContactForm({
   redirectOnSuccess?: string;
   /** Forwarded to `Captcha`'s own `size` prop — see its doc comment. Only `BlogAskQuestionSidebar`'s truly narrow (~216px) card overrides this to `"compact"`; every other reuse is wide enough for the default `"flexible"`. */
   captchaSize?: "flexible" | "compact";
+  /** Pre-fills "No. of Travelers" (e.g. the number already chosen on the trip page). */
+  initialTravelers?: number;
+  /** Read-only fields shown above the message (e.g. the package and dates already chosen); their text is also sent with the message. */
+  lockedDetails?: { label: string; value: string }[];
 } = {}) {
   const rowClassName =
     layout === "one-column" ? "flex flex-col gap-6" : "flex flex-col gap-6 sm:flex-row sm:gap-6";
@@ -86,9 +95,21 @@ export function ContactForm({
     country: "",
     contact: "",
     email: "",
-    travelers: "",
+    travelers: initialTravelers ? String(initialTravelers) : "",
     message: "",
   });
+  // Trip enquiries ask for the other travellers' details too: one block per extra traveller.
+  const [extras, setExtras] = useState<{ name: string; country: string; contact: string; email: string }[]>([]);
+  const extraCount = type === "trip-enquiry" ? Math.min(MAX_EXTRA_TRAVELLERS, Math.max(0, Math.floor(Number(values.travelers) || 0) - 1)) : 0;
+  const extraAt = (i: number) => extras[i] ?? { name: "", country: "", contact: "", email: "" };
+  function updateExtra(i: number, key: "name" | "country" | "contact" | "email", value: string) {
+    setExtras((prev) => {
+      const next = [...prev];
+      while (next.length <= i) next.push({ name: "", country: "", contact: "", email: "" });
+      next[i] = { ...next[i], [key]: value };
+      return next;
+    });
+  }
   const [status, setStatus] = useState<"idle" | "submitting" | "success" | "error">("idle");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
@@ -107,9 +128,19 @@ export function ContactForm({
     setErrorMessage(null);
 
     const trimmedMessage = values.message.trim();
-    const message = values.country
+    const locked = (lockedDetails ?? []).map((d) => `${d.label}: ${d.value}`).join("\n");
+    const baseMessage = values.country
       ? `Country: ${values.country}\n\n${trimmedMessage || "No additional message provided."}`
       : trimmedMessage || "No additional message provided.";
+    const travellerLines = Array.from({ length: extraCount }, (_, i) => {
+      const t = extraAt(i);
+      const details = [t.name || "(name not given)", t.country && `Country: ${t.country}`, t.contact && `Phone: ${t.contact}`, t.email && `Email: ${t.email}`]
+        .filter(Boolean)
+        .join(", ");
+      return `Traveller ${i + 2}: ${details}`;
+    });
+    const body = travellerLines.length ? `${baseMessage}\n\nOther travellers:\n${travellerLines.join("\n")}` : baseMessage;
+    const message = (locked ? `${locked}\n\n${body}` : body).slice(0, 3000);
 
     try {
       const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/contacts`, {
@@ -141,6 +172,7 @@ export function ContactForm({
 
       setStatus("success");
       toast.success("Thanks — your message has been sent. We'll get back to you soon.");
+      setExtras([]);
       setValues({
         salutation: salutations[0],
         fullName: "",
@@ -292,6 +324,78 @@ export function ContactForm({
             />
           </div>
         </div>
+
+        {Array.from({ length: extraCount }, (_, i) => {
+          const t = extraAt(i);
+          return (
+            <fieldset key={i} className="flex flex-col gap-6 border-t border-brand-neutral-300 pt-6">
+              <legend className="font-poppins text-[15px] font-semibold text-brand-neutral-900">Traveller {i + 2} details</legend>
+              <div className={rowClassName}>
+                <input
+                  type="text"
+                  required
+                  aria-label={`Traveller ${i + 2} full name`}
+                  placeholder="Full Name *"
+                  value={t.name}
+                  onChange={(event) => updateExtra(i, "name", event.target.value)}
+                  className={`${fieldClassName} flex-1`}
+                  style={fieldStyle}
+                />
+                <select
+                  aria-label={`Traveller ${i + 2} country`}
+                  value={t.country}
+                  onChange={(event) => updateExtra(i, "country", event.target.value)}
+                  className={`${fieldClassName} flex-1 ${t.country ? "" : "text-brand-neutral-800"}`}
+                  style={fieldStyle}
+                >
+                  <option value="">Country</option>
+                  {countries.map((option) => (
+                    <option key={option} value={option}>
+                      {option}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className={rowClassName}>
+                <input
+                  type="tel"
+                  aria-label={`Traveller ${i + 2} contact`}
+                  placeholder="Contact (optional)"
+                  value={t.contact}
+                  onChange={(event) => updateExtra(i, "contact", event.target.value)}
+                  className={`${fieldClassName} flex-1`}
+                  style={fieldStyle}
+                />
+                <input
+                  type="email"
+                  aria-label={`Traveller ${i + 2} email`}
+                  placeholder="Email (optional)"
+                  value={t.email}
+                  onChange={(event) => updateExtra(i, "email", event.target.value)}
+                  className={`${fieldClassName} flex-1`}
+                  style={fieldStyle}
+                />
+              </div>
+            </fieldset>
+          );
+        })}
+
+        {(lockedDetails ?? []).map((d) => (
+          <div key={d.label}>
+            <label className="sr-only" htmlFor={`${idPrefix}-locked-${d.label}`}>
+              {d.label}
+            </label>
+            <input
+              id={`${idPrefix}-locked-${d.label}`}
+              type="text"
+              readOnly
+              tabIndex={-1}
+              value={`${d.label}: ${d.value}`}
+              className={`${fieldClassName} cursor-default text-brand-neutral-700`}
+              style={fieldStyle}
+            />
+          </div>
+        ))}
 
         <div className="h-[100px]" style={fieldStyle}>
           <label className="sr-only" htmlFor={`${idPrefix}-message`}>

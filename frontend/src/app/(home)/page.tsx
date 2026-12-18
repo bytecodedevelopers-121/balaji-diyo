@@ -55,7 +55,8 @@ export default async function HomePage() {
   // The packages ticked for the "Sacred Journey" slider; with none ticked, the Kailash yatra alone.
   const ticked = packages.filter((p) => p.isSacred).sort((a, b) => a.sacredOrder - b.sacredOrder);
   const sacred = ticked.length ? ticked : kailash ? [kailash] : [];
-  const reviews = [...testimonials].sort((a, b) => Number(Boolean(b.isFeatured)) - Number(Boolean(a.isFeatured))).slice(0, voices.content.count);
+  // Only reviews ticked "Featured" in admin, at most 6.
+  const reviews = testimonials.filter((t) => t.isFeatured).slice(0, 6);
 
   const why = resolveSection(sections, "why", WHY_DEFAULTS, ["titleAccent", "captionSmall", "captionTitle"]);
   const blessing = resolveSection(sections, "blessing", BLESSING_DEFAULTS, ["titleAccent", "buttonLabel"]);
@@ -198,6 +199,9 @@ export default async function HomePage() {
           <div className="wrap">
             <SectionTitle eyebrow={voices.content.eyebrow}>{voices.content.title} <em>{voices.content.titleAccent}</em></SectionTitle>
             <ReviewCards reviews={reviews} />
+            <div style={{ textAlign: "center", marginTop: 32 }}>
+              <Link className="btn red" href="/reviews">View all</Link>
+            </div>
           </div>
         </section>
       ) : null}
@@ -245,7 +249,7 @@ export default async function HomePage() {
               </ul>
               <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
                 {partners.content.buttonLabel ? <Link className="btn red" href={partners.content.buttonHref}>{partners.content.buttonLabel}</Link> : null}
-                {partners.content.secondButtonLabel ? <Link className="btn ghost" href={partners.content.secondButtonHref}>{partners.content.secondButtonLabel}</Link> : null}
+                {partners.content.secondButtonLabel ? <Link className="btn ghost" href={partners.content.secondButtonHref === "/contact" ? "/company/partner-with-us" : partners.content.secondButtonHref}>{partners.content.secondButtonLabel}</Link> : null}
               </div>
             </Reveal>
             <Reveal className="d1">

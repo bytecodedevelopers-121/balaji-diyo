@@ -50,9 +50,11 @@ export default async function TripPage({ params }: PageProps) {
   // "Add-ons & Options" text, shared by every trip page (Admin → Page Content → Trip Pages).
   const [albumPhotos, sections] = await Promise.all([packageAlbumPhotos(trip.id), getPageSections("trip")]);
   const addOns = resolveSection(sections, "addons", TRIP_DEFAULTS.addons, ["title"]);
+  const platforms = resolveSection(sections, "reviewPlatforms", TRIP_DEFAULTS.reviewPlatforms);
   return (
     <PackageDetailView
       trip={trip}
+      reviewPlatforms={platforms.isActive ? platforms.content.platforms : []}
       albumPhotos={albumPhotos}
       addOnsCopy={addOns.isActive ? addOns.content : { title: "", body: "" }}
     />
