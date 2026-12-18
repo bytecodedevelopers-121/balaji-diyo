@@ -64,15 +64,24 @@ export function AltitudeChart({ trip, bare = false }: { trip: PackageDetail; bar
   const lastDay = Math.max(...points.map((point) => point.day));
 
   const factor = unit === "ft" ? METERS_TO_FEET : 1;
-  const step = unit === "ft" ? 2000 : 1000;
-  const maxDisp = Math.max(...points.map((p) => p.altitudeM * factor));
-  const top = Math.max(step, Math.ceil((maxDisp * 1.05) / step) * step);
+  const values = points.map((p) => p.altitudeM * factor);
+  const maxDisp = Math.max(...values);
+  const minDisp = Math.min(...values);
+  // Fit the axis to the data: a low route (e.g. 0–300 m) must not sit under an empty 0–1,000 scale.
+  // Start at 0 unless every stop is high up, where starting lower would just waste space.
+  const fromZero = minDisp <= maxDisp * 0.5;
+  const span = Math.max((fromZero ? maxDisp : maxDisp - minDisp), 1);
+  const NICE = unit === "ft" ? [20, 50, 100, 200, 500, 1000, 2000, 5000] : [10, 20, 50, 100, 200, 500, 1000, 2000];
+  const step = NICE.find((n) => span / n <= 5) ?? NICE[NICE.length - 1];
+  const bottom = fromZero ? 0 : Math.max(0, Math.floor((minDisp - span * 0.1) / step) * step);
+  let top = Math.ceil((maxDisp + span * 0.08) / step) * step;
+  if (top <= bottom) top = bottom + step;
   const ticks: number[] = [];
-  for (let v = 0; v <= top; v += step) ticks.push(v);
+  for (let v = bottom; v <= top; v += step) ticks.push(v);
 
   const chartWidth = LEFT + RIGHT + POINT_WIDTH * gaps;
   const baseY = TOP + PLOT_HEIGHT;
-  const yOf = (disp: number) => baseY - (disp / top) * PLOT_HEIGHT;
+  const yOf = (disp: number) => baseY - ((disp - bottom) / (top - bottom)) * PLOT_HEIGHT;
 
   const coords = points.map((point, index) => ({
     x: LEFT + index * POINT_WIDTH,

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Tag, Users } from "lucide-react";
+import { Users } from "lucide-react";
 import { setTawkVisible } from "@/components/analytics/TawkChat";
 import type { PackageDetail } from "../data";
 import { useBookingFlow } from "./booking-flow-context";
@@ -74,15 +74,10 @@ export function BookingSidebar({ trip }: { trip: PackageDetail }) {
         // Taller than the screen (several group prices + the booking card): scroll inside the sidebar instead of being cut off.
         className="md:sticky md:max-h-[var(--aside-max)] md:overflow-y-auto md:overscroll-contain md:pr-1 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#e3c9a0] [&::-webkit-scrollbar]:w-1.5"
       >
-        {trip.showPrice && trip.priceFrom > 0 ? (
+        {trip.showPrice && trip.priceFrom > 0 && trip.priceRows && trip.priceRows.length > 0 ? (
           <div className="mt-4 rounded-sm bg-[#f4f4f2] p-4">
-            <p className="flex items-center gap-2 text-[13px] font-medium tracking-wide text-brand-neutral-700 uppercase">
-              <Tag aria-hidden="true" className="size-4 text-primary-500" strokeWidth={1.75} />
-              Price per person
-            </p>
-            <p className="mt-1 text-[30px] leading-none font-semibold text-primary-500">${(trip.priceRows?.[0]?.price ?? trip.priceFrom).toLocaleString("en-US")}</p>
             {trip.priceRows && trip.priceRows.length > 0 ? (
-              <ul className="mt-3 border-t border-[#d9d9d6]">
+              <ul className="border-t border-[#d9d9d6]">
                 {trip.priceRows.map((row) => (
                   <li key={row.groupSize} className="flex flex-wrap items-center justify-between gap-x-3 border-b border-[#d9d9d6] py-1.5 text-[14px] text-brand-neutral-800">
                     <span className="flex items-center gap-2.5">

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Minus, Plus } from "lucide-react";
 import type { PackageDetail } from "../data";
-import { computeEndDate, parseGroupSizeRange, pricePerPersonForAdults, tripDurationDays } from "./booking-helpers";
+import { addOnCost, computeEndDate, parseGroupSizeRange, pricePerPersonForAdults, tripDurationDays } from "./booking-helpers";
 import { DatePicker } from "./DatePicker";
 import { useBookingFlow } from "./booking-flow-context";
 
@@ -22,7 +22,7 @@ function formatDate(iso: string): string {
  * takes enquiries only, so the button opens the enquiry form.
  */
 export function StartBookingCard({ trip }: { trip: PackageDetail }) {
-  const { openEnquiryWith } = useBookingFlow();
+  const { openEnquiryWith, selectedAddOns } = useBookingFlow();
   const departures = trip.departures.filter((d) => d.status === "Available");
   const [mode, setMode] = useState<Mode>(departures.length > 0 ? "fixed" : "custom");
   const [departure, setDeparture] = useState(departures[0]?.startDate ?? "");
@@ -38,7 +38,10 @@ export function StartBookingCard({ trip }: { trip: PackageDetail }) {
   });
   const perPerson = departurePrice > 0 ? departurePrice : (sizeRow?.price ?? pricePerPersonForAdults(trip, travellers));
   const row = departurePrice > 0 ? undefined : sizeRow;
-  const total = perPerson * travellers;
+  const chosenAddOns = trip.showPrice ? trip.addOns.filter((a) => selectedAddOns.includes(a.label)) : [];
+  const addOnsTotal = chosenAddOns.reduce((sum, a) => sum + addOnCost(a, travellers), 0);
+  const tripTotal = perPerson * travellers;
+  const total = tripTotal + addOnsTotal;
   // A private-trip date that falls on a group departure: tell the traveller one is already running.
   const matchingDeparture = mode === "custom" && date ? departures.find((d) => date >= d.startDate && date <= d.endDate) : undefined;
 
@@ -138,6 +141,21 @@ export function StartBookingCard({ trip }: { trip: PackageDetail }) {
         </div>
       </div>
 
+      {chosenAddOns.length > 0 ? (
+        <ul className="mt-3 flex flex-col gap-1 border-t border-[#f4dd9a] pt-3 text-[13px] text-brand-neutral-700">
+          <li className="flex justify-between">
+            <span>Trip price</span>
+            <span>${tripTotal.toLocaleString("en-US")}</span>
+          </li>
+          {chosenAddOns.map((a) => (
+            <li key={a.label} className="flex justify-between gap-3">
+              <span>+ {a.label}</span>
+              <span>${addOnCost(a, travellers).toLocaleString("en-US")}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+
       <div className="mt-3 flex items-baseline justify-between border-t border-[#f4dd9a] pt-3">
         <span className="text-[14px] font-semibold text-brand-neutral-700">Total</span>
         <span className="text-[24px] leading-none font-semibold text-primary-500">${total.toLocaleString("en-US")}</span>
@@ -155,6 +173,10 @@ export function StartBookingCard({ trip }: { trip: PackageDetail }) {
             // End date from the itinerary length (first day + number of itinerary days).
             const end = computeEndDate(date, tripDurationDays(trip));
             details.push({ label: "Private trip dates", value: `${formatDate(date)} – ${formatDate(end)}` });
+          }
+          if (chosenAddOns.length > 0) {
+            details.push({ label: "Trip price", value: "$" + tripTotal.toLocaleString("en-US") });
+            for (const a of chosenAddOns) details.push({ label: "Add-on", value: a.label + " – $" + addOnCost(a, travellers).toLocaleString("en-US") });
           }
           details.push({ label: "Total price", value: "$" + total.toLocaleString("en-US") });
           openEnquiryWith({ travellers, details });

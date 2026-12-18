@@ -1,6 +1,7 @@
 import { CmsProse } from "@/components/ui/CmsProse";
 import { TRIP_DEFAULTS, withTripName, type TripPageContent } from "@/features/page-content/trip-defaults";
 import type { PackageDetail } from "../data";
+import { AddOnToggle } from "./AddOnToggle";
 
 /**
  * "Add-ons & Options" — a peach card explaining how a traveler can join the
@@ -38,8 +39,9 @@ export function AddOnsSection({
                 <li key={addOn.label}>
                   <div className="flex flex-wrap items-baseline justify-between gap-x-4">
                     <span>{addOn.label}</span>
-                    <span className="font-semibold text-brand-neutral-900">
-                      {trip.showPrice ? `US${addOn.price.toLocaleString()} / ${addOn.unit}` : null}
+                    <span className="flex items-center font-semibold text-brand-neutral-900">
+                      {trip.showPrice ? `US$${addOn.price.toLocaleString()} / ${addOn.unit}` : null}
+                      {trip.showPrice ? <AddOnToggle label={addOn.label} /> : null}
                     </span>
                   </div>
                   {addOn.description ? (
