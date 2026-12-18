@@ -89,3 +89,10 @@ export const DEPOSIT_PERCENTAGE = 20;
 export function depositAmount(total: number): number {
   return Math.round((total * DEPOSIT_PERCENTAGE) / 100);
 }
+
+/** Cost of one add-on for the current group: per person, per room (people per room), or a flat fee. */
+export function addOnCost(addOn: PackageDetail["addOns"][number], travellers: number): number {
+  if (addOn.chargeBy === "PERSON") return addOn.price * travellers;
+  if (addOn.chargeBy === "ROOM") return addOn.price * Math.ceil(travellers / Math.max(1, addOn.peoplePerRoom || 2));
+  return addOn.price;
+}

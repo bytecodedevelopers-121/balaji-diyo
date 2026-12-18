@@ -287,7 +287,7 @@
 
       /* team strip */
       .tpl .tteam { padding: 20px 0 10px; overflow: hidden; }
-      .tpl .tt-row { display: flex; justify-content: center; align-items: flex-end; gap: 18px; }
+      .tpl .tt-row { display: flex; justify-content: center; align-items: flex-end; gap: 18px; height: 410px; }
       .tpl .tt-item { position: relative; flex: none; width: 170px; text-align: center; transition: width 0.4s; }
       .tpl .tt-item.on { width: 230px; }
       .tpl .tt-photo {
@@ -307,15 +307,15 @@
       .tpl .tt-icons a:hover { background: var(--red); }
       .tpl .tt-link { display: block; }
       .tpl .tt-link:hover .tt-name { color: var(--red); }
-      .tpl .tt-name { margin-top: 12px; font-size: 0.82rem; color: #4a3d38; }
+      .tpl .tt-name { margin-top: 12px; font-size: 0.82rem; color: #4a3d38; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
       .tpl .tt-item.on .tt-name { font-size: 1.05rem; font-weight: 800; color: var(--maroon); }
-      .tpl .tt-role { margin-top: 2px; font-size: 0.8rem; color: var(--red); font-weight: 600; }
+      .tpl .tt-role { margin-top: 2px; font-size: 0.8rem; color: var(--red); font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
       .tpl .tt-dots { display: flex; justify-content: center; gap: 6px; margin-top: 22px; }
       .tpl .tt-dots i { width: 6px; height: 6px; border-radius: 99px; background: #e4d6cf; transition: all 0.3s; }
       .tpl .tt-dots i.on { width: 20px; background: var(--red); }
       @media (max-width: 760px) {
         .tpl .tt-item.far { display: none; }
-        .tpl .tt-row { gap: 10px; }
+        .tpl .tt-row { gap: 10px; height: 320px; }
         .tpl .tt-item { width: 100px; }
         .tpl .tt-item.on { width: 160px; }
         .tpl .tt-photo { height: 150px; border-radius: 20px; }
@@ -8005,4 +8005,34 @@
   font-weight: 600;
   color: #8a5a10;
   white-space: nowrap;
+}
+
+/* Mobile menu: a blurred (backdrop-filter) header becomes the containing block of its fixed children, which squeezed the full-screen menu into the 96px header bar once the page was scrolled. */
+@media (max-width: 1000px) {
+  .tpl header.nav.solid {
+    background: #fff;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+/* Mobile menu: the logo stays put; menu text that scrolls up into the logo bar is hidden and shows again when scrolled back. */
+@media (max-width: 1000px) {
+  /* A real white bar behind the logo and close button (the header's own background is transparent over dark/hero pages). */
+  .tpl header.nav.menu-open::before {
+    content: "";
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 96px;
+    z-index: 4;
+    background: #fff !important;
+    border-bottom: 1px solid #efe2c6;
+  }
+  .tpl header.nav nav.links {
+    overscroll-behavior: contain;
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, transparent 96px, #000 96px);
+    mask-image: linear-gradient(to bottom, transparent 0, transparent 96px, #000 96px);
+  }
 }

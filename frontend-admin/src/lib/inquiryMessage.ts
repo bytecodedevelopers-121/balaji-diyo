@@ -51,7 +51,7 @@ export function parseInquiryMessage(raw: string): ParsedInquiryMessage {
   // Leading "Label: value" lines, up to the first blank line.
   const paragraphs = body.split(/\n\s*\n/);
   const first = paragraphs[0]?.split("\n") ?? [];
-  if (first.length > 0 && first.every((l) => /^[A-Za-z][A-Za-z ]{1,30}:\s*\S/.test(l)) && /^(Package|Group departure|Private trip|Total price)/.test(first[0])) {
+  if (first.length > 0 && first.every((l) => /^[A-Za-z][A-Za-z -]{1,30}:\s*\S/.test(l)) && /^(Package|Group departure|Private trip|Total price)/.test(first[0])) {
     for (const l of first) {
       const i = l.indexOf(":");
       result.details.push({ label: l.slice(0, i).trim(), value: l.slice(i + 1).trim() });

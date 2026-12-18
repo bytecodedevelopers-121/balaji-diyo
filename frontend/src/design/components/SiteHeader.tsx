@@ -33,6 +33,19 @@ export function SiteHeader({ packages, destinations }: { packages: CardPackage[]
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
+  // With the mobile menu open, only the menu scrolls — the page behind it stays put.
+  useEffect(() => {
+    if (!menu) return;
+    const { overflow } = document.body.style;
+    const htmlOverflow = document.documentElement.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.documentElement.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = overflow;
+      document.documentElement.style.overflow = htmlOverflow;
+    };
+  }, [menu]);
+
   // Leaving the mobile layout (window resized to desktop) resets the mobile menu state.
   useEffect(() => {
     const onResize = () => {

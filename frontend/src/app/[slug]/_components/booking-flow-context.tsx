@@ -16,6 +16,9 @@ interface BookingFlowContextValue {
   openEnquiryWith: (prefill: EnquiryPrefill) => void;
   /** Opens the "Trip Enquiry" pop-up form with this package attached. */
   openEnquiry: () => void;
+  /** Labels of the optional add-ons the visitor ticked ("Add" buttons in Add-ons & Options). */
+  selectedAddOns: string[];
+  toggleAddOn: (label: string) => void;
 }
 
 const BookingFlowContext = createContext<BookingFlowContextValue | null>(null);
@@ -37,6 +40,10 @@ export function useBookingFlow(): BookingFlowContextValue {
 export function BookingFlowProvider({ trip, children }: { trip: PackageDetail; children: ReactNode }) {
   const [isEnquiryOpen, setIsEnquiryOpen] = useState(false);
   const [prefill, setPrefill] = useState<EnquiryPrefill>({});
+  const [selectedAddOns, setSelectedAddOns] = useState<string[]>([]);
+  const toggleAddOn = useCallback((label: string) => {
+    setSelectedAddOns((prev) => (prev.includes(label) ? prev.filter((l) => l !== label) : [...prev, label]));
+  }, []);
 
   const openEnquiry = useCallback(() => {
     setPrefill({});
@@ -48,7 +55,10 @@ export function BookingFlowProvider({ trip, children }: { trip: PackageDetail; c
   }, []);
   const closeEnquiry = useCallback(() => setIsEnquiryOpen(false), []);
 
-  const contextValue = useMemo(() => ({ openEnquiry, openEnquiryWith }), [openEnquiry, openEnquiryWith]);
+  const contextValue = useMemo(
+    () => ({ openEnquiry, openEnquiryWith, selectedAddOns, toggleAddOn }),
+    [openEnquiry, openEnquiryWith, selectedAddOns, toggleAddOn],
+  );
 
   return (
     <BookingFlowContext.Provider value={contextValue}>
