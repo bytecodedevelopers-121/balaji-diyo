@@ -8036,3 +8036,32 @@
     mask-image: linear-gradient(to bottom, transparent 0, transparent 96px, #000 96px);
   }
 }
+
+/* About Us sits inside a dropdown wrapper, so it missed the nav-link rules written for direct children: give it the same look. */
+.tpl header.nav nav.links .dd2 > a { font-weight: 600; }
+@media (min-width: 1001px) {
+  .tpl header.nav nav.links .dd2 > a { font-size: 1.05rem; }
+  .tpl.on-home header.nav:not(.solid) nav.links .dd2 > a {
+    color: #f3dfb0;
+    text-shadow: 0 1px 10px rgba(0, 0, 0, 0.85), 0 0 3px rgba(0, 0, 0, 0.5);
+  }
+  .tpl.on-home header.nav:not(.solid) nav.links .dd2 > a:hover,
+  .tpl.on-home header.nav:not(.solid) nav.links .dd2 > a.on,
+  .tpl.on-home header.nav:not(.solid) nav.links .dd2:hover > a {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.14);
+  }
+}
+
+/* Menu links over the hero photo: highlight with colour only, no pill/button background. */
+@media (min-width: 1001px) {
+  .tpl.on-home header.nav:not(.solid) nav.links > a:not(.btn):hover,
+  .tpl.on-home header.nav:not(.solid) nav.links > a.on:not(.btn),
+  .tpl.on-home header.nav:not(.solid) nav.links .ddt:hover,
+  .tpl.on-home header.nav:not(.solid) nav.links .ddt.on,
+  .tpl.on-home header.nav:not(.solid) nav.links .dd2 > a:hover,
+  .tpl.on-home header.nav:not(.solid) nav.links .dd2 > a.on,
+  .tpl.on-home header.nav:not(.solid) nav.links .dd2:hover > a {
+    background: none;
+  }
+}

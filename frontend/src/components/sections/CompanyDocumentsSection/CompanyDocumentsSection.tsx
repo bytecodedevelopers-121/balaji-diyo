@@ -43,7 +43,7 @@ function DocumentGroup({ title, documents }: { title: string; documents: Company
  * none); clicking a scan opens it full size.
  */
 export async function CompanyDocumentsSection({ content = LEGAL_DEFAULTS }: { content?: Pick<LegalContent, "intro" | "groups"> } = {}) {
-  const documents = await getCompanyDocuments();
+  const documents = await getCompanyDocuments().catch(() => []);
   const associations = documents.filter(isAssociation);
   const legal = documents.filter((document) => !isAssociation(document));
 
