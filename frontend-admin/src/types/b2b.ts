@@ -488,7 +488,7 @@ export type LedgerAdjustmentInput =
   | { kind: "CREDIT_LINE_REPAYMENT"; amount: number; description?: string }
   | { kind: "CREDIT_LIMIT"; creditLimit: number; description: string };
 
-// ── Phase 4: settlements, developer portal, SLA ────────────────────────────
+// ── Phase 4: settlements, developer portal ────────────────────────────
 
 export interface SettlementStatusRow { count: number; grossClientPrice: string; netPayable: string; commission: string; agentMarkup: string }
 
@@ -522,7 +522,7 @@ export type RecordSettlementInput =
   | { kind: "COMMISSION_CREDIT"; amount: number; description: string; settlementRef?: string }
   | { kind: "ADJUSTMENT"; account: "WALLET" | "CREDIT"; direction: "DEBIT" | "CREDIT"; amount: number; description: string; settlementRef?: string };
 
-export const WEBHOOK_EVENTS = ["booking.confirmed", "booking.approved", "booking.cancelled", "booking.rejected", "sla.escalated", "sla.breached"] as const;
+export const WEBHOOK_EVENTS = ["booking.confirmed", "booking.approved", "booking.cancelled", "booking.rejected"] as const;
 export type WebhookEvent = (typeof WEBHOOK_EVENTS)[number];
 
 export interface ApiKeyMeta { id: string; name: string; keyPrefix: string; rateLimitRpm: number; isActive: boolean; lastUsedAt: string | null; expiresAt: string | null; createdAt: string }
@@ -534,16 +534,6 @@ export interface WebhookDelivery {
 }
 export interface WebhookEndpoint { id: string; url: string; events: WebhookEvent[]; isActive: boolean; createdAt: string; updatedAt: string; deliveries?: WebhookDelivery[] }
 export interface OneTimeSecret { endpoint: WebhookEndpoint; secret: string; notice: string }
-
-export type SlaStatus = "OPEN" | "IN_PROGRESS" | "ESCALATED" | "RESOLVED" | "BREACHED";
-export type SlaPriority = "LOW" | "NORMAL" | "HIGH" | "URGENT";
-export interface SlaTicket {
-  id: string; partnerId: string; bookingId: string | null; customBookingId: string | null; reference: string | null; subject: string;
-  priority: SlaPriority; status: SlaStatus; dueAt: string; escalatedAt: string | null; resolvedAt: string | null; createdAt: string;
-  /** Internal; only present in admin responses. */
-  notes?: string | null;
-  partner?: { id: string; partnerCode: string; legalName: string };
-}
 
 // ── Manual payment proofs (pay by transfer, verified by finance staff) ──
 export const PAYMENT_METHODS = [

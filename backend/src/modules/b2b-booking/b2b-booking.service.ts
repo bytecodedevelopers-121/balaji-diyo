@@ -11,7 +11,6 @@ import {
 } from "../../common/dto/pagination.dto";
 import { buildAuditEntry, type B2BAuditAction } from "../b2b-common/b2b-audit";
 import { Dec, ZERO, round2 } from "../b2b-common/b2b-money";
-import { B2B_RULES } from "../b2b-common/b2b.constants";
 import {
   B2BFinanceRepository,
   FinanceTx,
@@ -213,57 +212,6 @@ export class B2BBookingService {
       agentMarkup: b.agentMarkup?.toString() ?? null,
       ...extra,
     };
-  }
-
-  /** SLA clock starts when a request needs human review; due = now + the standard response hours. */
-  private async openSla(
-    tx: FinanceTx,
-    partnerId: string,
-    ref: { bookingId?: string; customBookingId?: string },
-    subject: string,
-    hours: number,
-    now: Date,
-    priority = "NORMAL",
-  ): Promise<void> {
-    const t = await tx.createSlaTicket({
-      partnerId,
-      ...ref,
-      subject,
-      priority,
-      dueAt: new Date(now.getTime() + hours * 3_600_000),
-    });
-    await tx.audit(
-      buildAuditEntry({
-        actorType: "system",
-        actorId: "sla-monitor",
-        action: "sla.created",
-        title: "SLA ticket opened",
-        category: "b2b_sla",
-        categoryId: t.id,
-        data: { partnerId, ...ref, subject, dueInHours: hours },
-      }),
-    );
-  }
-
-  private async closeSla(
-    tx: FinanceTx,
-    ref: { bookingId?: string; customBookingId?: string },
-    now: Date,
-    actor: Actor,
-  ): Promise<void> {
-    for (const t of await tx.resolveSlaTicketsFor(ref, now)) {
-      await tx.audit(
-        buildAuditEntry({
-          actorType: actor.kind === "admin" ? "admin" : "user",
-          actorId: actor.userId,
-          action: "sla.resolved",
-          title: "SLA ticket resolved",
-          category: "b2b_sla",
-          categoryId: t.id,
-          data: { partnerId: t.partnerId, previousStatus: t.status, ...ref },
-        }),
-      );
-    }
   }
 
   // ═════════════════════════════ shared building blocks ═════════════════════════════
@@ -970,7 +918,7 @@ export class B2BBookingService {
 
     const bookingId = await this.repository.withTransaction(async (tx) => {
       const now = new Date();
-      const { dep, allotments } = (
+      const { dep } = (
         await this.lockDepartures(tx, [dto.departureId])
       ).get(dto.departureId) as LockedDeparturePair;
       const partner = await this.lockActivePartner(tx, partnerId);
@@ -1033,14 +981,6 @@ export class B2BBookingService {
           netPayable: rate.netPayable.toString(),
         },
       );
-      await this.openSla(
-        tx,
-        partnerId,
-        { bookingId: booking.id },
-        `On-request booking ${bookingRef(booking.bookingNumber)}`,
-        B2B_RULES.slaResponseHours,
-        now,
-      );
       return booking.id;
     });
     return this.getPartnerBooking(partnerId, bookingId);
@@ -1056,7 +996,6 @@ export class B2BBookingService {
         "Custom requests are settled from the wallet or credit line when approved",
       );
     const id = await this.repository.withTransaction(async (tx) => {
-      const now = new Date();
       await this.lockActivePartner(tx, partnerId);
       const inputs = await tx.findPricingInputs(partnerId, dto.packageId);
       if (!inputs.pkg) throw new ApiError(404, "Package not found");
@@ -1098,14 +1037,6 @@ export class B2BBookingService {
           packageId: dto.packageId,
           pax: dto.travellers.length,
         },
-      );
-      await this.openSla(
-        tx,
-        partnerId,
-        { customBookingId: custom.id },
-        `Custom booking request (${dto.travellers.length} pax)`,
-        B2B_RULES.slaResponseHours,
-        now,
       );
       return custom.id;
     });
@@ -1185,10 +1116,6 @@ export class B2BBookingService {
         paymentOptions: paymentOptionsCode(method),
         b2bStatusReason: dto.note ?? null,
       });
-      await this.closeSla(tx, { bookingId: booking.id }, now, {
-        kind: "admin",
-        userId: adminId,
-      });
       // An approved on-request booking is both "approved" (ops decision) and "confirmed" (final state).
       await this.audit(
         tx,
@@ -1250,10 +1177,6 @@ export class B2BBookingService {
         fundingMethod: paymentOptionsCode(method),
         b2bStatusReason: dto.note ?? null,
       });
-      await this.closeSla(tx, { customBookingId: id }, new Date(), {
-        kind: "admin",
-        userId: adminId,
-      });
       const evt: Prisma.InputJsonObject = {
         customBookingId: id,
         kind: "CUSTOM",
@@ -1291,7 +1214,6 @@ export class B2BBookingService {
       throw new ApiError(404, "Booking not found");
     const partnerId = pre.b2bPartnerId;
     await this.repository.withTransaction(async (tx) => {
-      const now = new Date();
       await tx.lockBooking(id);
       const b = await tx.findBooking(id);
       if (!b || b.b2bStatus !== "PENDING_APPROVAL")
@@ -1302,10 +1224,6 @@ export class B2BBookingService {
       const updated = await tx.updateBooking(id, {
         b2bStatus: "CHANGES_REQUESTED",
         b2bStatusReason: dto.message,
-      });
-      await this.closeSla(tx, { bookingId: id }, now, {
-        kind: "admin",
-        userId: adminId,
       });
       await this.audit(
         tx,
@@ -1384,7 +1302,6 @@ export class B2BBookingService {
       throw new ApiError(404, "Booking not found");
     this.assertVisible(pre, owner);
     await this.repository.withTransaction(async (tx) => {
-      const now = new Date();
       await this.lockActivePartner(tx, partnerId);
       await tx.lockBooking(id);
       const b = await tx.findBooking(id);
@@ -1394,14 +1311,6 @@ export class B2BBookingService {
         b2bStatus: "PENDING_APPROVAL",
         b2bStatusReason: dto.message ? `Agency: ${dto.message}` : null,
       });
-      await this.openSla(
-        tx,
-        partnerId,
-        { bookingId: id },
-        `Resubmitted ${bookingRef(b.bookingNumber)}`,
-        B2B_RULES.slaResponseHours,
-        now,
-      );
       await this.audit(
         tx,
         { kind: "partner", partnerId, userId },
@@ -1421,7 +1330,6 @@ export class B2BBookingService {
   async reject(adminId: string, id: string, dto: RejectBookingDtoType) {
     const pre = await this.repository.findBooking(id);
     await this.repository.withTransaction(async (tx) => {
-      const now = new Date();
       if (pre) {
         if (pre.channel !== "B2B") throw new ApiError(409, "Not a B2B booking");
         await this.lockDepartures(tx, [pre.departureId]);
@@ -1436,10 +1344,6 @@ export class B2BBookingService {
         const rejected = await tx.updateBooking(id, {
           b2bStatus: "CANCELLED",
           b2bStatusReason: dto.reason,
-        });
-        await this.closeSla(tx, { bookingId: id }, now, {
-          kind: "admin",
-          userId: adminId,
         });
         await this.audit(
           tx,
@@ -1460,10 +1364,6 @@ export class B2BBookingService {
       await tx.updateCustomBooking(id, {
         b2bStatus: "CANCELLED",
         b2bStatusReason: dto.reason,
-      });
-      await this.closeSla(tx, { customBookingId: id }, now, {
-        kind: "admin",
-        userId: adminId,
       });
       await this.audit(
         tx,
@@ -1607,7 +1507,6 @@ export class B2BBookingService {
         b2bStatusReason: reason,
         ...moneyUpdate,
       });
-      await this.closeSla(tx, { bookingId: id }, now, actor);
       await this.audit(
         tx,
         actor,
@@ -1665,7 +1564,6 @@ export class B2BBookingService {
         b2bStatus: "CANCELLED",
         b2bStatusReason: reason ?? "Cancelled",
       });
-      await this.closeSla(tx, { customBookingId: id }, new Date(), actor);
       await this.audit(
         tx,
         actor,
@@ -1754,14 +1652,6 @@ export class B2BBookingService {
         requestedById: userId,
       });
       await tx.updateBooking(id, { b2bStatus: "AMENDMENT_REQUESTED" });
-      await this.openSla(
-        tx,
-        partnerId,
-        { bookingId: id },
-        `Amendment request ${bookingRef(b.bookingNumber)}`,
-        B2B_RULES.slaResponseHours,
-        new Date(),
-      );
       await this.audit(
         tx,
         { kind: "partner", partnerId, userId },
@@ -1820,10 +1710,6 @@ export class B2BBookingService {
           resolvedById: adminId,
         });
         await tx.updateBooking(id, { b2bStatus: "CONFIRMED" });
-        await this.closeSla(tx, { bookingId: id }, now, {
-          kind: "admin",
-          userId: adminId,
-        });
         await this.audit(
           tx,
           { kind: "admin", userId: adminId },
@@ -2005,10 +1891,6 @@ export class B2BBookingService {
         resolutionNote: dto.note ?? null,
         resolvedAt: now,
         resolvedById: adminId,
-      });
-      await this.closeSla(tx, { bookingId: id }, now, {
-        kind: "admin",
-        userId: adminId,
       });
       await this.audit(
         tx,

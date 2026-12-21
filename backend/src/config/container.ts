@@ -47,8 +47,6 @@ import { B2BWalletService } from '../modules/b2b-ledger/b2b-wallet.service';
 import { B2BWalletController, B2BLedgerAdminController } from '../modules/b2b-ledger/b2b-ledger.controller';
 import { B2BBookingService } from '../modules/b2b-booking/b2b-booking.service';
 import { B2BBookingController, B2BBookingAdminController } from '../modules/b2b-booking/b2b-booking.controller';
-import { B2BSlaService } from '../modules/b2b-sla/b2b-sla.service';
-import { B2BSlaController } from '../modules/b2b-sla/b2b-sla.controller';
 import { B2BSettlementRepository } from '../modules/b2b-settlement/b2b-settlement.repository';
 import { B2BSettlementService } from '../modules/b2b-settlement/b2b-settlement.service';
 import { B2BSettlementController, B2BSettlementAdminController } from '../modules/b2b-settlement/b2b-settlement.controller';
@@ -399,9 +397,7 @@ export const b2bAccountController = new B2BAccountController(new B2BAccountServi
 export const b2bBookingController = new B2BBookingController(b2bBookingService);
 export const b2bBookingAdminController = new B2BBookingAdminController(b2bBookingService);
 
-// ─── B2B Phase 4: developer portal, API v1, SLA, settlements ──────────────────
-export const b2bSlaService = new B2BSlaService(b2bFinanceRepository);
-export const b2bSlaController = new B2BSlaController(b2bSlaService);
+// ─── B2B Phase 4: developer portal, API v1, settlements ──────────────────
 const b2bSettlementService = new B2BSettlementService(new B2BSettlementRepository(prisma), b2bFinanceRepository, b2bLedgerService);
 export const b2bSettlementController = new B2BSettlementController(b2bSettlementService);
 export const b2bSettlementAdminController = new B2BSettlementAdminController(b2bSettlementService);

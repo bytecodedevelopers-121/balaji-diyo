@@ -1688,7 +1688,6 @@ model B2BPartner {
   topUpPayments  Payment[]
   apiKeys        B2BApiKey[]
   webhooks       B2BWebhookEndpoint[]
-  slaTickets     B2BSlaTicket[]
   clientStates   B2BClientState[]
 
   createdAt     DateTime          @default(now())
@@ -1883,15 +1882,7 @@ model B2BBookingAmendment {
   @@map("b2b_booking_amendments")
 }
 
-// ==================== B2B INTEGRATION & SLA (Phase 4) ====================
-
-enum SlaTicketStatus {
-  OPEN
-  IN_PROGRESS
-  ESCALATED
-  RESOLVED
-  BREACHED
-}
+// ==================== B2B INTEGRATION (Phase 4) ====================
 
 // Only the SHA-256 of the key is stored; the plaintext is shown once at creation/rotation.
 model B2BApiKey {
@@ -1953,29 +1944,6 @@ model B2BWebhookDelivery {
   @@index([partnerId, createdAt])
   @@index([endpointId, createdAt])
   @@map("b2b_webhook_deliveries")
-}
-
-model B2BSlaTicket {
-  id              String          @id @default(cuid())
-  partnerId       String
-  partner         B2BPartner      @relation(fields: [partnerId], references: [id], onDelete: Cascade)
-  bookingId       String?
-  customBookingId String?
-  subject         String
-  priority        String          @default("NORMAL") // LOW | NORMAL | HIGH | URGENT
-  status          SlaTicketStatus @default(OPEN)
-  dueAt           DateTime
-  escalatedAt     DateTime?
-  resolvedAt      DateTime?
-  notes           String?         @db.Text
-  createdAt       DateTime        @default(now())
-  updatedAt       DateTime        @updatedAt
-
-  @@index([status, dueAt])
-  @@index([partnerId, status])
-  @@index([bookingId])
-  @@index([customBookingId])
-  @@map("b2b_sla_tickets")
 }
 
 // ==================== B2B MANUAL PAYMENT PROOFS ====================

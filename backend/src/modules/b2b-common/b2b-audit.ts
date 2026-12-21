@@ -54,11 +54,6 @@ export type B2BAuditAction =
   | 'ledger.credit_limit_updated'
   | 'credit.alert_raised'
   | 'credit.alert_reset'
-  | 'sla.created'
-  | 'sla.resolved'
-  | 'sla.escalated'
-  | 'sla.breached'
-  | 'sla.updated'
   | 'settlement.recorded'
   | 'apikey.created'
   | 'apikey.rotated'
@@ -75,7 +70,7 @@ interface AuditInput {
   action: B2BAuditAction;
   title: string;
   categoryId: string; // partner id the entry is about
-  category: 'b2b_partner' | 'b2b_contract' | 'b2b_allotment' | 'b2b_departure' | 'b2b_booking' | 'b2b_ledger' | 'b2b_payment' | 'b2b_sla' | 'b2b_integration' | 'b2b_client';
+  category: 'b2b_partner' | 'b2b_contract' | 'b2b_allotment' | 'b2b_departure' | 'b2b_booking' | 'b2b_ledger' | 'b2b_payment' | 'b2b_integration' | 'b2b_client';
   data?: Prisma.InputJsonValue;
 }
 

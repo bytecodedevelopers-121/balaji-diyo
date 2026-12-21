@@ -288,8 +288,6 @@ export const queryKeys = {
     apiKeys: ["b2b", "api-keys"] as const,
     webhooks: ["b2b", "webhooks"] as const,
     deliveries: (id: string, params?: object) => ["b2b", "deliveries", id, params] as const,
-    sla: (params?: object) => ["b2b", "sla", params] as const,
-    adminSla: (params?: object) => ["b2b", "admin-sla", params] as const,
     adminPaymentProofs: (params?: object) => ["b2b", "admin-payment-proofs", params] as const,
     adminSettlements: (params?: object) => ["b2b", "admin-settlements", params] as const,
     adminSettlement: (id: string, params?: object) => ["b2b", "admin-settlement", id, params] as const,

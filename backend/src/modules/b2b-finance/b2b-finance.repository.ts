@@ -1,4 +1,4 @@
-import { Prisma, PrismaClient, SlaTicketStatus } from '@prisma/client';
+import { Prisma, PrismaClient } from '@prisma/client';
 import { InventoryTx } from '../b2b-inventory/b2b-inventory.repository';
 import { toContractData } from '../b2b-common/b2b-inputs';
 import { Dec } from '../b2b-common/b2b-money';
@@ -192,33 +192,6 @@ export class FinanceTx extends InventoryTx {
     return this.tx.b2BBookingAmendment.update({ where: { id }, data });
   }
 
-  // ── SLA tickets ─────────────────────────────────────────────────────────
-  createSlaTicket(data: { partnerId: string; bookingId?: string; customBookingId?: string; subject: string; priority?: string; dueAt: Date }) {
-    return this.tx.b2BSlaTicket.create({ data: { ...data, status: 'OPEN' }, select: { id: true } });
-  }
-
-  /** Marks every unresolved ticket for a booking/custom booking RESOLVED; returns what they were, for the audit trail. */
-  async resolveSlaTicketsFor(ref: { bookingId?: string; customBookingId?: string }, now: Date) {
-    const open = await this.tx.b2BSlaTicket.findMany({
-      where: { ...(ref.bookingId ? { bookingId: ref.bookingId } : { customBookingId: ref.customBookingId }), status: { not: 'RESOLVED' } },
-      select: { id: true, status: true, partnerId: true },
-    });
-    if (open.length > 0) {
-      await this.tx.b2BSlaTicket.updateMany({ where: { id: { in: open.map((t) => t.id) }, status: { not: 'RESOLVED' } }, data: { status: 'RESOLVED', resolvedAt: now } });
-    }
-    return open;
-  }
-
-  findSlaTicket(id: string) {
-    return this.tx.b2BSlaTicket.findUnique({ where: { id } });
-  }
-
-  /** Compare-and-set so concurrent sweeps/admin edits can't double-transition a ticket. */
-  async transitionSlaTicket(id: string, from: SlaTicketStatus, data: Prisma.B2BSlaTicketUncheckedUpdateManyInput): Promise<boolean> {
-    const { count } = await this.tx.b2BSlaTicket.updateMany({ where: { id, status: from }, data });
-    return count === 1;
-  }
-
   /** Active, non-deleted users who should hear about finance events for this partner. */
   async findFinanceRecipients(partnerId: string): Promise<string[]> {
     const users = await this.tx.user.findMany({
@@ -252,38 +225,6 @@ export class B2BFinanceRepository {
     return this.prisma.user
       .findMany({ where: { b2bPartnerId: partnerId, isActive: true, deletedAt: null, b2bRole: { in: ['AGENCY_ADMIN', 'FINANCE_MANAGER'] } }, select: { email: true } })
       .then((u) => u.map((x) => x.email));
-  }
-
-  // ── SLA reads / sweep candidates ──────────────────────────────────────
-  findSlaSweepCandidates(now: Date, limit: number) {
-    return this.prisma.b2BSlaTicket.findMany({
-      where: { dueAt: { lte: now }, status: { in: ['OPEN', 'IN_PROGRESS', 'ESCALATED'] } },
-      orderBy: { dueAt: 'asc' },
-      take: limit,
-    });
-  }
-
-  findSlaTicketForPartner(id: string, partnerId: string) {
-    return this.prisma.b2BSlaTicket.findFirst({ where: { id, partnerId } });
-  }
-
-  async listSlaTickets(where: Prisma.B2BSlaTicketWhereInput, skip: number, take: number) {
-    const [items, total] = await Promise.all([
-      this.prisma.b2BSlaTicket.findMany({
-        where, orderBy: [{ dueAt: 'asc' }, { createdAt: 'desc' }], skip, take,
-        include: { partner: { select: { id: true, partnerCode: true, legalName: true } } },
-      }),
-      this.prisma.b2BSlaTicket.count({ where }),
-    ]);
-    return { items, total };
-  }
-
-  async findBookingRefs(bookingIds: string[], customIds: string[]) {
-    const [bookings, customs] = await Promise.all([
-      bookingIds.length ? this.prisma.booking.findMany({ where: { id: { in: bookingIds } }, select: { id: true, bookingNumber: true } }) : [],
-      customIds.length ? this.prisma.customBooking.findMany({ where: { id: { in: customIds } }, select: { id: true } }) : [],
-    ]);
-    return { bookings: new Map(bookings.map((b) => [b.id, `#${b.bookingNumber}`])), customs: new Set(customs.map((c) => c.id)) };
   }
 
   findPartnerContact(partnerId: string) {
