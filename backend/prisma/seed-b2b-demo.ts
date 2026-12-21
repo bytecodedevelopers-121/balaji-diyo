@@ -53,7 +53,7 @@ async function ensureDemoPackage() {
 }
 
 interface DemoPartner {
-  code: string; legalName: string; tradeName: string; email: string; status: "ACTIVE" | "PENDING_KYC";
+  code: string; legalName: string; tradeName: string; email: string; status: "ACTIVE" | "SUSPENDED";
   wallet: string; creditLimit: string; verifiedKyc: boolean;
   users: { email: string; first: string; last: string; role: B2BUserRole }[];
 }
@@ -76,9 +76,9 @@ const partners: DemoPartner[] = [
     users: [{ email: "admin@summit-credit.example", first: "Sita", last: "Summit", role: "AGENCY_ADMIN" }],
   },
   {
-    code: "DEMO-PENDING", legalName: "Everest New Agency (demo)", tradeName: "Everest New Agency", email: "info@everest-new.example",
-    status: "PENDING_KYC", wallet: "0", creditLimit: "0", verifiedKyc: false, // waiting in the admin KYC queue
-    users: [{ email: "admin@everest-new.example", first: "Pema", last: "Pending", role: "AGENCY_ADMIN" }],
+    code: "DEMO-SUSPENDED", legalName: "Everest New Agency (demo)", tradeName: "Everest New Agency", email: "info@everest-new.example",
+    status: "SUSPENDED", wallet: "0", creditLimit: "0", verifiedKyc: false, // never verified: activating it needs a verified KYC document
+    users: [{ email: "admin@everest-new.example", first: "Pema", last: "Suspended", role: "AGENCY_ADMIN" }],
   },
 ];
 

@@ -1,4 +1,4 @@
-import { Prisma, PrismaClient, SlaTicketStatus } from '@prisma/client';
+import { Prisma, PrismaClient } from '@prisma/client';
 import { InventoryTx } from '../b2b-inventory/b2b-inventory.repository';
 import { toContractData } from '../b2b-common/b2b-inputs';
 import { Dec } from '../b2b-common/b2b-money';
@@ -126,46 +126,14 @@ export class FinanceTx extends InventoryTx {
     return this.tx.departure.findUnique({ where: { id }, select: { id: true, packageId: true, departureCost: true } });
   }
 
-  // ── holds ───────────────────────────────────────────────────────────────
-  /** ACTIVE → CONVERTED, compare-and-set. */
-  async convertHold(id: string, bookingId: string): Promise<boolean> {
-    const { count } = await this.tx.b2BInventoryHold.updateMany({ where: { id, status: 'ACTIVE' }, data: { status: 'CONVERTED', convertedBookingId: bookingId } });
-    return count === 1;
+  // ── seats ───────────────────────────────────────────────────────────
+  /** Records the seats a booking now occupies (seatsTaken 0 = it holds none). */
+  setBookingSeats(bookingId: string, seatsTaken: number, seatAllotmentId: string | null) {
+    return this.tx.booking.update({ where: { id: bookingId }, data: { seatsTaken, seatAllotmentId }, select: { id: true } });
   }
 
-  createConvertedHold(data: { partnerId: string; departureId: string; seatsHeld: number; allotmentId: string | null; expiresAt: Date; bookingId: string }) {
-    return this.tx.b2BInventoryHold.create({
-      data: { partnerId: data.partnerId, departureId: data.departureId, seatsHeld: data.seatsHeld, allotmentId: data.allotmentId, expiresAt: data.expiresAt, status: 'CONVERTED', convertedBookingId: data.bookingId },
-      select: { id: true },
-    });
-  }
-
-  createActiveHold(data: { partnerId: string; departureId: string; seatsHeld: number; allotmentId: string | null; expiresAt: Date }) {
-    return this.tx.b2BInventoryHold.create({ data: { ...data, status: 'ACTIVE' }, select: { id: true } });
-  }
-
-  /** Seats a booking still occupies: CONVERTED holds not yet returned to inventory. */
-  findLiveBookingHolds(bookingId: string) {
-    return this.tx.b2BInventoryHold.findMany({
-      where: { convertedBookingId: bookingId, status: 'CONVERTED', releasedAt: null },
-      select: { id: true, departureId: true, seatsHeld: true, allotmentId: true },
-    });
-  }
-
-  async markHoldSeatsReturned(id: string, now: Date): Promise<void> {
-    await this.tx.b2BInventoryHold.update({ where: { id }, data: { releasedAt: now }, select: { id: true } });
-  }
-
-  findActiveHoldForBooking(bookingId: string) {
-    return this.tx.b2BInventoryHold.findFirst({ where: { convertedBookingId: bookingId, status: 'ACTIVE' } });
-  }
-
-  linkHoldToBooking(id: string, bookingId: string) {
-    return this.tx.b2BInventoryHold.update({ where: { id }, data: { convertedBookingId: bookingId }, select: { id: true } });
-  }
-
-  findHoldById(id: string) {
-    return this.tx.b2BInventoryHold.findUnique({ where: { id } });
+  findBookingSeats(bookingId: string) {
+    return this.tx.booking.findUnique({ where: { id: bookingId }, select: { departureId: true, seatsTaken: true, seatAllotmentId: true } });
   }
 
   // ── bookings ────────────────────────────────────────────────────────────
@@ -224,33 +192,6 @@ export class FinanceTx extends InventoryTx {
     return this.tx.b2BBookingAmendment.update({ where: { id }, data });
   }
 
-  // ── SLA tickets ─────────────────────────────────────────────────────────
-  createSlaTicket(data: { partnerId: string; bookingId?: string; customBookingId?: string; subject: string; priority?: string; dueAt: Date }) {
-    return this.tx.b2BSlaTicket.create({ data: { ...data, status: 'OPEN' }, select: { id: true } });
-  }
-
-  /** Marks every unresolved ticket for a booking/custom booking RESOLVED; returns what they were, for the audit trail. */
-  async resolveSlaTicketsFor(ref: { bookingId?: string; customBookingId?: string }, now: Date) {
-    const open = await this.tx.b2BSlaTicket.findMany({
-      where: { ...(ref.bookingId ? { bookingId: ref.bookingId } : { customBookingId: ref.customBookingId }), status: { not: 'RESOLVED' } },
-      select: { id: true, status: true, partnerId: true },
-    });
-    if (open.length > 0) {
-      await this.tx.b2BSlaTicket.updateMany({ where: { id: { in: open.map((t) => t.id) }, status: { not: 'RESOLVED' } }, data: { status: 'RESOLVED', resolvedAt: now } });
-    }
-    return open;
-  }
-
-  findSlaTicket(id: string) {
-    return this.tx.b2BSlaTicket.findUnique({ where: { id } });
-  }
-
-  /** Compare-and-set so concurrent sweeps/admin edits can't double-transition a ticket. */
-  async transitionSlaTicket(id: string, from: SlaTicketStatus, data: Prisma.B2BSlaTicketUncheckedUpdateManyInput): Promise<boolean> {
-    const { count } = await this.tx.b2BSlaTicket.updateMany({ where: { id, status: from }, data });
-    return count === 1;
-  }
-
   /** Active, non-deleted users who should hear about finance events for this partner. */
   async findFinanceRecipients(partnerId: string): Promise<string[]> {
     const users = await this.tx.user.findMany({
@@ -284,42 +225,6 @@ export class B2BFinanceRepository {
     return this.prisma.user
       .findMany({ where: { b2bPartnerId: partnerId, isActive: true, deletedAt: null, b2bRole: { in: ['AGENCY_ADMIN', 'FINANCE_MANAGER'] } }, select: { email: true } })
       .then((u) => u.map((x) => x.email));
-  }
-
-  findHoldForPartner(partnerId: string, id: string) {
-    return this.prisma.b2BInventoryHold.findFirst({ where: { id, partnerId } });
-  }
-
-  // ── SLA reads / sweep candidates ──────────────────────────────────────
-  findSlaSweepCandidates(now: Date, limit: number) {
-    return this.prisma.b2BSlaTicket.findMany({
-      where: { dueAt: { lte: now }, status: { in: ['OPEN', 'IN_PROGRESS', 'ESCALATED'] } },
-      orderBy: { dueAt: 'asc' },
-      take: limit,
-    });
-  }
-
-  findSlaTicketForPartner(id: string, partnerId: string) {
-    return this.prisma.b2BSlaTicket.findFirst({ where: { id, partnerId } });
-  }
-
-  async listSlaTickets(where: Prisma.B2BSlaTicketWhereInput, skip: number, take: number) {
-    const [items, total] = await Promise.all([
-      this.prisma.b2BSlaTicket.findMany({
-        where, orderBy: [{ dueAt: 'asc' }, { createdAt: 'desc' }], skip, take,
-        include: { partner: { select: { id: true, partnerCode: true, legalName: true } } },
-      }),
-      this.prisma.b2BSlaTicket.count({ where }),
-    ]);
-    return { items, total };
-  }
-
-  async findBookingRefs(bookingIds: string[], customIds: string[]) {
-    const [bookings, customs] = await Promise.all([
-      bookingIds.length ? this.prisma.booking.findMany({ where: { id: { in: bookingIds } }, select: { id: true, bookingNumber: true } }) : [],
-      customIds.length ? this.prisma.customBooking.findMany({ where: { id: { in: customIds } }, select: { id: true } }) : [],
-    ]);
-    return { bookings: new Map(bookings.map((b) => [b.id, `#${b.bookingNumber}`])), customs: new Set(customs.map((c) => c.id)) };
   }
 
   findPartnerContact(partnerId: string) {

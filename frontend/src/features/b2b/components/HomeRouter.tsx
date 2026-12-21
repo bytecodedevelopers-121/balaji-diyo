@@ -7,7 +7,7 @@ import { PartnerDashboard } from "./PartnerDashboard";
 import { isStaffUser, userCan, usePortalUser } from "./session";
 
 const STAFF_HOMES: [string, string][] = [
-  ["read:b2b_finance", "/b2b/ops/overview"], ["read:b2b_booking", "/b2b/ops/bookings"], ["read:b2b_sla", "/b2b/ops/sla"],
+  ["read:b2b_finance", "/b2b/ops/overview"], ["read:b2b_booking", "/b2b/ops/bookings"],
   ["read:b2b_contract", "/b2b/ops/contracts"], ["read:b2b_allotment", "/b2b/ops/allotments"],
 ];
 

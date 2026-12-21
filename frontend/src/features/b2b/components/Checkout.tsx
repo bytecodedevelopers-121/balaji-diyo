@@ -6,24 +6,20 @@ import { useEffect, useMemo, useState } from "react";
 import { portal, useAction, useQuery } from "../lib/api";
 import { formatDate, formatMoney } from "../lib/format";
 import { BookingStatusBadge } from "./badges";
-import { Alert, Btn, Card, Centered, Countdown, PageHeader, Spinner, Textarea } from "./ui";
+import { Alert, Btn, Card, PageHeader, Spinner, Textarea } from "./ui";
 import { TravellerFields, cleanTravellers, resizeTravellers, validateTravellers } from "./TravellerFields";
-import type { AnyB2BBooking, Hold, MarkupMode, Quote, TravellerInput, WalletSummary } from "../types";
+import type { AnyB2BBooking, MarkupMode, Quote, TravellerInput, WalletSummary } from "../types";
 
-/** Checkout for a seat hold (?holdId=) or a direct booking (?departureId=&packageId=&pax=). The server re-prices on confirm. */
+/** Checkout for a direct booking (?departureId=&packageId=&pax=). The server re-prices on confirm. */
 export function Checkout() {
   const params = useSearchParams();
   const router = useRouter();
-  const holdId = params.get("holdId") ?? "";
-  const holdQ = useQuery<Hold>(holdId ? `hold:${holdId}` : null, () => portal.get(`inventory/holds/${holdId}`));
-  const hold = holdQ.data;
-
-  const departureId = hold?.departureId ?? params.get("departureId") ?? "";
-  const packageId = hold?.departure.package.id ?? params.get("packageId") ?? "";
-  const pax = hold?.seatsHeld ?? Number(params.get("pax") ?? "0");
+  const departureId = params.get("departureId") ?? "";
+  const packageId = params.get("packageId") ?? "";
+  const pax = Number(params.get("pax") ?? "0");
   const markup = params.get("markup") ?? "";
   const mode = (params.get("mode") as MarkupMode | null) ?? "TOTAL";
-  const ready = !!departureId && !!packageId && pax >= 1 && (!holdId || !!hold);
+  const ready = !!departureId && !!packageId && pax >= 1;
 
   const quoteA = useAction((body: Record<string, unknown>) => portal.send<Quote>("POST", "pricing/quote", body));
   const walletQ = useQuery<WalletSummary>("checkout-wallet", () => portal.get("wallet/summary"));
@@ -50,13 +46,9 @@ export function Checkout() {
   const net = Number(quote?.netPayable ?? 0);
   const walletShort = !!quote && !!wallet && Number(wallet.walletBalance) < net;
 
-  if (!holdId && !(departureId && packageId && pax >= 1)) return <Alert variant="warning">Nothing to check out. Pick a departure from the <Link href="/b2b/packages" className="underline">packages</Link> first.</Alert>;
-  if (holdId && holdQ.loading) return <Centered><Spinner /></Centered>;
-  if (holdId && (holdQ.error || !hold)) return <Alert variant="error">This seat hold could not be found.</Alert>;
+  if (!ready) return <Alert variant="warning">Nothing to check out. Pick a departure from the <Link href="/b2b/packages" className="underline">packages</Link> first.</Alert>;
 
-  // A live hold already secures its seats, but the fresh quote counts them as taken — so a held checkout must not
-  // treat "insufficient seats" as a blocker (the server re-validates when it converts the hold).
-  const blockers = (quote?.reasons ?? []).filter((b) => !(hold && b.code === "INSUFFICIENT_SEATS"));
+  const blockers = quote?.reasons ?? [];
   const seatShortage = blockers.length > 0 && blockers.every((b) => b.code === "INSUFFICIENT_SEATS");
   const canInstant = !!quote && blockers.length === 0;
   const mustRequest = !canInstant && seatShortage;
@@ -71,7 +63,7 @@ export function Checkout() {
     const base = { travellers: cleanTravellers(rows), fundingMethod: "WALLET" as const, ...(markup !== "" ? { agentMarkup: Number(markup), agentMarkupMode: mode } : {}) };
     const r = requestMode
       ? await requestA.run({ kind: "DEPARTURE", departureId, paxCount: pax, ...(note.trim() ? { specialRequirement: note.trim() } : {}), ...base })
-      : await instantA.run(holdId ? { holdId, ...base } : { departureId, paxCount: pax, ...base });
+      : await instantA.run({ departureId, paxCount: pax, ...base });
     if (r) setResult(r);
   };
 
@@ -84,7 +76,7 @@ export function Checkout() {
           <div className="flex flex-wrap items-center gap-3">{isBooking && <span className="font-mono text-lg font-semibold">{result.reference}</span>}<BookingStatusBadge status={result.b2bStatus} /></div>
           <p className="mt-3 text-sm text-neutral-600">
             {result.b2bStatus === "PENDING_APPROVAL"
-              ? "Our operations team will review this request. Your wallet and credit are not charged until it is approved; any seats that could be reserved are held while we review."
+              ? "Our operations team will review this request. Your wallet and credit are not charged and no seats are reserved until it is approved."
               : isBooking ? `${formatMoney(result.netPayable ?? 0)} was settled from your ${result.paymentOptions === "B2B_CREDIT" ? "credit line" : result.paymentOptions === "B2B_SPLIT" ? "wallet and credit line" : "wallet"}.` : ""}
           </p>
           <div className="mt-4 flex gap-2"><Btn onClick={() => router.push(`/b2b/bookings/${result.id}`)}>View booking</Btn><Btn variant="outline" onClick={() => router.push("/b2b/packages")}>Back to packages</Btn></div>
@@ -114,7 +106,6 @@ export function Checkout() {
               <div className="flex justify-between border-t border-neutral-100 pt-1 font-semibold"><dt>You pay us (net)</dt><dd>{formatMoney(quote.netPayable, cur)}</dd></div>
               <div className="flex justify-between border-t border-neutral-100 pt-1 font-semibold"><dt>Your client sees</dt><dd>{formatMoney(quote.clientDisplayAmount, cur)}</dd></div>
             </dl>
-            {hold && <p className="mt-3 text-sm text-neutral-600">Seats held for you: <Countdown expiresAt={hold.expiresAt} /></p>}
           </>
         )}
       </Card>

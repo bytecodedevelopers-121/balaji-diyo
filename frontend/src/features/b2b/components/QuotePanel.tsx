@@ -4,28 +4,24 @@ import Link from "next/link";
 import { useState } from "react";
 import { portal, useAction } from "../lib/api";
 import { formatDate, formatMoney } from "../lib/format";
-import { Alert, Btn, Card, Countdown, Input, Select, useNow } from "./ui";
+import { Alert, Btn, Card, Input, Select } from "./ui";
 import { useCanBook } from "./session";
-import type { CatalogDeparture, Hold, MarkupMode, Quote } from "../types";
+import type { CatalogDeparture, MarkupMode, Quote } from "../types";
 
 function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return <div className="flex justify-between gap-4 py-1 text-sm"><dt className="text-neutral-600">{label}</dt><dd className={strong ? "font-semibold text-neutral-900" : "text-neutral-900"}>{value}</dd></div>;
 }
 
-/** Server-priced quote calculator, plus the timed seat hold for the chosen departure. */
-export function QuoteHoldPanel({ packageId, departures }: { packageId: string; departures: CatalogDeparture[] }) {
+/** Server-priced quote calculator for the chosen departure, with the way on to checkout. */
+export function QuotePanel({ packageId, departures }: { packageId: string; departures: CatalogDeparture[] }) {
   const canBook = useCanBook();
-  const now = useNow(1000);
   const quoteA = useAction((body: Record<string, unknown>) => portal.send<Quote>("POST", "pricing/quote", body));
-  const holdA = useAction((body: { departureId: string; seatsHeld: number }) => portal.send<Hold>("POST", "inventory/holds", body), { success: "Seats held" });
-  const releaseA = useAction((id: string) => portal.send<Hold>("POST", `inventory/holds/${id}/release`), { success: "Seat hold released" });
 
   const [departureId, setDepartureId] = useState((departures.find((d) => d.bookable) ?? departures[0])?.id ?? "");
   const [pax, setPax] = useState("2");
   const [markup, setMarkup] = useState("");
   const [mode, setMode] = useState<MarkupMode>("TOTAL");
   const [quote, setQuote] = useState<Quote | null>(null);
-  const [hold, setHold] = useState<Hold | null>(null);
 
   const paxCount = Number(pax);
   const validPax = Number.isInteger(paxCount) && paxCount >= 1 && paxCount <= 500;
@@ -37,15 +33,14 @@ export function QuoteHoldPanel({ packageId, departures }: { packageId: string; d
     const q = await quoteA.run({ packageId, departureId, paxCount, ...(markup !== "" ? { agentMarkup: Number(markup), agentMarkupMode: mode } : {}) });
     if (q) setQuote(q);
   };
-  const holdActive = !!hold && new Date(hold.expiresAt).getTime() > now;
   const cur = quote?.currency ?? "USD";
   const checkoutQuery = new URLSearchParams({ packageId, departureId, pax: String(paxCount), ...(markup !== "" ? { markup, mode } : {}) }).toString();
-  const error = quoteA.error ?? holdA.error ?? releaseA.error;
+  const error = quoteA.error;
 
   return (
     <Card>
-      <h2 className="mb-3 font-semibold text-neutral-900">Quote &amp; seat hold</h2>
-      {error && <div className="mb-3"><Alert variant="error" onClose={() => { quoteA.clearError(); holdA.clearError(); releaseA.clearError(); }}>{error}</Alert></div>}
+      <h2 className="mb-3 font-semibold text-neutral-900">Quote</h2>
+      {error && <div className="mb-3"><Alert variant="error" onClose={() => quoteA.clearError()}>{error}</Alert></div>}
       <div className="grid gap-3 sm:grid-cols-2">
         <Select label="Departure" value={departureId} options={departures.map((d) => ({ value: d.id, label: `${formatDate(d.departureDate)}${d.bookable ? "" : " (not bookable)"}` }))} onChange={(e) => { setDepartureId(e.target.value); reset(); }} />
         <Input label="Travellers" type="number" min={1} value={pax} onChange={(e) => { setPax(e.target.value); reset(); }} error={validPax ? undefined : "Enter 1–500"} />
@@ -71,25 +66,11 @@ export function QuoteHoldPanel({ packageId, departures }: { packageId: string; d
             {quote.availability && quote.availability.available !== null && ` · ${quote.availability.available} seats available`}
             {quote.cutoffAt && ` · booking cut-off ${formatDate(quote.cutoffAt)}`}
           </p>
-          {canBook && !holdActive && (
+          {canBook && (
             <div className="mt-3 flex flex-wrap gap-2">
-              <Btn loading={holdA.pending} disabled={!quote.eligible} onClick={async () => { const h = await holdA.run({ departureId, seatsHeld: paxCount }); if (h) setHold(h); }}>Hold {quote.paxCount} seat{quote.paxCount > 1 ? "s" : ""}</Btn>
-              <Link href={`/b2b/checkout?${checkoutQuery}`} className="inline-flex items-center rounded-lg border border-neutral-300 px-4 py-2 text-sm font-medium text-neutral-800 hover:bg-neutral-50">{quote.eligible ? "Book now" : "Request booking"}</Link>
+              <Link href={`/b2b/checkout?${checkoutQuery}`} className="inline-flex items-center rounded-lg bg-(--b2b-accent) px-4 py-2 text-sm font-medium text-white hover:bg-(--b2b-accent-strong)">{quote.eligible ? "Book now" : "Request booking"}</Link>
             </div>
           )}
-        </div>
-      )}
-
-      {hold && (
-        <div className={`mt-4 rounded-xl border p-4 ${holdActive ? "border-green-200 bg-green-50" : "border-neutral-200 bg-neutral-50"}`}>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="text-sm"><p className="font-semibold text-neutral-900">{holdActive ? "Seats held" : "Seat hold expired"} — {hold.seatsHeld} seat{hold.seatsHeld > 1 ? "s" : ""}</p><p className="text-neutral-600">{hold.departure.package.title} · {formatDate(hold.departure.departureDate)}</p></div>
-            <div className="flex items-center gap-3">
-              <Countdown expiresAt={hold.expiresAt} />
-              {holdActive && <Link href={`/b2b/checkout?holdId=${hold.id}${markup !== "" ? `&markup=${markup}&mode=${mode}` : ""}`} className="rounded-lg bg-(--b2b-accent) px-3 py-1.5 text-sm font-medium text-white hover:bg-(--b2b-accent-strong)">Checkout</Link>}
-              {holdActive && <Btn variant="outline" size="sm" loading={releaseA.pending} onClick={async () => { if (await releaseA.run(hold.id)) setHold(null); }}>Release seat hold</Btn>}
-            </div>
-          </div>
         </div>
       )}
     </Card>

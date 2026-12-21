@@ -4,7 +4,7 @@ import { safeNext } from "./safe-next";
 describe("safeNext", () => {
   it("keeps portal paths, with queries", () => {
     expect(safeNext("/b2b/bookings")).toBe("/b2b/bookings");
-    expect(safeNext("/b2b/checkout?holdId=abc&markup=10")).toBe("/b2b/checkout?holdId=abc&markup=10");
+    expect(safeNext("/b2b/checkout?departureId=abc&markup=10")).toBe("/b2b/checkout?departureId=abc&markup=10");
     expect(safeNext("/b2b")).toBe("/b2b");
   });
 

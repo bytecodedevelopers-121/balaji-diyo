@@ -1,0 +1,24 @@
+//- Sent to a new partner-portal user added by their agency (B2B team invite).
+extends layout
+
+block content
+  +heading('Your partner portal account is ready')
+  +paragraph
+    | Namaste #{firstName},
+  +paragraph
+    | An account has been created for you on the
+    strong  #{brand.name}
+    |  partner portal for
+    strong  #{agencyName}
+    | .
+  +details([
+    ['Agency', agencyName],
+    ['Login email', email],
+    ['Role', roleName],
+  ])
+  +paragraph
+    | Sign in with this email and the password provided by your agency administrator:
+  p(style="margin:0 0 18px;")
+    a(href=loginUrl style="display:inline-block;background:#e21e26;color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:6px;") Sign in to the portal
+  +paragraph
+    | If you were not expecting this email, please contact us.

@@ -52,7 +52,7 @@ export class B2BReportService {
         partnerId: t.b2bPartnerId, legalName: t.b2bPartnerId ? names.get(t.b2bPartnerId)?.legalName ?? '—' : '—', partnerCode: t.b2bPartnerId ? names.get(t.b2bPartnerId)?.partnerCode ?? '' : '',
         bookings: t._count._all, travellers: t._sum.numberOfTraveller ?? 0, netPayable: d(t._sum.netPayable), paid: d(t._sum.amountPaid), outstanding: t.b2bPartnerId ? owedBy.get(t.b2bPartnerId) ?? ZERO : ZERO,
       })),
-      departureFill: departures.map((x) => ({ id: x.id, packageTitle: x.package.title, departureDate: x.departureDate, totalSeats: x.totalSeats, booked: x.bookedSeats, held: x.heldSeats })),
+      departureFill: departures.map((x) => ({ id: x.id, packageTitle: x.package.title, departureDate: x.departureDate, totalSeats: x.totalSeats, booked: x.bookedSeats })),
     };
   }
 
@@ -81,7 +81,7 @@ export class B2BReportService {
         }
       }
       return {
-        id: dep.id, packageTitle: dep.package.title, departureDate: dep.departureDate, totalSeats: dep.totalSeats, booked: dep.bookedSeats, held: dep.heldSeats,
+        id: dep.id, packageTitle: dep.package.title, departureDate: dep.departureDate, totalSeats: dep.totalSeats, booked: dep.bookedSeats,
         b2bBookings: mine.length, pilgrims, pilgrimsReady: ready, outstanding: owed,
       };
     });

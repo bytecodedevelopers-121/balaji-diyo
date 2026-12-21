@@ -46,7 +46,7 @@ function Inner() {
             <Link href="/b2b/ops/payment-proofs" className="block"><StatCard label="Waiting for you" tone="blue" value={String(o.money.awaitingVerification.count)} note={`${formatMoney(o.money.awaitingVerification.amount)} of payments to verify`} /></Link>
           </div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            <StatCard label="Agencies" value={String(o.partners.ACTIVE ?? 0)} note={`${o.partners.PENDING_KYC ?? 0} applications · ${o.partners.SUSPENDED ?? 0} suspended`} />
+            <StatCard label="Agencies" value={String(o.partners.ACTIVE ?? 0)} note={`${o.partners.SUSPENDED ?? 0} suspended`} />
             <StatCard label="Bookings" value={String(live)} note={`${pax} pilgrims · ${count("PENDING_APPROVAL")} awaiting approval`} />
             <StatCard label="Cancelled" value={String(count("CANCELLED"))} />
           </div>
@@ -61,10 +61,10 @@ function Inner() {
               <ul className="space-y-3">
                 {o.departureFill.map((d) => {
                   const total = d.totalSeats ?? 0;
-                  const pct = total ? Math.min(100, Math.round(((d.booked + d.held) / total) * 100)) : 0;
+                  const pct = total ? Math.min(100, Math.round((d.booked / total) * 100)) : 0;
                   return (
                     <li key={d.id}>
-                      <div className="mb-1 flex justify-between text-sm"><span>{d.packageTitle} · {formatDate(d.departureDate)}</span><span className="text-neutral-600">{d.booked} booked{d.held > 0 ? ` + ${d.held} held` : ""} / {total}</span></div>
+                      <div className="mb-1 flex justify-between text-sm"><span>{d.packageTitle} · {formatDate(d.departureDate)}</span><span className="text-neutral-600">{d.booked} booked / {total}</span></div>
                       <div className="h-2 rounded-full bg-neutral-100"><div className={`h-2 rounded-full ${pct >= 90 ? "bg-red-500" : pct >= 70 ? "bg-amber-500" : "bg-blue-500"}`} style={{ width: `${pct}%` }} /></div>
                     </li>
                   );

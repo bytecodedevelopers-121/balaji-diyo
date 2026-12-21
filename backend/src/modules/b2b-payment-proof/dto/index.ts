@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { moneyInput } from '../../b2b-common/b2b-inputs';
 
-export const PAYMENT_METHODS = ['BANK_TRANSFER', 'UPI', 'IME_REMITTANCE', 'ESEWA', 'KHALTI', 'FONEPAY', 'OTHER'] as const;
+export const PAYMENT_METHODS = ['BANK_TRANSFER', 'IME_REMITTANCE', 'ESEWA', 'KHALTI', 'FONEPAY', 'OTHER'] as const;
 export const MAX_PROOF_AMOUNT = 1_000_000;
 
 // multipart/form-data: every value arrives as a string.

@@ -6,7 +6,7 @@ import { formatDate, formatLabelledMoney, formatMoney, sortPrices } from "../lib
 import { Alert, Badge, Card, Centered, PageHeader, Spinner } from "./ui";
 import Link from "next/link";
 import { useCanBook } from "./session";
-import { QuoteHoldPanel } from "./QuoteHoldPanel";
+import { QuotePanel } from "./QuotePanel";
 import type { CatalogPackageDetail } from "../types";
 
 export function PackageDetail() {
@@ -78,7 +78,7 @@ export function PackageDetail() {
         </Card>
       )}
 
-      {p.departures.length > 0 && <QuoteHoldPanel packageId={p.id} departures={p.departures} />}
+      {p.departures.length > 0 && <QuotePanel packageId={p.id} departures={p.departures} />}
     </div>
   );
 }

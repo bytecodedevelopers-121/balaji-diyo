@@ -44,7 +44,7 @@ export class B2BReportRepository {
   upcomingDepartures(where: Prisma.DepartureWhereInput, take: number) {
     return this.prisma.departure.findMany({
       where, orderBy: { departureDate: 'asc' }, take,
-      select: { id: true, departureDate: true, totalSeats: true, bookedSeats: true, heldSeats: true, package: { select: { id: true, title: true } } },
+      select: { id: true, departureDate: true, totalSeats: true, bookedSeats: true, package: { select: { id: true, title: true } } },
     });
   }
 

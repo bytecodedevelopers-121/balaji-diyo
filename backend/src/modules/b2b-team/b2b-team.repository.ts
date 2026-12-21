@@ -27,6 +27,10 @@ export class B2BTeamRepository {
     return ensurePartnerRole(this.prisma, b2bRole);
   }
 
+  findPartnerName(partnerId: string) {
+    return this.prisma.b2BPartner.findUnique({ where: { id: partnerId }, select: { legalName: true, tradeName: true } });
+  }
+
   findCustomRole(partnerId: string, roleId: string) {
     return this.prisma.role.findFirst({ where: { id: roleId, b2bPartnerId: partnerId, scope: 'PARTNER' }, select: { id: true, name: true } });
   }

@@ -10,7 +10,6 @@ export interface Departure {
   /** Seat inventory (B2B). totalSeats null = capacity not tracked. */
   totalSeats?: number | null;
   bookedSeats?: number;
-  heldSeats?: number;
   cutoffHours?: number;
   /** Joined trip (title only) — included by the backend's departureInclude. */
   package?: { title: string };

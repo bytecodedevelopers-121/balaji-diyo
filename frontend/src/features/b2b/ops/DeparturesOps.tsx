@@ -18,7 +18,7 @@ function Inner() {
   const columns: Column<DepartureReportRow>[] = [
     { key: "date", header: "Departure", render: (d) => <span className="whitespace-nowrap font-medium">{formatDate(d.departureDate)}</span> },
     { key: "pkg", header: "Package", render: (d) => d.packageTitle },
-    { key: "seats", header: "Seats", render: (d) => <span>{d.booked}{d.held > 0 ? ` + ${d.held} held` : ""} / {d.totalSeats ?? "∞"}</span> },
+    { key: "seats", header: "Seats", render: (d) => <span>{d.booked} / {d.totalSeats ?? "∞"}</span> },
     { key: "b", header: "B2B bookings", render: (d) => d.b2bBookings },
     { key: "docs", header: "Pilgrims ready", render: (d) => d.pilgrims === 0 ? <span className="text-neutral-400">—</span> : <Badge label={`${d.pilgrimsReady} / ${d.pilgrims}`} color={d.pilgrimsReady === d.pilgrims ? "green" : "orange"} /> },
     { key: "o", header: "Outstanding", render: (d) => Number(d.outstanding) > 0 ? <span className="font-medium text-amber-700">{formatMoney(d.outstanding)}</span> : "—" },

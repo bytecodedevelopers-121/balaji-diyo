@@ -23,7 +23,7 @@ type AuditPage = Page<AuditEntry> & { scope?: "agency" | "self" };
 const ACTIONS = [
   { value: "auth", label: "Sign-ins" }, { value: "booking", label: "Bookings" }, { value: "traveller", label: "Travellers & documents" },
   { value: "client", label: "Clients" }, { value: "wallet", label: "Wallet" }, { value: "payment_proof", label: "Payment proofs" },
-  { value: "team", label: "Users & roles" }, { value: "partner", label: "Agency profile" }, { value: "hold", label: "Seat holds" },
+  { value: "team", label: "Users & roles" }, { value: "partner", label: "Agency profile" },
 ];
 
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });

@@ -2,10 +2,9 @@
 
 import { useState, type ReactNode } from "react";
 import { Building2, CreditCard, Gauge, Wallet } from "lucide-react";
-import { errorMessage, portal, useAction, useQuery } from "../lib/api";
+import { errorMessage, portal, useQuery } from "../lib/api";
 import { docTypeLabel, formatDate, formatMoney } from "../lib/format";
 import { PartnerStatusBadge, RoleBadge } from "./badges";
-import { KycFilePicker, newKycRow, validateKycRows, type KycRow } from "./KycFilePicker";
 import { Alert, Badge, Btn, Card, Centered, EntityHeader, PageHeader, Spinner, StatCard } from "./ui";
 import { useIsPartnerAdmin } from "./session";
 import type { MyPartner } from "../types";
@@ -22,26 +21,13 @@ function Item({ label, value }: { label: string; value: ReactNode }) {
 /** Everything we hold about the agency: details, account standing and the documents on file. */
 export function ProfileView() {
   const isAdmin = useIsPartnerAdmin();
-  const { data: p, error, loading, reload } = useQuery<MyPartner>("partner-me", () => portal.get<MyPartner>("partner/me"));
-  const [rows, setRows] = useState<KycRow[]>([newKycRow()]);
-  const [formError, setFormError] = useState<string | null>(null);
+  const { data: p, error, loading } = useQuery<MyPartner>("partner-me", () => portal.get<MyPartner>("partner/me"));
   const [fileError, setFileError] = useState<string | null>(null);
-  const upload = useAction((form: FormData) => portal.upload("onboarding/kyc-documents", form), { success: "Documents submitted" });
 
   if (loading) return <Centered><Spinner /></Centered>;
   if (error || !p) return <Alert variant="error">{error ?? "Could not load your profile"}</Alert>;
 
   const w = p.wallet;
-  const canSubmitKyc = isAdmin && (p.status === "PENDING_KYC" || p.status === "REJECTED");
-
-  const submit = async () => {
-    const problem = validateKycRows(rows, { requireOne: true });
-    if (problem) return setFormError(problem);
-    setFormError(null);
-    const form = new FormData();
-    for (const r of rows) { form.append("docTypes", r.docType); form.append("documents", r.file as File); }
-    if (await upload.run(form)) { setRows([newKycRow()]); reload(); }
-  };
 
   return (
     <div className="space-y-6">
@@ -53,9 +39,7 @@ export function ProfileView() {
         meta={<span className="font-mono">{p.partnerCode}</span>}
       />
 
-      {p.status === "REJECTED" && <Alert variant="error" title="Application rejected">{p.rejectionReason ?? "No reason was given."} Upload corrected documents below to resubmit for review.</Alert>}
       {p.status === "SUSPENDED" && <Alert variant="warning" title="Account suspended">{p.rejectionReason ?? "Your agency account is suspended."} Please contact us to restore access.</Alert>}
-      {p.status === "PENDING_KYC" && <Alert variant="info" title="Application under review">Our team is reviewing your documents. You can add more below.</Alert>}
 
       <Card>
         <h2 className="mb-4 font-semibold text-neutral-900">Agency details</h2>
@@ -108,16 +92,7 @@ export function ProfileView() {
           </ul>
         )}
         {fileError && <div className="mt-3"><Alert variant="error" onClose={() => setFileError(null)}>{fileError}</Alert></div>}
-
-        {canSubmitKyc && (
-          <div className="mt-5 space-y-3 border-t border-neutral-100 pt-4">
-            <h3 className="text-sm font-semibold text-neutral-900">{p.status === "REJECTED" ? "Resubmit documents" : "Add documents"}</h3>
-            {(formError ?? upload.error) && <Alert variant="error" onClose={() => { setFormError(null); upload.clearError(); }}>{formError ?? upload.error}</Alert>}
-            <KycFilePicker rows={rows} onChange={setRows} disabled={upload.pending} />
-            <Btn onClick={submit} loading={upload.pending}>{p.status === "REJECTED" ? "Resubmit for review" : "Upload documents"}</Btn>
-          </div>
-        )}
-        {!isAdmin && <p className="mt-3 text-xs text-neutral-500">Only an agency admin can view or submit documents.</p>}
+        {!isAdmin && <p className="mt-3 text-xs text-neutral-500">Only an agency admin can view documents.</p>}
       </Card>
     </div>
   );

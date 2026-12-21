@@ -94,11 +94,11 @@ function CapacityEditor({ departure }: { departure: LookupDeparture }) {
   return (
     <FormPage
       title={`Capacity · ${formatDate(departure.departureDate)}`}
-      subtitle={`Booked ${departure.bookedSeats ?? 0} · held ${departure.heldSeats ?? 0}`}
+      subtitle={`Booked ${departure.bookedSeats ?? 0}`}
       crumbs={[{ label: "Allotments", href: BACK }, { label: "Capacity" }]}
       error={save.error} backHref={BACK} saveLabel="Save capacity" saving={save.pending} onSave={submit}
     >
-      <Section title="Seats & cut-off" hint="Leave capacity blank to keep this departure uncapped. It can't drop below seats already booked, held or reserved by allotments.">
+      <Section title="Seats & cut-off" hint="Leave capacity blank to keep this departure uncapped. It can't drop below seats already booked or reserved by allotments.">
         <div className="grid gap-4 sm:grid-cols-2">
           <Input label="Total seats" type="number" min={0} value={totalSeats} onChange={(e) => setTotalSeats(e.target.value)} hint="Blank = not tracked" />
           <Input label="Default cut-off (hours before departure)" type="number" min={0} value={cutoffHours} onChange={(e) => setCutoffHours(e.target.value)} />

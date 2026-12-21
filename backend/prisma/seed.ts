@@ -174,9 +174,6 @@ const permissionsData = [
   { action: "update", subject: "b2b_booking", name: "update:b2b_booking" },
   { action: "read", subject: "b2b_finance", name: "read:b2b_finance" },
   { action: "update", subject: "b2b_finance", name: "update:b2b_finance" },
-  // B2B SLA tickets (Phase 4)
-  { action: "read", subject: "b2b_sla", name: "read:b2b_sla" },
-  { action: "update", subject: "b2b_sla", name: "update:b2b_sla" },
 ];
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -230,7 +227,7 @@ const B2B_STAFF_ROLES: Record<string, { description: string; permissions: string
   },
   "B2B Operations": {
     description: "Reviews bookings and pilgrim details, manages departures and support tickets",
-    permissions: ["read:b2b_partner", "read:b2b_booking", "update:b2b_booking", "read:b2b_allotment", "update:b2b_allotment", "read:b2b_sla", "update:b2b_sla"],
+    permissions: ["read:b2b_partner", "read:b2b_booking", "update:b2b_booking", "read:b2b_allotment", "update:b2b_allotment"],
   },
 };
 

@@ -43,7 +43,6 @@ import b2bAdminRoutes from "../modules/b2b-admin/b2b-admin.routes";
 
 import b2bPricingRoutes from "../modules/b2b-pricing/b2b-pricing.routes";
 import b2bCatalogRoutes from "../modules/b2b-catalog/b2b-catalog.routes";
-import b2bInventoryRoutes from "../modules/b2b-inventory/b2b-inventory.routes";
 import b2bPackagePriceRoutes from "../modules/b2b-package-price/b2b-package-price.routes";
 import b2bBookingDashboardRoutes from "../modules/b2b-booking-dashboard/b2b-booking-dashboard.routes";
 import b2bContractRoutes from "../modules/b2b-contract/b2b-contract.routes";
@@ -57,7 +56,6 @@ import { partnerTravellerRoutes, adminTravellerRoutes } from "../modules/b2b-tra
 import { partnerPaymentProofRoutes, adminPaymentProofRoutes } from "../modules/b2b-payment-proof/b2b-payment-proof.routes";
 import { partnerBookingRoutes, adminBookingRoutes } from "../modules/b2b-booking/b2b-booking.routes";
 
-import { partnerSlaRoutes, adminSlaRoutes } from "../modules/b2b-sla/b2b-sla.routes";
 import { partnerSettlementRoutes, adminSettlementRoutes } from "../modules/b2b-settlement/b2b-settlement.routes";
 
 const router = Router();
@@ -105,15 +103,12 @@ router.use("/b2b", b2bAuditLogRoutes);
 router.use("/b2b", b2bOnboardingRoutes);
 router.use("/b2b", b2bPricingRoutes);
 router.use("/b2b", b2bCatalogRoutes);
-router.use("/b2b", b2bInventoryRoutes);
 router.use("/b2b", partnerWalletRoutes);
 router.use("/b2b", partnerPaymentProofRoutes);
 router.use("/b2b", partnerBookingRoutes);
 router.use("/b2b", partnerTravellerRoutes);
-router.use("/b2b", partnerSlaRoutes);
 router.use("/b2b", partnerSettlementRoutes);
 router.use("/admin/b2b", adminAuditLogRoutes);
-router.use("/admin/b2b", adminSlaRoutes);
 router.use("/admin/b2b", adminSettlementRoutes);
 router.use("/admin/b2b", adminLedgerRoutes);
 router.use("/admin/b2b", adminPaymentProofRoutes);

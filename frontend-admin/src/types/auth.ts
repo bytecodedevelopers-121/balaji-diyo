@@ -12,7 +12,7 @@ export interface User {
   /** Set for B2B agency accounts; null/absent for internal staff. */
   b2bPartnerId?: string | null;
   b2bRole?: "AGENCY_ADMIN" | "BOOKING_AGENT" | "FINANCE_MANAGER" | "SALES_MARKETING" | "TOUR_OPERATOR" | null;
-  b2bPartnerStatus?: "PENDING_KYC" | "ACTIVE" | "SUSPENDED" | "REJECTED" | null;
+  b2bPartnerStatus?: "ACTIVE" | "SUSPENDED" | null;
 }
 
 export interface LoginCredentials {

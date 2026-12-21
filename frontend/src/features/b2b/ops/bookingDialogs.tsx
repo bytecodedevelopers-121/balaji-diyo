@@ -43,7 +43,7 @@ export function ChangesDialog({ booking, onClose, onDone }: DlgProps) {
     <Modal open onClose={onClose} title={`Request changes · ${ref(booking)}`} footer={<Footer onClose={onClose}><Btn loading={ask.pending} disabled={message.trim().length < 3} onClick={async () => { if (await ask.run(message.trim())) onDone(); }}>Send to agency</Btn></Footer>}>
       <div className="space-y-3">
         {ask.error && <Alert variant="error">{ask.error}</Alert>}
-        <Alert variant="info">The agency is emailed, sees your note on the booking, updates it and resubmits. Seats stay reserved while they do.</Alert>
+        <Alert variant="info">The agency is emailed, sees your note on the booking, updates it and resubmits. No seats are reserved until the booking is approved.</Alert>
         <Textarea label="What should change?" rows={4} value={message} onChange={(e) => setMessage(e.target.value)} />
       </div>
     </Modal>

@@ -1,16 +1,8 @@
 // Copied from frontend-admin/src/types/b2b.ts — keep in sync (shared package is a later cleanup).
-export type B2BPartnerStatus = "PENDING_KYC" | "ACTIVE" | "SUSPENDED" | "REJECTED";
+export type B2BPartnerStatus = "ACTIVE" | "SUSPENDED";
 export type B2BUserRole = "AGENCY_ADMIN" | "BOOKING_AGENT" | "FINANCE_MANAGER" | "SALES_MARKETING" | "TOUR_OPERATOR";
 export type B2BRateType = "NET" | "COMMISSIONABLE";
 
-export const KYC_DOC_TYPES = [
-  { value: "BUSINESS_REGISTRATION", label: "Business registration" },
-  { value: "TAX_CERTIFICATE", label: "Tax / PAN / VAT certificate" },
-  { value: "TRADE_LICENSE", label: "Trade license" },
-  { value: "IATA_TAAN", label: "IATA / TAAN membership" },
-  { value: "OTHER", label: "Other" },
-] as const;
-export type KycDocType = (typeof KYC_DOC_TYPES)[number]["value"];
 
 export interface KycDocument {
   id: string;
@@ -93,18 +85,19 @@ export interface AdminPartnerRow {
 }
 
 export interface KycUpload {
-  docType: KycDocType;
+  /** Free-text document name chosen by staff, e.g. "PAN certificate". */
+  docType: string;
   file: File;
 }
 
 export interface PartnerDecisionInput {
-  status?: Exclude<B2BPartnerStatus, "PENDING_KYC">;
+  status?: B2BPartnerStatus;
   rejectionReason?: string;
   creditLimit?: number;
   currency?: string;
 }
 
-// ── Phase 2: catalog, quotes, holds, contracts, allotments ─────────────────
+// ── Phase 2: catalog, quotes, contracts, allotments ─────────────────
 
 export type RateSource = "CONTRACT" | "PACKAGE_B2B_NET" | "TIER_PRICE_GROUP" | "DEPARTURE_DEFAULT" | "PACKAGE_DEFAULT";
 export type MarkupMode = "PER_PAX" | "TOTAL";
@@ -219,22 +212,6 @@ export interface QuoteInput {
   agentMarkupMode?: MarkupMode;
 }
 
-export type HoldStatus = "ACTIVE" | "CONVERTED" | "EXPIRED" | "RELEASED";
-
-export interface Hold {
-  id: string;
-  partnerId: string;
-  departureId: string;
-  seatsHeld: number;
-  expiresAt: string;
-  releasedAt: string | null;
-  status: HoldStatus;
-  /** ACTIVE holds past their expiry already read as EXPIRED. */
-  effectiveStatus: HoldStatus;
-  createdAt: string;
-  departure: { id: string; departureDate: string; package: { id: string; title: string } };
-}
-
 export interface AdminContract {
   id: string;
   partnerId: string;
@@ -274,11 +251,10 @@ export interface AdminAllotment {
   departureId: string;
   allocatedSeats: number;
   bookedSeats: number;
-  heldSeats: number;
   releaseBeforeHours: number;
   isActive: boolean;
   partner: { id: string; partnerCode: string; legalName: string };
-  departure: { id: string; departureDate: string; totalSeats: number | null; bookedSeats: number; heldSeats: number; package: { id: string; title: string } };
+  departure: { id: string; departureDate: string; totalSeats: number | null; bookedSeats: number; package: { id: string; title: string } };
 }
 
 // ── Phase 3: bookings, wallet, ledger ──────────────────────────────────────
@@ -477,9 +453,8 @@ export interface TravellerInput {
 }
 
 export interface InstantBookingInput {
-  holdId?: string;
-  departureId?: string;
-  paxCount?: number;
+  departureId: string;
+  paxCount: number;
   travellers: TravellerInput[];
   agentMarkup?: number;
   agentMarkupMode?: MarkupMode;
@@ -516,7 +491,7 @@ export type LedgerAdjustmentInput =
   | { kind: "CREDIT_LINE_REPAYMENT"; amount: number; description?: string }
   | { kind: "CREDIT_LIMIT"; creditLimit: number; description: string };
 
-// ── Phase 4: settlements, developer portal, SLA ────────────────────────────
+// ── Phase 4: settlements, developer portal ────────────────────────────
 
 export interface SettlementStatusRow { count: number; grossClientPrice: string; netPayable: string; commission: string; agentMarkup: string }
 
@@ -550,7 +525,7 @@ export type RecordSettlementInput =
   | { kind: "COMMISSION_CREDIT"; amount: number; description: string; settlementRef?: string }
   | { kind: "ADJUSTMENT"; account: "WALLET" | "CREDIT"; direction: "DEBIT" | "CREDIT"; amount: number; description: string; settlementRef?: string };
 
-export const WEBHOOK_EVENTS = ["booking.confirmed", "booking.approved", "booking.cancelled", "booking.rejected", "sla.escalated", "sla.breached"] as const;
+export const WEBHOOK_EVENTS = ["booking.confirmed", "booking.approved", "booking.cancelled", "booking.rejected"] as const;
 export type WebhookEvent = (typeof WEBHOOK_EVENTS)[number];
 
 export interface ApiKeyMeta { id: string; name: string; keyPrefix: string; rateLimitRpm: number; isActive: boolean; lastUsedAt: string | null; expiresAt: string | null; createdAt: string }
@@ -563,20 +538,9 @@ export interface WebhookDelivery {
 export interface WebhookEndpoint { id: string; url: string; events: WebhookEvent[]; isActive: boolean; createdAt: string; updatedAt: string; deliveries?: WebhookDelivery[] }
 export interface OneTimeSecret { endpoint: WebhookEndpoint; secret: string; notice: string }
 
-export type SlaStatus = "OPEN" | "IN_PROGRESS" | "ESCALATED" | "RESOLVED" | "BREACHED";
-export type SlaPriority = "LOW" | "NORMAL" | "HIGH" | "URGENT";
-export interface SlaTicket {
-  id: string; partnerId: string; bookingId: string | null; customBookingId: string | null; reference: string | null; subject: string;
-  priority: SlaPriority; status: SlaStatus; dueAt: string; escalatedAt: string | null; resolvedAt: string | null; createdAt: string;
-  /** Internal; only present in admin responses. */
-  notes?: string | null;
-  partner?: { id: string; partnerCode: string; legalName: string };
-}
-
 // ── Manual payment proofs (pay by transfer, verified by finance staff) ──
 export const PAYMENT_METHODS = [
   { value: "BANK_TRANSFER", label: "Bank transfer" },
-  { value: "UPI", label: "UPI" },
   { value: "IME_REMITTANCE", label: "IME / IndoNepal remittance" },
   { value: "ESEWA", label: "eSewa" },
   { value: "KHALTI", label: "Khalti" },
@@ -637,15 +601,15 @@ export interface ReportOverview {
   bookings: { status: BookingStatus | null; count: number; travellers: number; netPayable: string }[];
   money: { collected: string; receivable: string; awaitingVerification: { count: number; amount: string } };
   topPartners: { partnerId: string | null; legalName: string; partnerCode: string; bookings: number; travellers: number; netPayable: string; paid: string; outstanding: string }[];
-  departureFill: { id: string; packageTitle: string; departureDate: string; totalSeats: number | null; booked: number; held: number }[];
+  departureFill: { id: string; packageTitle: string; departureDate: string; totalSeats: number | null; booked: number }[];
 }
 
 export interface DepartureReportRow {
-  id: string; packageTitle: string; departureDate: string; totalSeats: number | null; booked: number; held: number;
+  id: string; packageTitle: string; departureDate: string; totalSeats: number | null; booked: number;
   b2bBookings: number; pilgrims: number; pilgrimsReady: number; outstanding: string;
 }
 
-export interface LookupDeparture { id: string; departureDate: string; totalSeats: number | null; bookedSeats?: number; heldSeats?: number; cutoffHours?: number | null; departureStatus?: string }
+export interface LookupDeparture { id: string; departureDate: string; totalSeats: number | null; bookedSeats?: number; cutoffHours?: number | null; departureStatus?: string }
 
 export interface AgencyRole { id: string; name: string; description: string | null; builtIn: boolean; permissions: string[]; members: number }
 export interface AgencyRoles { roles: AgencyRole[]; catalogue: string[] }

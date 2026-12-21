@@ -6,7 +6,9 @@ export function formatMoney(amount: string | number, currency = "USD"): string {
 export const formatDate = (iso: string): string =>
   new Date(iso).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" });
 
-export const docTypeLabel = (v: string): string => v.replace(/_/g, " ").toLowerCase().replace(/^\w/, (c) => c.toUpperCase());
+/** Older documents store codes like BUSINESS_REGISTRATION; anything else is the name staff typed. */
+export const docTypeLabel = (value: string): string =>
+  /^[A-Z0-9_]+$/.test(value) ? value.replace(/_/g, " ").toLowerCase().replace(/^\w/, (c) => c.toUpperCase()) : value;
 
 export const ROLE_LABELS = { AGENCY_ADMIN: "Agency Admin", BOOKING_AGENT: "Booking Agent", FINANCE_MANAGER: "Finance Manager", SALES_MARKETING: "Sales & Marketing", TOUR_OPERATOR: "Tour Operator" } as const;
 

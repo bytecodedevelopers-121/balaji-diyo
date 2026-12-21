@@ -13,7 +13,6 @@ import { B2BPricingService } from '../modules/b2b-pricing/b2b-pricing.service';
 import { B2BPricingController } from '../modules/b2b-pricing/b2b-pricing.controller';
 import { B2BInventoryRepository } from '../modules/b2b-inventory/b2b-inventory.repository';
 import { B2BInventoryService } from '../modules/b2b-inventory/b2b-inventory.service';
-import { B2BInventoryController } from '../modules/b2b-inventory/b2b-inventory.controller';
 import { B2BCatalogRepository } from '../modules/b2b-catalog/b2b-catalog.repository';
 import { B2BCatalogService } from '../modules/b2b-catalog/b2b-catalog.service';
 import { B2BCatalogController } from '../modules/b2b-catalog/b2b-catalog.controller';
@@ -48,8 +47,6 @@ import { B2BWalletService } from '../modules/b2b-ledger/b2b-wallet.service';
 import { B2BWalletController, B2BLedgerAdminController } from '../modules/b2b-ledger/b2b-ledger.controller';
 import { B2BBookingService } from '../modules/b2b-booking/b2b-booking.service';
 import { B2BBookingController, B2BBookingAdminController } from '../modules/b2b-booking/b2b-booking.controller';
-import { B2BSlaService } from '../modules/b2b-sla/b2b-sla.service';
-import { B2BSlaController } from '../modules/b2b-sla/b2b-sla.controller';
 import { B2BSettlementRepository } from '../modules/b2b-settlement/b2b-settlement.repository';
 import { B2BSettlementService } from '../modules/b2b-settlement/b2b-settlement.service';
 import { B2BSettlementController, B2BSettlementAdminController } from '../modules/b2b-settlement/b2b-settlement.controller';
@@ -369,12 +366,11 @@ export const b2bTeamController = new B2BTeamController(new B2BTeamService(b2bTea
 const b2bAdminRepository = new B2BAdminRepository(prisma);
 export const b2bAdminController = new B2BAdminController(new B2BAdminService(b2bAdminRepository, kycStorage));
 
-// ─── B2B Phase 2: pricing, inventory holds, catalog, contracts, allotments ────
+// ─── B2B Phase 2: pricing, inventory, catalog, contracts, allotments ────
 const b2bPricingRepository = new B2BPricingRepository(prisma);
 const b2bInventoryRepository = new B2BInventoryRepository(prisma);
 // Exported: server.ts starts the hold-expiry scheduler with this instance.
-export const b2bInventoryService = new B2BInventoryService(b2bInventoryRepository);
-export const b2bInventoryController = new B2BInventoryController(b2bInventoryService);
+const b2bInventoryService = new B2BInventoryService(b2bInventoryRepository);
 export const b2bPricingController = new B2BPricingController(new B2BPricingService(b2bPricingRepository, b2bInventoryService));
 export const b2bCatalogController = new B2BCatalogController(new B2BCatalogService(new B2BCatalogRepository(prisma), b2bPricingRepository));
 export const b2bPackagePriceController = new B2BPackagePriceController(new B2BPackagePriceService(new B2BPackagePriceRepository(prisma)));
@@ -401,9 +397,7 @@ export const b2bAccountController = new B2BAccountController(new B2BAccountServi
 export const b2bBookingController = new B2BBookingController(b2bBookingService);
 export const b2bBookingAdminController = new B2BBookingAdminController(b2bBookingService);
 
-// ─── B2B Phase 4: developer portal, API v1, SLA, settlements ──────────────────
-export const b2bSlaService = new B2BSlaService(b2bFinanceRepository);
-export const b2bSlaController = new B2BSlaController(b2bSlaService);
+// ─── B2B Phase 4: developer portal, API v1, settlements ──────────────────
 const b2bSettlementService = new B2BSettlementService(new B2BSettlementRepository(prisma), b2bFinanceRepository, b2bLedgerService);
 export const b2bSettlementController = new B2BSettlementController(b2bSettlementService);
 export const b2bSettlementAdminController = new B2BSettlementAdminController(b2bSettlementService);
