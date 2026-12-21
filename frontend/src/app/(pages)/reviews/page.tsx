@@ -12,7 +12,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function ReviewsPage() {
-  const [reviews, sections] = await Promise.all([getTestimonials().then((r) => r.items).catch(() => []), getPageSections("reviews")]);
+  const [reviews, sections] = await Promise.all([getTestimonials().then((r) => r.items ?? []).catch(() => []), getPageSections("reviews")]);
   const hero = resolveSection(sections, "hero", REVIEWS_PAGE_DEFAULTS.hero, ["subtitle"]);
   return (
     <>

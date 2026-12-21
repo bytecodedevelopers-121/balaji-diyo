@@ -42,8 +42,8 @@ export default async function HomePage() {
 
   const [packages, blogs, testimonials] = await Promise.all([
     getCatalog(),
-    getBlogs({ perPage: blog.content.count }).then((r) => r.items).catch(() => []),
-    getTestimonials().then((r) => r.items).catch(() => []),
+    getBlogs({ perPage: blog.content.count }).then((r) => r.items ?? []).catch(() => []),
+    getTestimonials().then((r) => r.items ?? []).catch(() => []),
   ]);
   // The destinations created in the admin.
   const destinations = await getDestinations(packages);
