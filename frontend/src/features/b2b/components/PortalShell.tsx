@@ -43,7 +43,6 @@ const NAV: NavGroup[] = [
     audience: "partner",
     items: [
       { href: "/b2b/packages", label: "Packages", icon: Package, needsActive: true },
-      { href: "/b2b/holds", label: "Seat holds", icon: CalendarClock, needsActive: true },
       { href: "/b2b/bookings", label: "Bookings", icon: BookOpenText, needsActive: true },
       { href: "/b2b/clients", label: "Clients", icon: Contact, needsActive: true },
       { href: "/b2b/requests", label: "Requests", icon: LifeBuoy, needsActive: true },

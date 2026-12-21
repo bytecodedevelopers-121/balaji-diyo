@@ -13,6 +13,5 @@ export const KYC_MAX_FILES_PER_REQUEST = 5;
 
 /** Booking rules that used to come from the partner tier; now the same for every agency. */
 export const B2B_RULES = {
-  holdDurationMinutes: 30,
   slaResponseHours: 4,
 } as const;

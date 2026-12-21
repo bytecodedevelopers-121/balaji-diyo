@@ -42,9 +42,9 @@ export class B2BAllotmentService {
       if (partner.status !== 'ACTIVE') throw new ApiError(409, 'Allotments can only be assigned to ACTIVE partners');
 
       const existing = allotments.find((a) => a.partnerId === dto.partnerId) ?? null;
-      const used = existing ? existing.bookedSeats + existing.heldSeats : 0;
+      const used = existing ? existing.bookedSeats : 0;
       if (dto.allocatedSeats < used) {
-        throw new ApiError(409, `Cannot allocate fewer than the ${used} seat(s) already booked or held`);
+        throw new ApiError(409, `Cannot allocate fewer than the ${used} seat(s) already booked`);
       }
       if (dep.totalSeats !== null) {
         const wanted = reservedSeats(allotments, dto.partnerId) + (dto.isActive ? dto.allocatedSeats : 0);
@@ -76,8 +76,8 @@ export class B2BAllotmentService {
       const allotments = await tx.lockAllotments(dep.id);
 
       if (dto.totalSeats !== null) {
-        const used = dep.bookedSeats + dep.heldSeats;
-        if (dto.totalSeats < used) throw new ApiError(409, `totalSeats cannot be below the ${used} seat(s) already booked or held`);
+        const used = dep.bookedSeats;
+        if (dto.totalSeats < used) throw new ApiError(409, `totalSeats cannot be below the ${used} seat(s) already booked`);
         const reserved = reservedSeats(allotments);
         if (dto.totalSeats < reserved) throw new ApiError(409, `totalSeats cannot be below the ${reserved} seat(s) reserved by partner allotments`);
       }

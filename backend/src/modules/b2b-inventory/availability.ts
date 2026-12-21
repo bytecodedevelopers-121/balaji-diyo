@@ -4,7 +4,6 @@ export interface DepartureSeats {
   departureDate: Date;
   totalSeats: number | null;
   bookedSeats: number;
-  heldSeats: number;
 }
 
 export interface AllotmentSeats {
@@ -12,7 +11,6 @@ export interface AllotmentSeats {
   partnerId: string;
   allocatedSeats: number;
   bookedSeats: number;
-  heldSeats: number;
   releaseBeforeHours: number;
   isActive: boolean;
 }
@@ -35,18 +33,18 @@ const isReserving = (dep: DepartureSeats, a: AllotmentSeats, now: Date): boolean
 /**
  * Seats `partnerId` could take right now.
  *
- * Accounting model: Departure.bookedSeats/heldSeats count EVERY seat. Allotment
+ * Accounting model: Departure.bookedSeats counts EVERY seat. Allotment
  * counters are a sub-ledger of the same seats. So a partner with a live
  * allotment draws only from it; everyone else (and the partner after the
- * release window) draws from `total - booked - held` minus the unused part of
+ * release window) draws from `total - booked` minus the unused part of
  * other partners' still-reserving allotments.
  */
 export const computeAvailability = (dep: DepartureSeats, allotments: AllotmentSeats[], partnerId: string, now: Date): Availability => {
   const mine = allotments.find((a) => a.partnerId === partnerId) ?? null;
-  const globalFree = dep.totalSeats === null ? null : Math.max(dep.totalSeats - dep.bookedSeats - dep.heldSeats, 0);
+  const globalFree = dep.totalSeats === null ? null : Math.max(dep.totalSeats - dep.bookedSeats, 0);
 
   if (mine && isReserving(dep, mine, now)) {
-    const own = Math.max(mine.allocatedSeats - mine.bookedSeats - mine.heldSeats, 0);
+    const own = Math.max(mine.allocatedSeats - mine.bookedSeats, 0);
     return {
       source: 'ALLOTMENT',
       allotmentId: mine.id,
@@ -60,6 +58,6 @@ export const computeAvailability = (dep: DepartureSeats, allotments: AllotmentSe
 
   const reservedForOthers = allotments
     .filter((a) => a.partnerId !== partnerId && isReserving(dep, a, now))
-    .reduce((sum, a) => sum + Math.max(a.allocatedSeats - a.bookedSeats - a.heldSeats, 0), 0);
+    .reduce((sum, a) => sum + Math.max(a.allocatedSeats - a.bookedSeats, 0), 0);
   return { source: 'POOL', allotmentId: null, available: Math.max(globalFree - reservedForOthers, 0), allotmentReleaseAt: releaseAt };
 };

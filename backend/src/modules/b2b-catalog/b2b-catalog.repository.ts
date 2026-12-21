@@ -1,9 +1,9 @@
 import { Prisma, PrismaClient } from '@prisma/client';
 
-const allotmentSelect = { id: true, partnerId: true, allocatedSeats: true, bookedSeats: true, heldSeats: true, releaseBeforeHours: true, isActive: true } as const;
+const allotmentSelect = { id: true, partnerId: true, allocatedSeats: true, bookedSeats: true, releaseBeforeHours: true, isActive: true } as const;
 const departureSelect = {
   id: true, packageId: true, departureDate: true, departureCost: true, departureStatus: true, cutoffHours: true,
-  totalSeats: true, bookedSeats: true, heldSeats: true, allotments: { select: allotmentSelect },
+  totalSeats: true, bookedSeats: true, allotments: { select: allotmentSelect },
 } as const satisfies Prisma.DepartureSelect;
 
 const summarySelect = { id: true, title: true, abstract: true, duration: true, durationType: true, groupSize: true, price: true, discount: true, b2bNetPrice: true, isFeatured: true } as const;

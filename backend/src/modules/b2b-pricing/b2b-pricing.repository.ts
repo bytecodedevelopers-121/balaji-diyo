@@ -21,7 +21,7 @@ export class B2BPricingRepository {
   findDeparture(id: string) {
     return this.prisma.departure.findUnique({
       where: { id },
-      select: { id: true, packageId: true, departureDate: true, departureCost: true, departureStatus: true, cutoffHours: true, totalSeats: true, bookedSeats: true, heldSeats: true },
+      select: { id: true, packageId: true, departureDate: true, departureCost: true, departureStatus: true, cutoffHours: true, totalSeats: true, bookedSeats: true },
     });
   }
 

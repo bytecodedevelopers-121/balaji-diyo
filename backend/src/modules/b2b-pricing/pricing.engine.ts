@@ -23,7 +23,7 @@ export interface PolicyEvaluation {
   cutoffHours: number | null;
 }
 
-/** Contract/departure policy shared by quotes and holds: blackout, pax bounds, bookable status, cut-off. */
+/** Contract/departure policy shared by quotes and bookings: blackout, pax bounds, bookable status, cut-off. */
 export const evaluatePolicy = (p: {
   contract: ContractData | null;
   departure: DepartureData | null;

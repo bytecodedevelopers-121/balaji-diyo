@@ -1047,11 +1047,9 @@ model Departure {
   // Seat inventory (B2B). totalSeats null = uncapped / not tracked.
   totalSeats  Int?
   bookedSeats Int  @default(0)
-  heldSeats   Int  @default(0)
   cutoffHours Int  @default(24)
 
   allotments B2BInventoryAllotment[]
-  holds      B2BInventoryHold[]
   bookings   Booking[]
 
   createdAt DateTime @default(now())
@@ -1255,6 +1253,10 @@ model Booking {
   // The departure a B2B booking is for (null for B2C). Restrict: a departure with B2B bookings can't be deleted.
   departureId      String?
   departure        Departure?            @relation(fields: [departureId], references: [id], onDelete: Restrict)
+  // Seats this booking currently counts in Departure.bookedSeats (0 = none taken or already given back),
+  // and the allotment they were drawn from (null = the shared pool).
+  seatsTaken       Int                   @default(0)
+  seatAllotmentId  String?
   b2bStatusReason  String?               @db.Text
   amendments       B2BBookingAmendment[]
 
@@ -1682,7 +1684,6 @@ model B2BPartner {
   packagePrices  B2BPartnerPackagePrice[]
   contacts       B2BPartnerContact[]
   allotments     B2BInventoryAllotment[]
-  holds          B2BInventoryHold[]
   ledgerEntries  B2BLedgerEntry[]
   topUpPayments  Payment[]
   apiKeys        B2BApiKey[]
@@ -1735,7 +1736,7 @@ model B2BKycDocument {
   @@map("b2b_kyc_documents")
 }
 
-// ==================== B2B CONTRACTS, ALLOTMENTS & HOLDS (Phase 2) ====================
+// ==================== B2B CONTRACTS & ALLOTMENTS (Phase 2) ====================
 // Date semantics: validFrom/validTo and blackoutDates are UTC calendar days
 // (stored at 00:00Z, compared as YYYY-MM-DD). Seat-invariant CHECK constraints
 // live in the migration SQL (Prisma can't model them).
@@ -1799,7 +1800,6 @@ model B2BInventoryAllotment {
 
   allocatedSeats     Int
   bookedSeats        Int     @default(0)
-  heldSeats          Int     @default(0)
   releaseBeforeHours Int     @default(72)
   isActive           Boolean @default(true)
 
@@ -1809,30 +1809,6 @@ model B2BInventoryAllotment {
   @@unique([partnerId, departureId])
   @@index([departureId])
   @@map("b2b_inventory_allotments")
-}
-
-model B2BInventoryHold {
-  id          String     @id @default(cuid())
-  partnerId   String
-  partner     B2BPartner @relation(fields: [partnerId], references: [id], onDelete: Cascade)
-  departureId String
-  departure   Departure  @relation(fields: [departureId], references: [id], onDelete: Cascade)
-
-  seatsHeld          Int
-  // Which allotment (if any) the seats were drawn from, fixed at creation so
-  // release/expiry always decrement the same counters they incremented.
-  allotmentId        String?
-  expiresAt          DateTime
-  releasedAt         DateTime?
-  convertedBookingId String?
-  status             String    @default("ACTIVE") // ACTIVE | CONVERTED | EXPIRED | RELEASED
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@index([status, expiresAt])
-  @@index([partnerId, status])
-  @@map("b2b_inventory_holds")
 }
 
 // ==================== B2B LEDGER, WALLET & CREDIT (Phase 3) ====================

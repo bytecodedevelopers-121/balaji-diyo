@@ -127,7 +127,7 @@ export interface PartnerDecisionInput {
   currency?: string;
 }
 
-// ── Phase 2: catalog, quotes, holds, contracts, allotments ─────────────────
+// ── Phase 2: catalog, quotes, contracts, allotments ─────────────────
 
 export type RateSource = "CONTRACT" | "PACKAGE_B2B_NET" | "TIER_PRICE_GROUP" | "DEPARTURE_DEFAULT" | "PACKAGE_DEFAULT";
 export type MarkupMode = "PER_PAX" | "TOTAL";
@@ -237,22 +237,6 @@ export interface QuoteInput {
   agentMarkupMode?: MarkupMode;
 }
 
-export type HoldStatus = "ACTIVE" | "CONVERTED" | "EXPIRED" | "RELEASED";
-
-export interface Hold {
-  id: string;
-  partnerId: string;
-  departureId: string;
-  seatsHeld: number;
-  expiresAt: string;
-  releasedAt: string | null;
-  status: HoldStatus;
-  /** ACTIVE holds past their expiry already read as EXPIRED. */
-  effectiveStatus: HoldStatus;
-  createdAt: string;
-  departure: { id: string; departureDate: string; package: { id: string; title: string } };
-}
-
 export interface AdminContract {
   id: string;
   partnerId: string;
@@ -292,11 +276,10 @@ export interface AdminAllotment {
   departureId: string;
   allocatedSeats: number;
   bookedSeats: number;
-  heldSeats: number;
   releaseBeforeHours: number;
   isActive: boolean;
   partner: { id: string; partnerCode: string; legalName: string };
-  departure: { id: string; departureDate: string; totalSeats: number | null; bookedSeats: number; heldSeats: number; package: { id: string; title: string } };
+  departure: { id: string; departureDate: string; totalSeats: number | null; bookedSeats: number; package: { id: string; title: string } };
 }
 
 // ── Phase 3: bookings, wallet, ledger ──────────────────────────────────────
@@ -467,9 +450,8 @@ export interface TravellerInput {
 }
 
 export interface InstantBookingInput {
-  holdId?: string;
-  departureId?: string;
-  paxCount?: number;
+  departureId: string;
+  paxCount: number;
   travellers: TravellerInput[];
   agentMarkup?: number;
   agentMarkupMode?: MarkupMode;
@@ -626,7 +608,7 @@ export interface ReportOverview {
   bookings: { status: BookingStatus | null; count: number; travellers: number; netPayable: string }[];
   money: { collected: string; receivable: string; awaitingVerification: { count: number; amount: string } };
   topPartners: { partnerId: string | null; legalName: string; partnerCode: string; bookings: number; travellers: number; netPayable: string; paid: string; outstanding: string }[];
-  departureFill: { id: string; packageTitle: string; departureDate: string; totalSeats: number | null; booked: number; held: number }[];
+  departureFill: { id: string; packageTitle: string; departureDate: string; totalSeats: number | null; booked: number }[];
 }
 
 export interface DepartureReportRow {
@@ -635,7 +617,6 @@ export interface DepartureReportRow {
   departureDate: string;
   totalSeats: number | null;
   booked: number;
-  held: number;
   b2bBookings: number;
   pilgrims: number;
   pilgrimsReady: number;

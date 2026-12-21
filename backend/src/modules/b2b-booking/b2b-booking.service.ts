@@ -480,34 +480,28 @@ export class B2BBookingService {
     return { partner: p, wallet: split.wallet, credit: split.credit, alerts };
   }
 
-  /** Gives every seat a booking occupies back to inventory (live converted holds + any pending hold). */
+  /** Counts `pax` seats on the departure (and allotment, if any) as this booking's. */
+  private async takeBookingSeats(
+    tx: FinanceTx,
+    bookingId: string,
+    departureId: string,
+    allotmentId: string | null,
+    pax: number,
+  ): Promise<void> {
+    await tx.adjustBookedSeats(departureId, allotmentId, +pax);
+    await tx.setBookingSeats(bookingId, pax, allotmentId);
+  }
+
+  /** Gives every seat a booking occupies back to inventory. Idempotent: a booking with no seats is a no-op. */
   private async releaseBookingSeats(
     tx: FinanceTx,
     bookingId: string,
-    now: Date,
   ): Promise<number> {
-    let released = 0;
-    for (const h of await tx.findLiveBookingHolds(bookingId)) {
-      await tx.adjustSeatCounters(
-        h.departureId,
-        h.allotmentId,
-        0,
-        -h.seatsHeld,
-      );
-      await tx.markHoldSeatsReturned(h.id, now);
-      released += h.seatsHeld;
-    }
-    const pending = await tx.findActiveHoldForBooking(bookingId);
-    if (pending && (await tx.transitionHold(pending.id, "RELEASED", now))) {
-      await tx.adjustSeatCounters(
-        pending.departureId,
-        pending.allotmentId,
-        -pending.seatsHeld,
-        0,
-      );
-      released += pending.seatsHeld;
-    }
-    return released;
+    const b = await tx.findBookingSeats(bookingId);
+    if (!b || !b.departureId || b.seatsTaken <= 0) return 0;
+    await tx.adjustBookedSeats(b.departureId, b.seatAllotmentId, -b.seatsTaken);
+    await tx.setBookingSeats(bookingId, 0, null);
+    return b.seatsTaken;
   }
 
   // ═════════════════════════════ payments (advance / balance) ═════════════════════════════
@@ -840,24 +834,7 @@ export class B2BBookingService {
     userId: string,
     dto: InstantBookingDtoType,
   ) {
-    // Replay protection for the hold flow: confirming an already-converted hold returns that booking.
-    let departureId = dto.departureId;
-    if (dto.holdId) {
-      const hold = await this.repository.findHoldForPartner(
-        partnerId,
-        dto.holdId,
-      );
-      if (!hold) throw new ApiError(404, "Hold not found");
-      if (hold.status === "CONVERTED" && hold.convertedBookingId) {
-        return {
-          ...(await this.getPartnerBooking(partnerId, hold.convertedBookingId)),
-          replayed: true,
-        };
-      }
-      departureId = hold.departureId;
-    }
-    if (!departureId) throw ApiError.badRequest("departureId is required");
-
+    const departureId = dto.departureId;
     const out = await this.repository.withTransaction(async (tx) => {
       const now = new Date();
       const locks = await this.lockDepartures(tx, [departureId]);
@@ -865,26 +842,7 @@ export class B2BBookingService {
       const partner = await this.lockActivePartner(tx, partnerId);
       assertUsdSettlement(partner);
 
-      let pax: number;
-      let hold: Awaited<ReturnType<FinanceTx["findHoldById"]>> = null;
-      if (dto.holdId) {
-        hold = await tx.findHoldById(dto.holdId);
-        if (!hold || hold.partnerId !== partnerId)
-          throw new ApiError(404, "Hold not found");
-        if (hold.status === "CONVERTED" && hold.convertedBookingId)
-          return {
-            bookingId: hold.convertedBookingId,
-            alerts: [] as CreditAlertEvent[],
-            replay: true,
-          };
-        if (hold.status !== "ACTIVE")
-          throw new ApiError(409, `Hold is ${hold.status.toLowerCase()}`);
-        if (hold.expiresAt.getTime() <= now.getTime())
-          throw new ApiError(409, "Hold has expired");
-        pax = hold.seatsHeld;
-      } else {
-        pax = dto.paxCount as number;
-      }
+      const pax = dto.paxCount;
       if (dto.travellers.length !== pax)
         throw ApiError.badRequest(
           `Provide details for exactly ${pax} traveller(s)`,
@@ -910,16 +868,12 @@ export class B2BBookingService {
         pkgInfo.title,
       );
 
-      let allotmentId: string | null = hold?.allotmentId ?? null;
-      if (!hold) {
-        const avail = computeAvailability(dep, allotments, partnerId, now);
-        if (avail.available !== null && avail.available < pax)
-          throw new ApiError(
-            409,
-            `Only ${avail.available} seat(s) available on this departure`,
-          );
-        allotmentId = avail.allotmentId;
-      }
+      const avail = computeAvailability(dep, allotments, partnerId, now);
+      if (avail.available !== null && avail.available < pax)
+        throw new ApiError(
+          409,
+          `Only ${avail.available} seat(s) available on this departure`,
+        );
 
       // Funding is validated BEFORE any write; an insufficient balance leaves seats and ledger untouched.
       const plan = planFunding(
@@ -944,21 +898,7 @@ export class B2BBookingService {
         }),
       );
 
-      if (hold) {
-        if (!(await tx.convertHold(hold.id, booking.id)))
-          throw new ApiError(409, "Hold is no longer active");
-        await tx.adjustSeatCounters(dep.id, allotmentId, -pax, +pax);
-      } else {
-        await tx.createConvertedHold({
-          partnerId,
-          departureId: dep.id,
-          seatsHeld: pax,
-          allotmentId,
-          expiresAt: now,
-          bookingId: booking.id,
-        });
-        await tx.adjustSeatCounters(dep.id, allotmentId, 0, +pax);
-      }
+      await this.takeBookingSeats(tx, booking.id, dep.id, avail.allotmentId, pax);
 
       const funding = plan;
       const s = await this.settle(
@@ -997,15 +937,13 @@ export class B2BBookingService {
           netPayable: rate.netPayable.toString(),
           wallet: funding.wallet.toString(),
           credit: funding.credit.toString(),
-          holdId: hold?.id ?? null,
           ledgerEntryIds: s.entryIds,
         },
       );
-      return { bookingId: booking.id, alerts: s.alerts, replay: false };
+      return { bookingId: booking.id, alerts: s.alerts };
     });
     await this.ledger.deliverCreditAlerts(out.alerts);
-    const view = await this.getPartnerBooking(partnerId, out.bookingId);
-    return out.replay ? { ...view, replayed: true } : view;
+    return this.getPartnerBooking(partnerId, out.bookingId);
   }
 
   // ═════════════════════════════ on-request / custom ═════════════════════════════
@@ -1080,33 +1018,7 @@ export class B2BBookingService {
         }),
       );
 
-      // Best-effort seat hold while ops review; funds are NOT touched until approval.
-      let held = false;
-      const avail = computeAvailability(dep, allotments, partnerId, now);
-      const holdEnds = now.getTime() + B2B_RULES.slaResponseHours * 3_600_000;
-      const expiresAt = new Date(
-        rate.cutoffAt ? Math.min(holdEnds, rate.cutoffAt.getTime()) : holdEnds,
-      );
-      if (
-        (avail.available === null || avail.available >= dto.paxCount) &&
-        expiresAt.getTime() > now.getTime()
-      ) {
-        const hold = await tx.createActiveHold({
-          partnerId,
-          departureId: dep.id,
-          seatsHeld: dto.paxCount,
-          allotmentId: avail.allotmentId,
-          expiresAt,
-        });
-        await tx.linkHoldToBooking(hold.id, booking.id);
-        await tx.adjustSeatCounters(
-          dep.id,
-          avail.allotmentId,
-          +dto.paxCount,
-          0,
-        );
-        held = true;
-      }
+      // No seats are taken and no funds touched while ops review: both happen on approval.
       await this.audit(
         tx,
         { kind: "partner", partnerId, userId },
@@ -1119,7 +1031,6 @@ export class B2BBookingService {
           departureId: dep.id,
           pax: dto.paxCount,
           netPayable: rate.netPayable.toString(),
-          seatsHeld: held,
         },
       );
       await this.openSla(
@@ -1235,34 +1146,14 @@ export class B2BBookingService {
       const pax = booking.numberOfTraveller;
       const net = new Dec((booking.netPayable ?? ZERO).toString());
 
-      // Seats: convert the review-time hold if it exists, otherwise take seats now (or fail cleanly).
-      const hold = await tx.findActiveHoldForBooking(booking.id);
-      if (hold) {
-        if (!(await tx.convertHold(hold.id, booking.id)))
-          throw new ApiError(409, "Hold is no longer active");
-        await tx.adjustSeatCounters(
-          dep.id,
-          hold.allotmentId,
-          -hold.seatsHeld,
-          +hold.seatsHeld,
+      // Seats are taken now, at approval (or the approval fails cleanly).
+      const avail = computeAvailability(dep, allotments, partnerId, now);
+      if (avail.available !== null && avail.available < pax)
+        throw new ApiError(
+          409,
+          `No seats left: only ${avail.available} available`,
         );
-      } else {
-        const avail = computeAvailability(dep, allotments, partnerId, now);
-        if (avail.available !== null && avail.available < pax)
-          throw new ApiError(
-            409,
-            `No seats left: only ${avail.available} available`,
-          );
-        await tx.createConvertedHold({
-          partnerId,
-          departureId,
-          seatsHeld: pax,
-          allotmentId: avail.allotmentId,
-          expiresAt: now,
-          bookingId: booking.id,
-        });
-        await tx.adjustSeatCounters(dep.id, avail.allotmentId, 0, +pax);
-      }
+      await this.takeBookingSeats(tx, booking.id, dep.id, avail.allotmentId, pax);
 
       const method =
         dto.fundingMethod ?? fundingFromCode(booking.paymentOptions);
@@ -1541,7 +1432,7 @@ export class B2BBookingService {
           !["PENDING_APPROVAL", "CHANGES_REQUESTED"].includes(b.b2bStatus ?? "")
         )
           throw new ApiError(409, "Booking is not awaiting approval");
-        await this.releaseBookingSeats(tx, id, now);
+        await this.releaseBookingSeats(tx, id);
         const rejected = await tx.updateBooking(id, {
           b2bStatus: "CANCELLED",
           b2bStatusReason: dto.reason,
@@ -1633,7 +1524,7 @@ export class B2BBookingService {
       let moneyUpdate: Prisma.BookingUncheckedUpdateInput = {};
       const held = new Dec(b.amountPaid.toString());
       if (b.b2bStatus === "PENDING_APPROVAL" || held.lte(0)) {
-        await this.releaseBookingSeats(tx, id, now); // nothing was charged yet
+        await this.releaseBookingSeats(tx, id); // nothing was charged yet
         moneyUpdate = { paymentStatus: "UNPAID" };
       } else {
         const days = daysUntil(b.startDate, now);
@@ -1690,7 +1581,7 @@ export class B2BBookingService {
               ),
             }
           : {};
-        await this.releaseBookingSeats(tx, id, now);
+        await this.releaseBookingSeats(tx, id);
         if (b.invoice) {
           await tx.upsertInvoice(id, {
             invoiceAmount: penalty,
@@ -1963,7 +1854,7 @@ export class B2BBookingService {
       let allotmentId: string | null = null;
       if (seatsChange) {
         // Release then re-take inside this transaction: if the new seats aren't available the whole amendment rolls back.
-        await this.releaseBookingSeats(tx, id, now);
+        await this.releaseBookingSeats(tx, id);
         depPair = await this.reloadDeparture(tx, newDepartureId);
         const avail = computeAvailability(
           depPair.dep,
@@ -2064,15 +1955,7 @@ export class B2BBookingService {
       }
 
       if (seatsChange) {
-        await tx.createConvertedHold({
-          partnerId,
-          departureId: newDepartureId,
-          seatsHeld: newPax,
-          allotmentId,
-          expiresAt: now,
-          bookingId: id,
-        });
-        await tx.adjustSeatCounters(newDepartureId, allotmentId, 0, +newPax);
+        await this.takeBookingSeats(tx, id, newDepartureId, allotmentId, newPax);
       }
       let orphanFiles: string[] = [];
       if (payload.travellers) {

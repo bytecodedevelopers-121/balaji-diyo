@@ -27,7 +27,7 @@ function Allotments() {
   const columns: Column<AdminAllotment>[] = [
     { key: "partner", header: "Partner", render: (a) => <div><p className="font-medium">{a.partner.legalName}</p><p className="text-xs text-neutral-500">{a.partner.partnerCode}</p></div> },
     { key: "dep", header: "Departure", render: (a) => <div><p>{a.departure.package.title}</p><p className="text-xs text-neutral-500">{formatDate(a.departure.departureDate)}</p></div> },
-    { key: "seats", header: "Allocated / booked / held", render: (a) => `${a.allocatedSeats} / ${a.bookedSeats} / ${a.heldSeats}` },
+    { key: "seats", header: "Allocated / booked", render: (a) => `${a.allocatedSeats} / ${a.bookedSeats}` },
     { key: "rel", header: "Released", render: (a) => `${a.releaseBeforeHours}h before` },
     { key: "status", header: "Status", render: (a) => <Badge label={a.isActive ? "Active" : "Inactive"} color={a.isActive ? "green" : "gray"} /> },
     ...(canEdit ? [{ key: "act", header: "", render: (a: AdminAllotment) => <Link href={`/b2b/ops/allotments/${a.id}`} onClick={(e) => e.stopPropagation()} className={linkBtn}>Edit</Link> }] : []),
@@ -58,7 +58,7 @@ function Capacity() {
     { key: "date", header: "Departure", render: (d) => <span className="font-medium">{formatDate(d.departureDate)}</span> },
     { key: "status", header: "Status", render: (d) => d.departureStatus ?? "—" },
     { key: "total", header: "Capacity", render: (d) => d.totalSeats == null ? <span className="text-neutral-400">Not tracked</span> : d.totalSeats },
-    { key: "used", header: "Booked / held", render: (d) => `${d.bookedSeats ?? 0} / ${d.heldSeats ?? 0}` },
+    { key: "used", header: "Booked", render: (d) => `${d.bookedSeats ?? 0}` },
     { key: "cut", header: "Cut-off", render: (d) => `${d.cutoffHours ?? 24}h` },
     ...(canEdit ? [{ key: "act", header: "", render: (d: LookupDeparture) => <Link href={`/b2b/ops/allotments/capacity/${packageId}/${d.id}`} className={linkBtn}>Set capacity</Link> }] : []),
   ];
@@ -66,7 +66,7 @@ function Capacity() {
   return (
     <section className="space-y-3">
       <h2 className="text-lg font-semibold">Departure capacity</h2>
-      <p className="text-sm text-neutral-500">Leave capacity blank to keep a departure uncapped (no seat limit enforced). Capacity can&apos;t drop below seats already booked, held or reserved by allotments.</p>
+      <p className="text-sm text-neutral-500">Leave capacity blank to keep a departure uncapped (no seat limit enforced). Capacity can&apos;t drop below seats already booked or reserved by allotments.</p>
       <div className="max-w-sm"><PackageSelect aria-label="Package" value={packageId} onChange={(e) => setPackageId(e.target.value)} /></div>
       {packageId && <DataTable columns={columns} rows={deps.data?.items ?? []} loading={deps.loading} empty="No departures for this package" />}
     </section>

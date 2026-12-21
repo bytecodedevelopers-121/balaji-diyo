@@ -13,7 +13,6 @@ import { B2BPricingService } from '../modules/b2b-pricing/b2b-pricing.service';
 import { B2BPricingController } from '../modules/b2b-pricing/b2b-pricing.controller';
 import { B2BInventoryRepository } from '../modules/b2b-inventory/b2b-inventory.repository';
 import { B2BInventoryService } from '../modules/b2b-inventory/b2b-inventory.service';
-import { B2BInventoryController } from '../modules/b2b-inventory/b2b-inventory.controller';
 import { B2BCatalogRepository } from '../modules/b2b-catalog/b2b-catalog.repository';
 import { B2BCatalogService } from '../modules/b2b-catalog/b2b-catalog.service';
 import { B2BCatalogController } from '../modules/b2b-catalog/b2b-catalog.controller';
@@ -369,12 +368,11 @@ export const b2bTeamController = new B2BTeamController(new B2BTeamService(b2bTea
 const b2bAdminRepository = new B2BAdminRepository(prisma);
 export const b2bAdminController = new B2BAdminController(new B2BAdminService(b2bAdminRepository, kycStorage));
 
-// ─── B2B Phase 2: pricing, inventory holds, catalog, contracts, allotments ────
+// ─── B2B Phase 2: pricing, inventory, catalog, contracts, allotments ────
 const b2bPricingRepository = new B2BPricingRepository(prisma);
 const b2bInventoryRepository = new B2BInventoryRepository(prisma);
 // Exported: server.ts starts the hold-expiry scheduler with this instance.
-export const b2bInventoryService = new B2BInventoryService(b2bInventoryRepository);
-export const b2bInventoryController = new B2BInventoryController(b2bInventoryService);
+const b2bInventoryService = new B2BInventoryService(b2bInventoryRepository);
 export const b2bPricingController = new B2BPricingController(new B2BPricingService(b2bPricingRepository, b2bInventoryService));
 export const b2bCatalogController = new B2BCatalogController(new B2BCatalogService(new B2BCatalogRepository(prisma), b2bPricingRepository));
 export const b2bPackagePriceController = new B2BPackagePriceController(new B2BPackagePriceService(new B2BPackagePriceRepository(prisma)));

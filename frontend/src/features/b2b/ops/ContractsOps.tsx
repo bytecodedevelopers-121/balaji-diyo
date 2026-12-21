@@ -40,7 +40,7 @@ function Inner() {
 
   return (
     <div>
-      <PageHeader title="Partner contracts" subtitle="A contract sets one partner's price for one package, overriding the package's all-agents price, between its valid dates (UTC calendar days). Quotes always use the current contract; seat holds don't store a price."
+      <PageHeader title="Partner contracts" subtitle="A contract sets one partner's price for one package, overriding the package's all-agents price, between its valid dates (UTC calendar days). Quotes always use the current contract."
         action={canCreate ? <Link href="/b2b/ops/contracts/create" className="inline-flex items-center gap-2 rounded-[10px] bg-(--b2b-accent) px-4 py-2 text-sm font-medium text-white shadow-(--b2b-shadow) hover:bg-(--b2b-accent-strong)"><Plus className="size-4" aria-hidden="true" />New contract</Link> : undefined} />
       <div className="mb-4 grid gap-3 sm:grid-cols-2">
         <PartnerSelect aria-label="Filter by partner" placeholder="All partners" value={partnerId} onChange={(e) => { setPartnerId(e.target.value); reset(); }} />

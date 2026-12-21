@@ -35,17 +35,13 @@ const MarkupModeEnum = z.enum(['PER_PAX', 'TOTAL']);
 
 export const InstantBookingDto = z
   .object({
-    holdId: id.optional(),
-    departureId: id.optional(),
-    paxCount: z.number().int().min(1).max(500).optional(),
+    departureId: id,
+    paxCount: z.number().int().min(1).max(500),
     travellers: travellerList,
     agentMarkup: moneyInput.optional(),
     agentMarkupMode: MarkupModeEnum.default('TOTAL'),
     fundingMethod: FundingEnum.default('WALLET'),
     pickupDetails: text(500).optional(),
-  })
-  .refine((v) => (v.holdId ? !v.departureId && v.paxCount === undefined : !!v.departureId && v.paxCount !== undefined), {
-    message: 'Provide either holdId, or departureId together with paxCount',
   });
 export type InstantBookingDtoType = z.infer<typeof InstantBookingDto>;
 
