@@ -5,10 +5,8 @@ import { Badge, type BadgeVariant } from "@/components/ui/Badge";
 import type { B2BPartnerStatus, B2BUserRole, BookingStatus, PaymentStatus } from "@/types/b2b";
 
 const STATUS: Record<B2BPartnerStatus, { label: string; variant: BadgeVariant }> = {
-  PENDING_KYC: { label: "Pending KYC", variant: "yellow" },
   ACTIVE: { label: "Active", variant: "green" },
   SUSPENDED: { label: "Suspended", variant: "orange" },
-  REJECTED: { label: "Rejected", variant: "red" },
 };
 
 const ROLE: Record<B2BUserRole, { label: string; variant: BadgeVariant }> = {

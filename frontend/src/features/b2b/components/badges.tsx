@@ -2,7 +2,7 @@ import { Badge, type BadgeColor } from "./ui";
 import { ROLE_LABELS } from "../lib/format";
 import type { B2BPartnerStatus, B2BUserRole, BookingStatus, PaymentStatus } from "../types";
 
-const PARTNER: Record<B2BPartnerStatus, [string, BadgeColor]> = { PENDING_KYC: ["Pending KYC", "yellow"], ACTIVE: ["Active", "green"], SUSPENDED: ["Suspended", "orange"], REJECTED: ["Rejected", "red"] };
+const PARTNER: Record<B2BPartnerStatus, [string, BadgeColor]> = { ACTIVE: ["Active", "green"], SUSPENDED: ["Suspended", "orange"] };
 const BOOKING: Record<BookingStatus, [string, BadgeColor]> = {
   PENDING_APPROVAL: ["Pending approval", "yellow"], CHANGES_REQUESTED: ["Changes requested", "orange"], CONFIRMED: ["Confirmed", "green"],
   AMENDMENT_REQUESTED: ["Amendment requested", "orange"], CANCELLED: ["Cancelled", "red"], COMPLETED: ["Completed", "blue"],

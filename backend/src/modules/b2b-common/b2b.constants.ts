@@ -1,12 +1,6 @@
 export const PARTNER_ROLE_NAME = 'B2B Partner';
 
-export const KYC_DOC_TYPES = [
-  'BUSINESS_REGISTRATION',
-  'TAX_CERTIFICATE',
-  'TRADE_LICENSE',
-  'IATA_TAAN',
-  'OTHER',
-] as const;
-export type KycDocType = (typeof KYC_DOC_TYPES)[number];
+/** KYC document type is free text named by staff (older documents hold codes like BUSINESS_REGISTRATION). */
+export const KYC_DOC_TYPE_MAX_LENGTH = 100;
 
 export const KYC_MAX_FILES_PER_REQUEST = 5;

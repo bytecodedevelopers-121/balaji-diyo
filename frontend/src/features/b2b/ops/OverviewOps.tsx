@@ -46,7 +46,7 @@ function Inner() {
             <Link href="/b2b/ops/payment-proofs" className="block"><StatCard label="Waiting for you" tone="blue" value={String(o.money.awaitingVerification.count)} note={`${formatMoney(o.money.awaitingVerification.amount)} of payments to verify`} /></Link>
           </div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            <StatCard label="Agencies" value={String(o.partners.ACTIVE ?? 0)} note={`${o.partners.PENDING_KYC ?? 0} applications · ${o.partners.SUSPENDED ?? 0} suspended`} />
+            <StatCard label="Agencies" value={String(o.partners.ACTIVE ?? 0)} note={`${o.partners.SUSPENDED ?? 0} suspended`} />
             <StatCard label="Bookings" value={String(live)} note={`${pax} pilgrims · ${count("PENDING_APPROVAL")} awaiting approval`} />
             <StatCard label="Cancelled" value={String(count("CANCELLED"))} />
           </div>

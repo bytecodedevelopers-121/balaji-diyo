@@ -4,8 +4,6 @@ import { ApiError } from '../exceptions/api-error';
 import { authenticate, type AuthUserPayload } from './jwt.guard';
 
 const INACTIVE_PARTNER_MESSAGE: Record<B2BPartnerStatus, string> = {
-  PENDING_KYC: 'Your agency account is pending KYC approval',
-  REJECTED: 'Your agency application was rejected',
   SUSPENDED: 'Your agency account is suspended',
   ACTIVE: '',
 };

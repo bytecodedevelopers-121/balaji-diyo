@@ -1607,10 +1607,8 @@ model PageSection {
 // ==================== B2B PARTNERS ====================
 
 enum B2BPartnerStatus {
-  PENDING_KYC
   ACTIVE
   SUSPENDED
-  REJECTED
 }
 
 enum B2BUserRole {
@@ -1663,7 +1661,7 @@ model B2BPartner {
   address        String?
   website        String?
   taxOrRegNumber String?
-  status         B2BPartnerStatus @default(PENDING_KYC)
+  status         B2BPartnerStatus @default(ACTIVE)
 
   kycVerifiedAt   DateTime?
   kycVerifiedById String?

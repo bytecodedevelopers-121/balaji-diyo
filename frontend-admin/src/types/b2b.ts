@@ -1,15 +1,7 @@
-export type B2BPartnerStatus = "PENDING_KYC" | "ACTIVE" | "SUSPENDED" | "REJECTED";
+export type B2BPartnerStatus = "ACTIVE" | "SUSPENDED";
 export type B2BUserRole = "AGENCY_ADMIN" | "BOOKING_AGENT" | "FINANCE_MANAGER" | "SALES_MARKETING" | "TOUR_OPERATOR";
 export type B2BRateType = "NET" | "COMMISSIONABLE";
 
-export const KYC_DOC_TYPES = [
-  { value: "BUSINESS_REGISTRATION", label: "Business registration" },
-  { value: "TAX_CERTIFICATE", label: "Tax / PAN / VAT certificate" },
-  { value: "TRADE_LICENSE", label: "Trade license" },
-  { value: "IATA_TAAN", label: "IATA / TAAN membership" },
-  { value: "OTHER", label: "Other" },
-] as const;
-export type KycDocType = (typeof KYC_DOC_TYPES)[number]["value"];
 
 export interface KycDocument {
   id: string;
@@ -116,12 +108,13 @@ export interface RegisterPartnerInput {
 }
 
 export interface KycUpload {
-  docType: KycDocType;
+  /** Free-text document name chosen by staff, e.g. "PAN certificate". */
+  docType: string;
   file: File;
 }
 
 export interface PartnerDecisionInput {
-  status?: Exclude<B2BPartnerStatus, "PENDING_KYC">;
+  status?: B2BPartnerStatus;
   rejectionReason?: string;
   creditLimit?: number;
   currency?: string;

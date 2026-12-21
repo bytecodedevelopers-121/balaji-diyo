@@ -1,12 +1,12 @@
 import { z } from 'zod';
-import { KYC_DOC_TYPES } from '../../b2b-common/b2b.constants';
+import { KYC_DOC_TYPE_MAX_LENGTH } from '../../b2b-common/b2b.constants';
 
 const money = z.number().min(0).max(9_999_999_999);
 
 export const ListPartnersQueryDto = z.object({
   page: z.coerce.number().int().min(1).default(1),
   perPage: z.coerce.number().int().min(1).max(100).default(10),
-  status: z.enum(['PENDING_KYC', 'ACTIVE', 'SUSPENDED', 'REJECTED']).optional(),
+  status: z.enum(['ACTIVE', 'SUSPENDED']).optional(),
   q: z.string().trim().max(100).optional(),
 });
 export type ListPartnersQueryDtoType = z.infer<typeof ListPartnersQueryDto>;
@@ -28,22 +28,18 @@ export type ReviewKycDtoType = z.infer<typeof ReviewKycDto>;
 
 // Multipart: an empty docType input arrives as "" — treat as unchanged.
 export const UpdateKycDocumentDto = z.object({
-  docType: z.preprocess((v) => (typeof v === 'string' && v.trim() === '' ? undefined : v), z.enum(KYC_DOC_TYPES).optional()),
+  docType: z.preprocess((v) => (typeof v === 'string' && v.trim() === '' ? undefined : v), z.string().trim().min(1).max(KYC_DOC_TYPE_MAX_LENGTH).optional()),
 });
 export type UpdateKycDocumentDtoType = z.infer<typeof UpdateKycDocumentDto>;
 
 export const PartnerDecisionDto = z
   .object({
-    status: z.enum(['ACTIVE', 'REJECTED', 'SUSPENDED']).optional(),
-    rejectionReason: z.string().trim().max(2000).optional(), // reason shown to the partner for REJECTED / SUSPENDED
+    status: z.enum(['ACTIVE', 'SUSPENDED']).optional(),
+    rejectionReason: z.string().trim().max(2000).optional(), // reason shown to the partner when SUSPENDED
     creditLimit: money.optional(),
     currency: z.string().trim().length(3).transform((c) => c.toUpperCase()).optional(),
   })
-  .refine((v) => Object.values(v).some((x) => x !== undefined), { message: 'Provide at least one field to change' })
-  .refine((v) => v.status !== 'REJECTED' || (v.rejectionReason && v.rejectionReason.length >= 3), {
-    message: 'rejectionReason is required when rejecting a partner',
-    path: ['rejectionReason'],
-  });
+  .refine((v) => Object.values(v).some((x) => x !== undefined), { message: 'Provide at least one field to change' });
 export const ContactPersonDto = z
   .object({
     id: z.string().min(1).max(64).optional(), // present = update that contact; absent = new

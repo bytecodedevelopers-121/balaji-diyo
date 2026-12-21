@@ -19,12 +19,12 @@ export function formatMoney(amount: string | number, currency: string): string {
   }
 }
 
-export const KYC_DOC_TYPES = ["BUSINESS_REGISTRATION", "TAX_CERTIFICATE", "TRADE_LICENSE", "IATA_TAAN", "OTHER"] as const;
 export const KYC_ACCEPT = "application/pdf,image/jpeg,image/png,image/webp";
 export const KYC_MAX_BYTES = 10 * 1024 * 1024;
 
+/** Older documents store codes like BUSINESS_REGISTRATION; anything else is the name staff typed. */
 export const docTypeLabel = (value: string): string =>
-  value.replace(/_/g, " ").toLowerCase().replace(/^\w/, (c) => c.toUpperCase());
+  /^[A-Z0-9_]+$/.test(value) ? value.replace(/_/g, " ").toLowerCase().replace(/^\w/, (c) => c.toUpperCase()) : value;
 
 export const LEDGER_TYPE_LABEL: Record<LedgerEntryType, string> = {
   WALLET_TOPUP: "Top-up",

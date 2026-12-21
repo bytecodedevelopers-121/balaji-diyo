@@ -1,6 +1,6 @@
 import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
-import { Ban, CalendarDays, CheckCircle2, Circle, Eye, FileText, Globe, Hash, KeyRound, Mail, MapPin, Pencil, Phone, RotateCcw, ShieldCheck, XCircle } from "lucide-react";
+import { Ban, CalendarDays, CheckCircle2, Circle, Eye, FileText, Globe, Hash, KeyRound, Mail, MapPin, Pencil, Phone, RotateCcw, ShieldCheck } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { PageCard } from "@/components/layout/PageCard";
 import { Tabs } from "@/components/layout/Tabs";
@@ -28,12 +28,11 @@ import { PATHS } from "@/constants/PATHS";
 import { COMPANY_INFO } from "@/constants";
 import type { AdminPartnerDetail, KycDocument } from "@/types/b2b";
 
-type Dialog = { kind: "reject-doc"; doc: KycDocument } | { kind: "reject" } | { kind: "suspend" } | null;
+type Dialog = { kind: "reject-doc"; doc: KycDocument } | { kind: "suspend" } | null;
 type TabKey = "overview" | "kyc" | "users" | "pricing" | "finance";
 
 const DIALOG_COPY = {
   "reject-doc": { title: "Reject document", body: "The agency sees this note and can upload a replacement.", label: "Reason", cta: "Reject document" },
-  reject: { title: "Reject application", body: "The agency can fix the issues and resubmit from their portal.", label: "Reason (shown to the agency)", cta: "Reject application" },
   suspend: { title: "Suspend agency", body: "Their users can no longer sign in or book until the agency is reactivated. Existing bookings are not affected.", label: "Reason (optional, shown to the agency)", cta: "Suspend agency" },
 } as const;
 
@@ -131,14 +130,15 @@ export default function B2BPartnerDetailPage() {
   const fail = (e: unknown) => setMsg(getDetailedErrorMessage(e));
   const closeDialog = () => { setDialog(null); setReason(""); };
 
-  const canApprove = p.status === "PENDING_KYC" || p.status === "REJECTED" || p.status === "SUSPENDED";
-  const needsDocToApprove = p.status !== "SUSPENDED" && !p.kycVerifiedAt && verifiedDocs === 0;
+  const canReactivate = p.status === "SUSPENDED";
+  // An agency that was never KYC-verified needs a verified document before it can be activated.
+  const needsDocToApprove = !p.kycVerifiedAt && verifiedDocs === 0;
   const reasonRequired = dialog?.kind !== "suspend";
   const copy = dialog ? DIALOG_COPY[dialog.kind] : null;
 
   const approve = () => {
     setMsg(null);
-    decide.mutate({ status: "ACTIVE" }, { onSuccess: () => toast.success(p.status === "SUSPENDED" ? "Agency reactivated" : "Agency approved and activated"), onError: fail });
+    decide.mutate({ status: "ACTIVE" }, { onSuccess: () => toast.success("Agency reactivated"), onError: fail });
   };
   const verifyDoc = (d: KycDocument) => {
     setMsg(null);
@@ -151,8 +151,8 @@ export default function B2BPartnerDetailPage() {
       review.mutate({ documentId: dialog.doc.id, action: "REJECT", notes: reason.trim() }, { onSuccess: () => { closeDialog(); toast.success("Document rejected"); }, onError: fail });
     } else {
       decide.mutate(
-        { status: dialog.kind === "reject" ? "REJECTED" : "SUSPENDED", rejectionReason: reason.trim() || undefined },
-        { onSuccess: () => { closeDialog(); toast.success(dialog.kind === "reject" ? "Application rejected" : "Agency suspended"); }, onError: fail },
+        { status: "SUSPENDED", rejectionReason: reason.trim() || undefined },
+        { onSuccess: () => { closeDialog(); toast.success("Agency suspended"); }, onError: fail },
       );
     }
   };
@@ -163,12 +163,11 @@ export default function B2BPartnerDetailPage() {
 
   const actions = canUpdate && (
     <div className="flex flex-wrap gap-2">
-      {p.status === "PENDING_KYC" && <Button variant="outline" size="sm" onClick={() => setDialog({ kind: "reject" })}><XCircle className="mr-1.5 h-4 w-4" />Reject</Button>}
       {p.status === "ACTIVE" && <Button variant="outline" size="sm" onClick={() => setDialog({ kind: "suspend" })}><Ban className="mr-1.5 h-4 w-4" />Suspend</Button>}
-      {canApprove && (
+      {canReactivate && (
         <span title={needsDocToApprove ? "Verify at least one KYC document first" : undefined}>
           <Button size="sm" onClick={approve} isLoading={decide.isPending} disabled={needsDocToApprove}>
-            {p.status === "SUSPENDED" ? <><RotateCcw className="mr-1.5 h-4 w-4" />Reactivate</> : <><ShieldCheck className="mr-1.5 h-4 w-4" />Approve &amp; activate</>}
+            <RotateCcw className="mr-1.5 h-4 w-4" />Reactivate
           </Button>
         </span>
       )}
@@ -200,14 +199,14 @@ export default function B2BPartnerDetailPage() {
           </div>
           {actions}
         </div>
-        {canUpdate && needsDocToApprove && canApprove && (
-          <p className="mt-4 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">Approval needs at least one verified KYC document. <button type="button" className="font-semibold underline" onClick={() => setTab("kyc")}>Review documents</button></p>
+        {canUpdate && needsDocToApprove && canReactivate && (
+          <p className="mt-4 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">Reactivating needs at least one verified KYC document. <button type="button" className="font-semibold underline" onClick={() => setTab("kyc")}>Review documents</button></p>
         )}
       </PageCard>
 
       {msg && <Alert variant="error" message={msg} onClose={() => setMsg(null)} />}
-      {p.rejectionReason && (p.status === "REJECTED" || p.status === "SUSPENDED") && (
-        <Alert variant="warning" title={p.status === "REJECTED" ? "Application rejected" : "Agency suspended"} message={p.rejectionReason} />
+      {p.rejectionReason && p.status === "SUSPENDED" && (
+        <Alert variant="warning" title="Agency suspended" message={p.rejectionReason} />
       )}
 
       <Tabs tabs={tabs} value={tab} onChange={setTab} />

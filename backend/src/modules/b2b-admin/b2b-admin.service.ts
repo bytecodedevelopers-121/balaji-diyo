@@ -19,10 +19,8 @@ const normalizeContacts = (list: ContactPersonDtoType[]) => {
   return list.map((c, i) => ({ id: c.id, name: c.name, designation: c.designation, phone: c.phone || null, email: c.email || null, isPrimary: i === idx }));
 };
 
-// from → allowed targets. Re-activating a SUSPENDED partner skips the KYC-document gate (already approved once).
+// from → allowed targets. A partner that was never KYC-verified must have a verified document before activation.
 const TRANSITIONS: Record<B2BPartnerStatus, B2BPartnerStatus[]> = {
-  PENDING_KYC: ['ACTIVE', 'REJECTED'],
-  REJECTED: ['ACTIVE'], // back to PENDING_KYC happens only through the partner's own resubmission
   ACTIVE: ['SUSPENDED'],
   SUSPENDED: ['ACTIVE'],
 };
@@ -225,7 +223,7 @@ export class B2BAdminService {
         from: partner.status, to: dto.status, reason: dto.rejectionReason ?? null,
       });
     } else if (dto.rejectionReason !== undefined) {
-      throw new ApiError(400, 'rejectionReason only applies together with a REJECTED or SUSPENDED status');
+      throw new ApiError(400, 'rejectionReason only applies together with a SUSPENDED status');
     }
 
     // Credit limit — only changes when given explicitly.

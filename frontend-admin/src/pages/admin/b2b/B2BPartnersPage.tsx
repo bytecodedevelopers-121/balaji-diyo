@@ -22,10 +22,8 @@ import type { AdminPartnerRow, B2BPartnerStatus } from "@/types/b2b";
 
 const TABS: { value: B2BPartnerStatus | ""; label: string; dot: string }[] = [
   { value: "", label: "All", dot: "bg-gray-400" },
-  { value: "PENDING_KYC", label: "Pending KYC", dot: "bg-yellow-400" },
   { value: "ACTIVE", label: "Active", dot: "bg-green-500" },
   { value: "SUSPENDED", label: "Suspended", dot: "bg-orange-500" },
-  { value: "REJECTED", label: "Rejected", dot: "bg-red-500" },
 ];
 const STATUSES = TABS.map((t) => t.value);
 const PER_PAGE = 15;
@@ -49,7 +47,7 @@ function StatusTab({ tab, active, onSelect }: { tab: (typeof TABS)[number]; acti
   );
 }
 
-/** Partner list — every agency, with status tabs to work through pending applications. */
+/** Partner list — every agency, with status tabs (active / suspended). */
 export default function B2BPartnersPage() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
@@ -117,7 +115,7 @@ export default function B2BPartnersPage() {
           </>
         }
       />
-      <p className="-mt-4 mb-6 max-w-3xl text-sm text-gray-500">Travel agencies that book through the partner portal. Review applications, verify KYC, and manage credit and pricing per agency.</p>
+      <p className="-mt-4 mb-6 max-w-3xl text-sm text-gray-500">Travel agencies that book through the partner portal. Add agencies, verify KYC, and manage credit and pricing per agency.</p>
 
       <div className="mb-4 flex flex-col gap-3 border-b border-gray-200 lg:flex-row lg:items-end lg:justify-between">
         <div role="tablist" aria-label="Filter by status" className="flex gap-6 overflow-x-auto">
