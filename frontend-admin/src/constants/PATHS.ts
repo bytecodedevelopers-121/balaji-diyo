@@ -86,6 +86,7 @@ export const PATHS = {
 
   // B2B — internal admin console
   B2B_PARTNERS: "/b2b/partners",
+  B2B_PARTNER_CREATE: "/b2b/partners/new",
   B2B_PARTNER_DETAIL: (id: string) => `/b2b/partners/${id}`,
 
 } as const;

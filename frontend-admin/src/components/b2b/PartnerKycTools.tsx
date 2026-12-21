@@ -40,14 +40,14 @@ export function KycUploadForm({ partnerId }: { partnerId: string }) {
 
   return (
     <div className="mt-4 space-y-3 border-t border-gray-100 pt-4">
-      <h3 className="text-sm font-semibold text-gray-900">Upload documents</h3>
+      <h3 className="text-sm font-semibold text-gray-900">Upload on the agency's behalf</h3>
       {error && <Alert variant="error" message={error} onClose={() => setError(null)} />}
       {rows.map((r) => (
         <div key={r.key} className="grid items-end gap-3 sm:grid-cols-[14rem_1fr_auto]">
           <Select label="Type" value={r.docType} options={typeOptions} onChange={(e) => patch(r.key, { docType: e.target.value })} />
           <div>
             <label className="mb-1.5 block text-sm font-medium text-gray-700">File</label>
-            <input type="file" accept={KYC_ACCEPT} className="block w-full text-sm" onChange={(e) => patch(r.key, { file: e.target.files?.[0] ?? null })} />
+            <input type="file" accept={KYC_ACCEPT} className="block w-full rounded-lg border border-gray-300 text-sm text-gray-600 file:mr-3 file:border-0 file:border-r file:border-gray-300 file:bg-gray-50 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-gray-700 hover:file:bg-gray-100" onChange={(e) => patch(r.key, { file: e.target.files?.[0] ?? null })} />
           </div>
           {rows.length > 1 && <Button type="button" variant="ghost" size="sm" onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}>Remove</Button>}
         </div>

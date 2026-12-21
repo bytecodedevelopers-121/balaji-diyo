@@ -73,6 +73,7 @@ const PageSectionsPage = lazy(() => import("@/pages/content/page-content/PageSec
 const GlobalSettingsPage = lazy(() => import("@/pages/content/global-settings/GlobalSettingsPage"));
 const RedirectsPage = lazy(() => import("@/pages/content/redirects/RedirectsPage"));
 const B2BPartnersPage = lazy(() => import("@/pages/admin/b2b/B2BPartnersPage"));
+const B2BPartnerCreatePage = lazy(() => import("@/pages/admin/b2b/B2BPartnerCreatePage"));
 const B2BPartnerDetailPage = lazy(() => import("@/pages/admin/b2b/B2BPartnerDetailPage"));
 const ActivityLogsPage = lazy(() => import("@/pages/content/activity-logs/ActivityLogsPage"));
 
@@ -311,6 +312,7 @@ export const router = createBrowserRouter([
                 element: <PermissionRoute permission="read:b2b_partner" />,
                 children: [
                   { path: "b2b/partners", element: withSuspense(<B2BPartnersPage />) },
+                  { path: "b2b/partners/new", element: withSuspense(<B2BPartnerCreatePage />) },
                   { path: "b2b/partners/:id", element: withSuspense(<B2BPartnerDetailPage />) },
                 ],
               },

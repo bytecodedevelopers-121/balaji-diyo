@@ -566,7 +566,6 @@ export interface SlaTicket {
 // ── Manual payment proofs (pay by transfer, verified by finance staff) ──
 export const PAYMENT_METHODS = [
   { value: "BANK_TRANSFER", label: "Bank transfer" },
-  { value: "UPI", label: "UPI" },
   { value: "IME_REMITTANCE", label: "IME / IndoNepal remittance" },
   { value: "ESEWA", label: "eSewa" },
   { value: "KHALTI", label: "Khalti" },
