@@ -11,6 +11,7 @@ import { useClientActions } from "./ClientActions";
 import { ID_TYPES } from "./TravellerFields";
 import { FormPage, Section } from "./FormPage";
 import { Alert, Badge, Btn, Card, Centered, Input, Select, Spinner } from "./ui";
+import { CountryFields } from "./CountryFields";
 import { useCan } from "./session";
 import type { ClientDetail, IdType, TravellerInput } from "../types";
 
@@ -109,8 +110,7 @@ function ClientForm({ c, lifecycle, onSaved }: { c: ClientDetail; lifecycle: Ret
           <div className="sm:col-span-2"><Input label="Full name" required value={f.fullName} onChange={(e) => up({ fullName: e.target.value })} /></div>
           <Select label="Gender" value={f.gender ?? ""} placeholder="—" options={[{ value: "Female", label: "Female" }, { value: "Male", label: "Male" }, { value: "Other", label: "Other" }]} onChange={(e) => up({ gender: e.target.value })} />
           <Input label="Date of birth" type="date" value={f.dateOfBirth ?? ""} onChange={(e) => up({ dateOfBirth: e.target.value })} />
-          <Input label="Nationality" required value={f.nationality} onChange={(e) => up({ nationality: e.target.value })} />
-          <Input label="Country code" required placeholder="977" value={f.countryCode} onChange={(e) => up({ countryCode: e.target.value })} />
+          <CountryFields nationality={f.nationality} countryCode={f.countryCode} onChange={up} />
         </div>
       </Section>
       <Section title="Contact">

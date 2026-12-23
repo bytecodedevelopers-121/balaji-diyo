@@ -18,7 +18,9 @@ export function TransferFormView() {
   const router = useRouter();
   const user = usePortalUser();
   const allowed = useCan("create:portal_finance") && user.b2bPartnerStatus === "ACTIVE";
-  const instructions = useQuery<{ instructions: string | null }>(allowed ? "proof-instructions" : null, () => portal.get("payments/instructions"));
+  const instructions = useQuery<{ instructions: string | null; currency: string }>(allowed ? "proof-instructions" : null, () => portal.get("payments/instructions"));
+  // Top-ups are made in the agency's settlement currency (the wallet's currency).
+  const cur = instructions.data?.currency ?? "USD";
   const [f, setF] = useState({ method: "BANK_TRANSFER" as PaymentMethod, referenceNo: "", amount: "", transferredAt: "", note: "" });
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -30,7 +32,7 @@ export function TransferFormView() {
   const send = async () => {
     setError(null);
     if (f.referenceNo.trim().length < 4) return setError("Enter the transaction or reference number from your receipt.");
-    if (!/^\d{1,7}(\.\d{1,2})?$/.test(f.amount.trim()) || Number(f.amount) <= 0) return setError("Enter the amount you sent (USD, up to 2 decimals).");
+    if (!/^\d{1,7}(\.\d{1,2})?$/.test(f.amount.trim()) || Number(f.amount) <= 0) return setError(`Enter the amount you sent (${cur}, up to 2 decimals).`);
     if (!file) return setError("Attach your receipt (PDF, JPG, PNG or WebP).");
     if (file.size > MAX_BYTES) return setError("The receipt is larger than 10 MB.");
     const form = new FormData();
@@ -58,7 +60,7 @@ export function TransferFormView() {
       <Section title="Payment details">
         <div className="grid gap-4 sm:grid-cols-2">
           <Select label="Payment method" required value={f.method} options={PAYMENT_METHODS.map((m) => ({ value: m.value, label: m.label }))} onChange={(e) => set("method", e.target.value as PaymentMethod)} />
-          <Input label="Amount sent (USD)" required type="number" min={0.01} step="0.01" value={f.amount} onChange={(e) => set("amount", e.target.value)} />
+          <Input label={`Amount sent (${cur})`} required type="number" min={0.01} step="0.01" value={f.amount} onChange={(e) => set("amount", e.target.value)} />
           <Input label="Transaction / reference no." required value={f.referenceNo} maxLength={100} onChange={(e) => set("referenceNo", e.target.value)} hint="UTR, control number or bank reference" />
           <Input label="Date of transfer" type="date" value={f.transferredAt} max={today()} onChange={(e) => set("transferredAt", e.target.value)} />
         </div>

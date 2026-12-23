@@ -8,6 +8,8 @@ interface SearchInputProps {
   placeholder?: string;
   debounceMs?: number;
   className?: string;
+  /** Extra classes for the <input> (merged over the defaults). */
+  inputClassName?: string;
 }
 
 export function SearchInput({
@@ -16,6 +18,7 @@ export function SearchInput({
   placeholder = "Search...",
   debounceMs = 400,
   className,
+  inputClassName,
 }: SearchInputProps) {
   const [localValue, setLocalValue] = useState(value);
   const [syncedValue, setSyncedValue] = useState(value);
@@ -56,7 +59,10 @@ export function SearchInput({
         value={localValue}
         onChange={(e) => handleChange(e.target.value)}
         placeholder={placeholder}
-        className="w-full rounded-lg border border-gray-300 py-2 pl-9 pr-9 text-sm text-gray-900 placeholder:text-gray-400 outline-none transition-colors focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30"
+        className={cn(
+          "w-full rounded-lg border border-gray-300 py-2 pl-9 pr-9 text-sm text-gray-900 placeholder:text-gray-400 outline-none transition-colors focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30",
+          inputClassName,
+        )}
       />
       {localValue && (
         <button

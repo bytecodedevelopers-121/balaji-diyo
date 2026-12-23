@@ -48,3 +48,12 @@ export async function ensurePartnerRole(db: Db, b2bRole: B2BUserRole): Promise<{
     select: { id: true, name: true },
   });
 }
+
+/**
+ * Brings every built-in agency role's permission rows in line with PARTNER_ROLE_DEFS. Run at startup so a
+ * permission added in code reaches existing agency users: otherwise a role created before it was added keeps
+ * the old set, and e.g. an Agency Admin is refused the team, audit and finance pages.
+ */
+export async function syncBuiltInPartnerRoles(db: Db): Promise<void> {
+  for (const role of Object.keys(PARTNER_ROLE_DEFS) as B2BUserRole[]) await ensurePartnerRole(db, role);
+}

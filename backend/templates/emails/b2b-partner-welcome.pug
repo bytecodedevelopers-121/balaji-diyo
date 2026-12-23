@@ -1,0 +1,29 @@
+//- Sent to the first admin of an agency created by staff. Carries a one-time temporary password.
+extends layout
+
+block content
+  +heading('Your partner portal account is ready')
+  +paragraph
+    | Namaste #{firstName},
+  +paragraph
+    | An account for
+    strong  #{agencyName}
+    |  has been created on the
+    strong  #{brand.name}
+    |  partner portal. Sign in with the details below.
+  +details([
+    ['Agency', agencyName],
+    ['Login email', email],
+    ['Portal', loginUrl],
+  ])
+  +highlight('Temporary password', temporaryPassword)
+  +paragraph
+    | This password works only once and expires on
+    strong  #{expiresOn}
+    | . Right after you sign in you will be asked to choose your own password.
+  p(style="margin:0 0 18px;")
+    a(href=loginUrl style="display:inline-block;background:#e21e26;color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:6px;") Sign in to the portal
+  +paragraph
+    | For your security, never share this password. Our team will never ask you for it.
+  +paragraph
+    | If the password has expired or you were not expecting this email, please contact us.

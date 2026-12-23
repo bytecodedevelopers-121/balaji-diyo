@@ -54,14 +54,14 @@ async function ensureDemoPackage() {
 
 interface DemoPartner {
   code: string; legalName: string; tradeName: string; email: string; status: "ACTIVE" | "SUSPENDED";
-  wallet: string; creditLimit: string; verifiedKyc: boolean;
+  wallet: string; verifiedKyc: boolean;
   users: { email: string; first: string; last: string; role: B2BUserRole }[];
 }
 
 const partners: DemoPartner[] = [
   {
     code: "DEMO-ACTIVE", legalName: "Himalaya Travels Pvt. Ltd. (demo)", tradeName: "Himalaya Travels", email: "info@himalaya-travels.example",
-    status: "ACTIVE", wallet: "10000", creditLimit: "0", verifiedKyc: true,
+    status: "ACTIVE", wallet: "10000", verifiedKyc: true,
     users: [
       { email: "admin@himalaya-travels.example", first: "Asha", last: "Admin", role: "AGENCY_ADMIN" },
       { email: "agent@himalaya-travels.example", first: "Bikash", last: "Agent", role: "BOOKING_AGENT" },
@@ -71,13 +71,8 @@ const partners: DemoPartner[] = [
     ],
   },
   {
-    code: "DEMO-CREDIT", legalName: "Summit Credit Tours (demo)", tradeName: "Summit Credit Tours", email: "info@summit-credit.example",
-    status: "ACTIVE", wallet: "0", creditLimit: "3000", verifiedKyc: true, // credit-line partner: try the 80% alert
-    users: [{ email: "admin@summit-credit.example", first: "Sita", last: "Summit", role: "AGENCY_ADMIN" }],
-  },
-  {
     code: "DEMO-SUSPENDED", legalName: "Everest New Agency (demo)", tradeName: "Everest New Agency", email: "info@everest-new.example",
-    status: "SUSPENDED", wallet: "0", creditLimit: "0", verifiedKyc: false, // never verified: activating it needs a verified KYC document
+    status: "SUSPENDED", wallet: "0", verifiedKyc: false, // never verified: activating it needs a verified KYC document
     users: [{ email: "admin@everest-new.example", first: "Pema", last: "Suspended", role: "AGENCY_ADMIN" }],
   },
 ];
@@ -94,7 +89,7 @@ async function seedPartner(p: DemoPartner, passwordHash: string): Promise<boolea
     const partner = await tx.b2BPartner.create({
       data: {
         partnerCode: p.code, legalName: p.legalName, tradeName: p.tradeName, email: p.email, country: "Nepal", city: "Kathmandu",
-        taxOrRegNumber: `DEMO-${p.code}`, status: p.status, creditLimit: p.creditLimit,
+        taxOrRegNumber: `DEMO-${p.code}`, status: p.status,
         ...(p.status === "ACTIVE" ? { kycVerifiedAt: new Date() } : {}),
         kycDocuments: { create: { docType: "BUSINESS_REGISTRATION", fileUrl: docKey, fileName: "business-registration.pdf", isVerified: p.verifiedKyc, verifiedAt: p.verifiedKyc ? new Date() : null } },
       },
@@ -105,8 +100,8 @@ async function seedPartner(p: DemoPartner, passwordHash: string): Promise<boolea
     // Opening wallet balance goes through the ledger so the statement reconciles from day one.
     if (new Prisma.Decimal(p.wallet).gt(0)) {
       await tx.b2BLedgerEntry.create({ data: {
-        partnerId: partner.id, account: "WALLET", direction: "CREDIT", entryType: "ADJUSTMENT", amount: p.wallet, currency: "USD",
-        balanceAfter: p.wallet, creditUsedAfter: "0", description: "Demo opening balance",
+        partnerId: partner.id, direction: "CREDIT", entryType: "ADJUSTMENT", amount: p.wallet, currency: "USD",
+        balanceAfter: p.wallet, description: "Demo opening balance",
       } });
       await tx.b2BPartner.update({ where: { id: partner.id }, data: { walletBalance: p.wallet } });
     }
@@ -139,14 +134,11 @@ async function main() {
 
   for (const p of partners) console.log(`${(await seedPartner(p, hash)) ? "✅ created" : "↺ exists "} partner ${p.code}`);
 
-  // Contract + allotment for the main demo agency.
+  // Agency price + allotment for the main demo agency.
   const active = await prisma.b2BPartner.findUniqueOrThrow({ where: { partnerCode: "DEMO-ACTIVE" } });
-  if ((await prisma.b2BPartnerContract.count({ where: { partnerId: active.id, packageId: pkg.id } })) === 0) {
-    await prisma.b2BPartnerContract.create({ data: {
-      partnerId: active.id, packageId: pkg.id, rateType: "NET", netUnitPrice: "700",
-      validFrom: new Date(Date.now() - DAY), validTo: new Date(Date.now() + 365 * DAY), minPax: 1, maxPax: 8, cutoffHours: 48,
-    } });
-    console.log("✅ created contract (NET 700/pax)");
+  if (!(await prisma.b2BPartnerPackagePrice.findUnique({ where: { partnerId_packageId: { partnerId: active.id, packageId: pkg.id } } }))) {
+    await prisma.b2BPartnerPackagePrice.create({ data: { partnerId: active.id, packageId: pkg.id, priceUsd: "700" } });
+    console.log("✅ created agency price (USD 700/pax)");
   }
   if (!(await prisma.b2BInventoryAllotment.findUnique({ where: { partnerId_departureId: { partnerId: active.id, departureId: "demo-dep-capped" } } }))) {
     await prisma.b2BInventoryAllotment.create({ data: { partnerId: active.id, departureId: "demo-dep-capped", allocatedSeats: 4, releaseBeforeHours: 72 } });

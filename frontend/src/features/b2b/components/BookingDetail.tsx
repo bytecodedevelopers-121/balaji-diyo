@@ -1,14 +1,15 @@
 "use client";
 
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
-import { portal, useAction, useQuery } from "../lib/api";
-import { PROOF_STATUS, formatDate, formatMoney } from "../lib/format";
+import { errorMessage, portal, useAction, useQuery } from "../lib/api";
+import { formatDate, formatMoney, bookingCurrency } from "../lib/format";
 import { BookingStatusBadge, PaymentStatusBadge } from "./badges";
-import { SubmitProofModal } from "./PaymentProofs";
 import { TravellerPanel } from "./TravellerPanel";
-import { Pencil, XCircle } from "lucide-react";
-import { Alert, Badge, Btn, Card, Centered, Input, Modal, PageHeader, RowActions, Select, Spinner, Textarea } from "./ui";
+import { Banknote, Pencil, Wallet as WalletIcon, XCircle } from "lucide-react";
+import { BalanceSummary, LinkBtn, PaymentHistory, SubmitProofModal, bookingBalance, fromCents } from "./PaymentProofs";
+import { Alert, Badge, Btn, Card, Centered, Input, Modal, PageHeader, Panel, RowActions, Select, Spinner, Textarea } from "./ui";
 import { CancelBookingDialog } from "./CancelBookingDialog";
 import { isOpenBooking } from "../lib/booking-rules";
 import { useCan } from "./session";
@@ -19,85 +20,73 @@ function Row({ label, value, strong }: { label: string; value: string; strong?: 
   return <div className="flex justify-between gap-4 py-1 text-sm"><dt className="text-neutral-600">{label}</dt><dd className={strong ? "font-semibold text-neutral-900" : "text-neutral-900"}>{value}</dd></div>;
 }
 
-const OPEN_STATUSES = ["CONFIRMED", "AMENDMENT_REQUESTED"];
-const SOURCE: Record<string, string> = { WALLET: "Wallet", CREDIT: "Credit line", MANUAL: "Bank transfer" };
+// Statuses that still owe their unpaid balance (a trip can finish before it is paid for).
+const DUE_STATUSES = ["CONFIRMED", "AMENDMENT_REQUESTED", "COMPLETED"];
 
-function PayModal({ booking, onClose, onDone }: { booking: B2BBooking; onClose: () => void; onDone: () => void }) {
-  const wallet = useQuery<{ walletBalance: string; creditAvailable: string; creditEnabled: boolean }>("pay-wallet", () => portal.get("wallet/summary"));
-  const [amount, setAmount] = useState(String(Number(booking.outstanding)));
-  const [formError, setFormError] = useState<string | null>(null);
-  const pay = useAction((body: Record<string, unknown>) => portal.send<B2BBooking>("POST", `bookings/${booking.id}/pay`, body), { success: "Payment recorded" });
-  const w = wallet.data;
-
-  const submit = async () => {
-    setFormError(null);
-    const n = Number(amount);
-    if (!(n > 0)) return setFormError("Enter the amount to pay.");
-    if (n > Number(booking.outstanding)) return setFormError(`Only ${formatMoney(booking.outstanding)} is still due.`);
-    if (await pay.run({ amount: n, fundingMethod: "WALLET" })) { onDone(); onClose(); }
-  };
-  return (
-    <Modal open onClose={onClose} title={`Pay ${booking.reference}`} footer={<div className="flex justify-end gap-2"><Btn variant="secondary" onClick={onClose}>Cancel</Btn><Btn onClick={submit} loading={pay.pending}>Pay now</Btn></div>}>
-      <div className="space-y-3">
-        {(formError ?? pay.error) && <Alert variant="error">{formError ?? pay.error}</Alert>}
-        <Input label="Amount (USD)" type="number" min={0.01} step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} hint={`Still due: ${formatMoney(booking.outstanding)}`} />
-        {w && <p className="text-xs text-neutral-500">Paid from your wallet · balance {formatMoney(w.walletBalance)}</p>}
-      </div>
-    </Modal>
-  );
-}
-
-/** Where the money stands on a booking: what is due and when, every payment and receipt, and how to pay. */
-function PaymentsCard({ b, canPay, onChanged }: { b: B2BBooking; canPay: boolean; onChanged: () => void }) {
+/** Where the money stands on a booking: balance, every installment and receipt, and paying the rest by transfer. */
+function PaymentsCard({ b, canPay, onPaid }: { b: B2BBooking; canPay: boolean; onPaid: () => void }) {
   const [paying, setPaying] = useState(false);
-  const [proofOpen, setProofOpen] = useState(false);
-  const owed = Number(b.outstanding) > 0 && OPEN_STATUSES.includes(b.b2bStatus);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const cur = bookingCurrency(b);
+  const balance = bookingBalance(b, b.outstanding);
+  const owed = balance.outstanding > 0 && DUE_STATUSES.includes(b.b2bStatus);
+  const canSubmit = canPay && owed && balance.payable > 0;
+
   return (
-    <Card>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-semibold text-neutral-900">Payments</h2>
-        <PaymentStatusBadge status={b.paymentStatus} />
+    <Panel
+      title="Payments"
+      description={owed ? "Pay in one go or in installments. Each transfer is credited once our finance team verifies the receipt." : undefined}
+      action={
+        <div className="flex items-center gap-2">
+          <PaymentStatusBadge status={b.paymentStatus} />
+          {canSubmit && <Btn size="sm" onClick={() => setPaying(true)}><Banknote className="size-4" aria-hidden="true" />{balance.paid > 0 || balance.pending > 0 ? "Pay next installment" : "Pay this booking"}</Btn>}
+        </div>
+      }
+    >
+      <div className="space-y-5">
+        {b.b2bStatus === "PENDING_APPROVAL" || b.b2bStatus === "CHANGES_REQUESTED"
+          ? <Alert variant="info">Payment opens once our team approves this booking. Nothing has been charged yet.</Alert>
+          : <BalanceSummary b={balance} cur={cur} amountCents={0} />}
+
+        {owed && balance.payable === 0 && (
+          <Alert variant="warning" title="Receipts under verification">
+            The {formatMoney(fromCents(balance.pending), cur)} you submitted covers the remaining balance. We&apos;ll update this booking as soon as finance verifies it.
+          </Alert>
+        )}
+        {canPay && owed && balance.payable > 0 && (
+          <div className="rounded-xl border border-neutral-200 p-4">
+            <div className="flex items-start gap-3">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-neutral-600"><WalletIcon className="size-4" aria-hidden="true" /></span>
+              <div className="text-sm">
+                <p className="font-medium text-neutral-900">{formatMoney(fromCents(balance.payable), cur)} left to pay</p>
+                <p className="text-neutral-500">Transfer any amount and upload the receipt, or <Link href="/b2b/wallet" className="font-medium text-neutral-900 underline">top up your wallet</Link> — wallet funds pay off dues automatically, soonest departure first.</p>
+              </div>
+            </div>
+          </div>
+        )}
+        {fileError && <Alert variant="error" onClose={() => setFileError(null)}>{fileError}</Alert>}
+
+        <PaymentHistory
+          detail={b}
+          cur={cur}
+          title="Payment history"
+          empty={DUE_STATUSES.includes(b.b2bStatus) ? "No payments yet." : undefined}
+          action={(r) => r.kind === "payment"
+            ? <LinkBtn href={`/b2b/bookings/${b.id}/documents/receipt?payment=${encodeURIComponent(r.receiptNo)}`}>Download receipt</LinkBtn>
+            : <LinkBtn onClick={() => void portal.openFile(`payments/proofs/${r.id}/receipt`).catch((e) => setFileError(errorMessage(e)))}>View uploaded slip</LinkBtn>}
+        />
       </div>
-      <dl className="grid gap-x-8 sm:grid-cols-2">
-        <Row label="Total (net payable)" value={formatMoney(b.netPayable ?? 0)} strong />
-        <Row label="Paid (verified)" value={formatMoney(b.amountPaid)} />
-        <Row label="Balance due" value={formatMoney(b.outstanding)} strong />
-      </dl>
-      {canPay && owed && (
-        <div className="mt-4 flex flex-wrap gap-2">
-          <Btn onClick={() => setPaying(true)}>Pay from wallet / credit</Btn>
-          <Btn variant="outline" onClick={() => setProofOpen(true)}>I paid by transfer</Btn>
-        </div>
+
+      {paying && (
+        <SubmitProofModal
+          open
+          booking={{ id: b.id, reference: b.reference, outstanding: b.outstanding, currency: b.currency }}
+          detail={b}
+          onClose={() => setPaying(false)}
+          onDone={onPaid}
+        />
       )}
-      {(b.payments?.length ?? 0) > 0 && (
-        <div className="mt-4 overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead><tr className="text-xs uppercase tracking-wide text-neutral-500"><th className="py-1.5 pr-3">Date</th><th className="pr-3">Receipt</th><th className="pr-3">Via</th><th className="text-right">Amount</th></tr></thead>
-            <tbody className="divide-y divide-neutral-100">
-              {b.payments?.map((p) => (
-                <tr key={p.id}><td className="py-1.5 pr-3 text-neutral-600">{formatDate(p.createdAt)}</td><td className="pr-3 font-mono text-xs">{p.receiptNo}</td><td className="pr-3">{SOURCE[p.source]}{p.direction === "OUT" ? " · refund" : ""}</td>
-                  <td className={`text-right font-medium ${p.direction === "OUT" ? "text-purple-700" : "text-neutral-900"}`}>{p.direction === "OUT" ? "−" : "+"}{formatMoney(p.amount, p.currency)}</td></tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {(b.proofs?.length ?? 0) > 0 && (
-        <div className="mt-4">
-          <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-neutral-500">Transfer receipts</h3>
-          <ul className="divide-y divide-neutral-100 text-sm">
-            {b.proofs?.map((p) => (
-              <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
-                <span><span className="font-mono text-xs">{p.referenceNo}</span> · {formatMoney(p.amount, p.currency)} · {formatDate(p.createdAt)}{p.reviewNote ? ` · ${p.reviewNote}` : ""}</span>
-                <Badge label={PROOF_STATUS[p.status].label} color={PROOF_STATUS[p.status].color} />
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {paying && <PayModal booking={b} onClose={() => setPaying(false)} onDone={onChanged} />}
-      <SubmitProofModal open={proofOpen} onClose={() => setProofOpen(false)} onDone={onChanged} booking={{ id: b.id, reference: b.reference, outstanding: b.outstanding }} />
-    </Card>
+    </Panel>
   );
 }
 
@@ -131,7 +120,7 @@ function AmendModal({ booking, onClose, onDone }: { booking: B2BBooking; onClose
     <Modal open onClose={onClose} title="Request an amendment" wide footer={<div className="flex justify-end gap-2"><Btn variant="secondary" onClick={onClose}>Cancel</Btn><Btn onClick={submit} loading={amend.pending}>Submit request</Btn></div>}>
       <div className="space-y-3">
         {(formError ?? amend.error) && <Alert variant="error">{formError ?? amend.error}</Alert>}
-        <Alert variant="info">Changes are reviewed by our team. If the price changes, the difference is charged to (or refunded to) your wallet or credit line when approved.</Alert>
+        <Alert variant="info">Changes are reviewed by our team. If the price changes, the difference is charged to (or refunded to) your wallet when approved; anything the wallet cannot cover is added to the amount due.</Alert>
         <Textarea label="Reason" required rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
         <div className="grid gap-3 sm:grid-cols-2">
           <Input label="Travellers" type="number" min={1} value={pax} onChange={(e) => setPax(e.target.value)} />
@@ -148,7 +137,8 @@ export function BookingDetail() {
   const { id } = useParams<{ id: string }>();
   const canAct = useCan("update:portal_booking");
   const canTravellers = useCan("create:portal_traveller");
-  const canPay = useCan("update:portal_finance");
+  // Same permission the receipt upload endpoint requires.
+  const canPay = useCan("create:portal_finance");
   const { data, error, loading, reload } = useQuery<AnyB2BBooking>(`booking:${id}`, () => portal.get(`bookings/${id}`));
   const [showCancel, setShowCancel] = useState(false);
   const [showAmend, setShowAmend] = useState(false);
@@ -160,6 +150,7 @@ export function BookingDetail() {
   if (loading) return <Centered><Spinner /></Centered>;
   if (error || !data) return <Alert variant="error">{error ?? "Booking not found."}</Alert>;
   const b = data;
+  const cur = bookingCurrency(b);
   const cancelModal = <CancelBookingDialog booking={b} open={showCancel} onClose={() => setShowCancel(false)} onDone={(r) => { setCancellation(r.cancellation); reload(); }} />;
 
   if (b.kind === "CUSTOM") {
@@ -171,7 +162,7 @@ export function BookingDetail() {
             <Row label="Package" value={b.package.title} />
             <Row label="Dates" value={`${formatDate(b.startDate)}${b.endDate ? ` – ${formatDate(b.endDate)}` : ""}`} />
             <Row label="Travellers" value={String(b.numberOfTraveller)} />
-            {b.netPayable && <Row label="Agreed net price" value={formatMoney(b.netPayable)} strong />}
+            {b.netPayable && <Row label="Agreed net price" value={formatMoney(b.netPayable, cur)} strong />}
           </dl>
           {b.specialRequirement && <p className="mt-3 text-sm text-neutral-700">Request: {b.specialRequirement}</p>}
           {b.b2bStatusReason && <div className="mt-3"><Alert variant="info" title="Note from our team">{b.b2bStatusReason}</Alert></div>}
@@ -216,7 +207,7 @@ export function BookingDetail() {
       {b.b2bStatus === "PENDING_APPROVAL" && <Alert variant="info" title="Awaiting approval">Nothing has been charged yet. You&apos;ll be charged when our team approves this request.</Alert>}
       {pendingAmendment && <Alert variant="warning" title="Amendment pending">Requested {formatDate(pendingAmendment.createdAt)}: {pendingAmendment.reason ?? ""}</Alert>}
       {b.b2bStatus === "CANCELLED" && <Alert variant="error" title="Cancelled">{b.b2bStatusReason && b.b2bStatusReason !== "Cancelled" ? b.b2bStatusReason : "This booking was cancelled."}</Alert>}
-      {cancellation && <Alert variant="success" title="Cancellation settled">Paid {formatMoney(cancellation.amountPaid)} · penalty {formatMoney(cancellation.penalty)}{cancellation.penaltyPct !== null ? ` (${cancellation.penaltyPct}%)` : ""} · refunded {formatMoney(cancellation.refund)} (wallet {formatMoney(cancellation.refundedToWallet)}, credit {formatMoney(cancellation.refundedToCredit)})</Alert>}
+      {cancellation && <Alert variant="success" title="Cancellation settled">Paid {formatMoney(cancellation.amountPaid, cur)} · penalty {formatMoney(cancellation.penalty, cur)}{cancellation.penaltyPct !== null ? ` (${cancellation.penaltyPct}%)` : ""} · refunded {formatMoney(cancellation.refund, cur)} to your wallet</Alert>}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
@@ -229,16 +220,18 @@ export function BookingDetail() {
         <Card>
           <h2 className="mb-2 font-semibold text-neutral-900">Pricing</h2>
           <dl className="divide-y divide-neutral-100">
-            <Row label="Client price" value={formatMoney(b.totalPrice)} /><Row label="Your markup" value={formatMoney(b.agentMarkup ?? 0)} /><Row label="Commission" value={formatMoney(b.commissionAmount ?? 0)} />
-            <Row label="Net payable" value={formatMoney(b.netPayable ?? 0)} strong />
-            {s && <Row label="Paid from wallet / credit" value={`${formatMoney(s.walletPaid)} / ${formatMoney(s.creditDrawn)}`} />}
-            {s && Number(s.refunded) > 0 && <Row label="Refunded" value={formatMoney(s.refunded)} />}
+            {/* Markup and commission only exist on bookings made before they were removed. */}
+            {Number(b.agentMarkup ?? 0) > 0 && <><Row label="Client price" value={formatMoney(b.totalPrice, cur)} /><Row label="Your markup" value={formatMoney(b.agentMarkup ?? 0, cur)} /></>}
+            {Number(b.commissionAmount ?? 0) > 0 && <Row label="Commission" value={formatMoney(b.commissionAmount ?? 0, cur)} />}
+            <Row label="Net payable" value={formatMoney(b.netPayable ?? 0, cur)} strong />
+            {s && <Row label="Paid from wallet" value={formatMoney(s.walletPaid, cur)} />}
+            {s && Number(s.refunded) > 0 && <Row label="Refunded" value={formatMoney(s.refunded, cur)} />}
           </dl>
-          {b.invoice && <p className="mt-3 text-xs text-neutral-500">Invoice {b.invoice.transactionCode} · {formatMoney(b.invoice.invoiceAmount)} · {b.invoice.invoiceStatus === 1 ? "paid" : "unpaid"}{b.invoice.invoiceNote ? ` · ${b.invoice.invoiceNote}` : ""}</p>}
+          {b.invoice && <p className="mt-3 text-xs text-neutral-500">Invoice {b.invoice.transactionCode} · {formatMoney(b.invoice.invoiceAmount, cur)} · {b.invoice.invoiceStatus === 1 ? "paid" : "unpaid"}{b.invoice.invoiceNote ? ` · ${b.invoice.invoiceNote}` : ""}</p>}
         </Card>
       </div>
 
-      <PaymentsCard b={b} canPay={canPay} onChanged={reload} />
+      <PaymentsCard b={b} canPay={canPay} onPaid={reload} />
 
       {["CONFIRMED", "AMENDMENT_REQUESTED", "COMPLETED"].includes(b.b2bStatus) && (
         <Card>
@@ -248,7 +241,7 @@ export function BookingDetail() {
             <a className="rounded-lg border border-neutral-300 px-3 py-1.5 font-medium hover:bg-neutral-50" href={`/b2b/bookings/${b.id}/documents/invoice`} target="_blank" rel="noreferrer">Invoice</a>
             {b.paymentStatus === "PAID" && ["CONFIRMED", "COMPLETED"].includes(b.b2bStatus) && <a className="rounded-lg border border-neutral-300 px-3 py-1.5 font-medium hover:bg-neutral-50" href={`/b2b/bookings/${b.id}/documents/voucher`} target="_blank" rel="noreferrer">Travel voucher</a>}
           </div>
-          {(b.payments ?? []).length > 0 && <p className="mt-3 text-xs text-neutral-500">Receipts: {(b.payments ?? []).map((x, i) => <span key={x.id}>{i > 0 && " · "}<a className="text-(--b2b-accent) hover:underline" href={`/b2b/bookings/${b.id}/documents/receipt?payment=${x.receiptNo}`} target="_blank" rel="noreferrer">{x.receiptNo}</a></span>)}</p>}
+          {(b.payments ?? []).length > 0 && <p className="mt-3 text-xs text-neutral-500">Payment receipts are in the Payments section above.</p>}
         </Card>
       )}
 
@@ -260,7 +253,7 @@ export function BookingDetail() {
           <ul className="divide-y divide-neutral-100 text-sm">
             {b.amendments.map((a) => (
               <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-2"><span>{formatDate(a.createdAt)} · {a.reason}</span>
-                <span className="flex items-center gap-2">{a.priceDelta !== null && <span className="text-neutral-600">{Number(a.priceDelta) >= 0 ? "+" : "−"}{formatMoney(Math.abs(Number(a.priceDelta)))}</span>}<Badge label={a.status.toLowerCase()} color={a.status === "APPROVED" ? "green" : a.status === "REJECTED" ? "red" : "yellow"} /></span></li>
+                <span className="flex items-center gap-2">{a.priceDelta !== null && <span className="text-neutral-600">{Number(a.priceDelta) >= 0 ? "+" : "−"}{formatMoney(Math.abs(Number(a.priceDelta)), cur)}</span>}<Badge label={a.status.toLowerCase()} color={a.status === "APPROVED" ? "green" : a.status === "REJECTED" ? "red" : "yellow"} /></span></li>
             ))}
           </ul>
         </Card>

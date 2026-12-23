@@ -30,7 +30,12 @@ export const useCreateDeparturesBulk = (packageId: string) => {
 export const useUpdateDeparture = (packageId: string) => {
   const qc = useQueryClient();
   return useSafeMutation({
-    mutationFn: ({ id, data }: { id: string; data: UpdateDepartureDto }) => departureService.update(id, data),
+    // Seats go through the capacity endpoint (validated against bookings and allotments) before the other fields,
+    // so a rejected seat count saves nothing.
+    mutationFn: async ({ id, data, totalSeats }: { id: string; data: UpdateDepartureDto; totalSeats?: number | null }) => {
+      if (totalSeats !== undefined) await departureService.setCapacity(id, totalSeats);
+      return departureService.update(id, data);
+    },
     onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.departures.list(packageId) }),
   });
 };

@@ -24,5 +24,9 @@ export const departureService = {
   update: (id: string, data: UpdateDepartureDto) =>
     api.patch<ApiResponse<Departure>>(`/departures/${id}`, data).then((r) => r.data),
 
+  /** B2B seat capacity. Checked server-side against seats already booked and reserved by agency allotments. */
+  setCapacity: (id: string, totalSeats: number | null) =>
+    api.patch<ApiResponse<Departure>>(`/admin/departures/${id}/capacity`, { totalSeats }).then((r) => r.data),
+
   remove: (id: string) => api.delete<ApiResponse<null>>(`/departures/${id}`).then((r) => r.data),
 };

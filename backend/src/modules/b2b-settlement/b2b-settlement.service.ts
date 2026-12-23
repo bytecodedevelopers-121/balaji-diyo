@@ -6,7 +6,6 @@ import { buildAuditEntry } from '../b2b-common/b2b-audit';
 import { Dec, ZERO, round2 } from '../b2b-common/b2b-money';
 import { B2BFinanceRepository } from '../b2b-finance/b2b-finance.repository';
 import { B2BLedgerService } from '../b2b-ledger/b2b-ledger.service';
-import { availableCredit } from '../b2b-ledger/credit.policy';
 import { B2BSettlementRepository } from './b2b-settlement.repository';
 import type { Period, RecordSettlementDtoType } from './dto';
 
@@ -62,19 +61,15 @@ export class B2BSettlementService {
 
     // Ledger movements in the period.
     let walletNet = ZERO;
-    let creditNet = ZERO;
     const byType = ledgerGroups.map((g) => {
       const amount = dec(g._sum.amount);
-      const signed = g.direction === 'CREDIT' ? amount : amount.negated();
-      if (g.account === 'WALLET') walletNet = walletNet.plus(signed); else creditNet = creditNet.minus(signed); // credit account: DEBIT raises creditUsed
-      return { entryType: g.entryType, account: g.account, direction: g.direction, count: g._count._all, amount };
+      walletNet = walletNet.plus(g.direction === 'CREDIT' ? amount : amount.negated());
+      return { entryType: g.entryType, direction: g.direction, count: g._count._all, amount };
     });
     const sum = (types: string[], dir?: 'DEBIT' | 'CREDIT') => byType.filter((r) => types.includes(r.entryType) && (!dir || r.direction === dir)).reduce((a, r) => a.plus(r.amount), ZERO);
 
     const openingWallet = dec(opening?.balanceAfter);
-    const openingCredit = dec(opening?.creditUsedAfter);
     const closingWallet = dec(closing?.balanceAfter);
-    const closingCredit = dec(closing?.creditUsedAfter);
 
     return {
       period: { from, to },
@@ -92,20 +87,19 @@ export class B2BSettlementService {
       ledger: {
         byType,
         topUps: sum(['WALLET_TOPUP'], 'CREDIT'),
-        bookingDebits: sum(['BOOKING_DEBIT', 'CREDIT_LINE_DRAW'], 'DEBIT'),
+        bookingDebits: sum(['BOOKING_DEBIT'], 'DEBIT'),
         refunds: sum(['REFUND_CREDIT'], 'CREDIT'),
-        repayments: sum(['CREDIT_LINE_REPAYMENT'], 'CREDIT'),
         commissionPayouts: sum(['COMMISSION_CREDIT'], 'CREDIT'),
         adjustmentsNet: sum(['ADJUSTMENT'], 'CREDIT').minus(sum(['ADJUSTMENT'], 'DEBIT')),
         cancellationPenaltiesRetained: penaltiesRetained,
       },
       position: {
-        opening: { wallet: openingWallet, creditUsed: openingCredit },
-        closing: { wallet: closingWallet, creditUsed: closingCredit },
-        movement: { wallet: walletNet, creditUsed: creditNet },
-        // The statement is only trustworthy if opening + movement == closing for both balances.
-        reconciles: openingWallet.plus(walletNet).equals(closingWallet) && openingCredit.plus(creditNet).equals(closingCredit),
-        current: { wallet: partner.walletBalance, creditLimit: partner.creditLimit, creditUsed: partner.creditUsed, creditAvailable: availableCredit(partner) },
+        opening: { wallet: openingWallet },
+        closing: { wallet: closingWallet },
+        movement: { wallet: walletNet },
+        // The statement is only trustworthy if opening + movement == closing.
+        reconciles: openingWallet.plus(walletNet).equals(closingWallet),
+        current: { wallet: partner.walletBalance },
       },
     };
   }
@@ -116,9 +110,9 @@ export class B2BSettlementService {
     if (!partner) throw new ApiError(404, 'Partner not found');
     const rows = await this.repository.ledgerRows(partnerId, period.from, period.to, EXPORT_LIMIT + 1);
     const truncated = rows.length > EXPORT_LIMIT;
-    const header = ['date_utc', 'entry_id', 'type', 'account', 'direction', 'amount', 'currency', 'wallet_balance_after', 'credit_used_after', 'reference_type', 'reference_id', 'description'];
+    const header = ['date_utc', 'entry_id', 'type', 'direction', 'amount', 'currency', 'wallet_balance_after', 'reference_type', 'reference_id', 'description'];
     const lines = rows.slice(0, EXPORT_LIMIT).map((r) =>
-      [r.createdAt.toISOString(), r.id, r.entryType, r.account, r.direction, r.amount.toString(), r.currency, r.balanceAfter.toString(), r.creditUsedAfter.toString(), r.referenceType, r.referenceId, r.description].map(csvCell).join(','),
+      [r.createdAt.toISOString(), r.id, r.entryType, r.direction, r.amount.toString(), r.currency, r.balanceAfter.toString(), r.referenceType, r.referenceId, r.description].map(csvCell).join(','),
     );
     return { csv: [header.join(','), ...lines].join('\r\n') + '\r\n', truncated };
   }
@@ -131,15 +125,15 @@ export class B2BSettlementService {
       const mine = grouped.filter((g) => g.partnerId === p.id);
       const sum = (types: string[]) => mine.filter((g) => types.includes(g.entryType)).reduce((a, g) => a.plus(dec(g._sum.amount)), ZERO);
       return {
-        ...p, creditAvailable: availableCredit(p),
-        period: { topUps: sum(['WALLET_TOPUP']), bookingDebits: sum(['BOOKING_DEBIT', 'CREDIT_LINE_DRAW']), refunds: sum(['REFUND_CREDIT']), repayments: sum(['CREDIT_LINE_REPAYMENT']), commissionPayouts: sum(['COMMISSION_CREDIT']) },
+        ...p,
+        period: { topUps: sum(['WALLET_TOPUP']), bookingDebits: sum(['BOOKING_DEBIT']), refunds: sum(['REFUND_CREDIT']), commissionPayouts: sum(['COMMISSION_CREDIT']) },
       };
     });
     return PaginationDto.create({ items, page: pagination.page, perPage: pagination.perPage, total });
   }
 
   /**
-   * Records a repayment / commission payout / adjustment as one immutable ledger entry. A supplied
+   * Records a commission payout / adjustment as one immutable ledger entry. A supplied
    * `settlementRef` is a idempotency key: re-sending the same request returns the original result.
    */
   async record(adminId: string, partnerId: string, dto: RecordSettlementDtoType, period: Period) {
@@ -148,11 +142,9 @@ export class B2BSettlementService {
       if (!partner) throw new ApiError(404, 'Partner not found');
       const base = dto.settlementRef ? { referenceType: 'SETTLEMENT' as const, referenceId: dto.settlementRef } : {};
       const res = await this.ledger.post(tx, partner, {
-        ...(dto.kind === 'CREDIT_LINE_REPAYMENT'
-          ? { account: 'CREDIT' as const, direction: 'CREDIT' as const, entryType: 'CREDIT_LINE_REPAYMENT' as const, description: dto.description ?? 'Credit line repayment' }
-          : dto.kind === 'COMMISSION_CREDIT'
-            ? { account: 'WALLET' as const, direction: 'CREDIT' as const, entryType: 'COMMISSION_CREDIT' as const, description: dto.description }
-            : { account: dto.account, direction: dto.direction, entryType: 'ADJUSTMENT' as const, description: dto.description }),
+        ...(dto.kind === 'COMMISSION_CREDIT'
+          ? { direction: 'CREDIT' as const, entryType: 'COMMISSION_CREDIT' as const, description: dto.description }
+          : { direction: dto.direction, entryType: 'ADJUSTMENT' as const, description: dto.description }),
         amount: dto.amount, createdById: adminId, ...base,
       });
       if (!res.replayed) {
@@ -161,9 +153,8 @@ export class B2BSettlementService {
           data: { kind: dto.kind, amount: dto.amount.toString(), ledgerEntryId: res.entryId, settlementRef: dto.settlementRef ?? null },
         }));
       }
-      return { replayed: res.replayed, entryId: res.entryId, alerts: res.alert ? [res.alert] : [] };
+      return { replayed: res.replayed, entryId: res.entryId };
     });
-    await this.ledger.deliverCreditAlerts(out.alerts);
     return { replayed: out.replayed, ledgerEntryId: out.entryId, summary: await this.summary(partnerId, period) };
   }
 }

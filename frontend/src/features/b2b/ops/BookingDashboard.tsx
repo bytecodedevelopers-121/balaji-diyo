@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { CalendarDays, RotateCcw, Users } from "lucide-react";
 import { staff, useQuery, type Page } from "../lib/api";
-import { formatDate, formatMoney } from "../lib/format";
+import { formatDate, formatMoney, bookingCurrency } from "../lib/format";
 import { Alert, Badge, Btn, Card, DataTable, Input, PageHeader, Pager, Select, type Column } from "../components/ui";
 import { BookingStatusBadge } from "../components/badges";
 import type { BookingStatus } from "../types";
@@ -13,7 +13,7 @@ import { Needs, PackageSelect, PartnerSelect, qkey, usePage } from "./common";
 interface AgencyRow { id: string; partnerCode: string; legalName: string; tradeName: string | null; country: string; city: string | null; nextTravelDate: string; bookingCount: number; travellerCount: number }
 interface BookingRow {
   kind: "BOOKING" | "CUSTOM"; id: string; reference: string; startDate: string; endDate: string | null; pax: number; status: BookingStatus;
-  netPayable: string | null; leadClient: string | null; package: { id: string; title: string; destination: { id: string; title: string } } | null;
+  netPayable: string | null; currency: string; leadClient: string | null; package: { id: string; title: string; destination: { id: string; title: string } } | null;
 }
 interface AgencyBookings extends Page<BookingRow> { partner: { id: string; partnerCode: string; legalName: string } }
 
@@ -58,7 +58,7 @@ function Inner() {
     { key: "pkg", header: "Package", render: (b) => <div className="min-w-[12rem]"><p className="text-neutral-900">{b.package?.title ?? "—"}</p><p className="text-xs text-neutral-500">{b.package?.destination.title}</p></div> },
     { key: "dates", header: "Travel", render: (b) => <div className="whitespace-nowrap"><p className="inline-flex items-center gap-1"><CalendarDays className="size-3.5" aria-hidden="true" />{formatDate(b.startDate)}{b.endDate ? ` – ${formatDate(b.endDate)}` : ""}</p><p className="text-xs text-neutral-500">{when(b.startDate)}</p></div> },
     { key: "clients", header: "Clients", render: (b) => <div><p className="inline-flex items-center gap-1"><Users className="size-3.5" aria-hidden="true" />{b.pax}</p><p className="text-xs text-neutral-500">{b.leadClient ?? "—"}</p></div> },
-    { key: "amount", header: "Amount", render: (b) => (b.netPayable ? formatMoney(b.netPayable) : <span className="text-neutral-400">To be agreed</span>) },
+    { key: "amount", header: "Amount", render: (b) => (b.netPayable ? formatMoney(b.netPayable, bookingCurrency(b)) : <span className="text-neutral-400">To be agreed</span>) },
     { key: "status", header: "Status", render: (b) => <BookingStatusBadge status={b.status} /> },
   ];
 

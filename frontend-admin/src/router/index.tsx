@@ -75,6 +75,7 @@ const RedirectsPage = lazy(() => import("@/pages/content/redirects/RedirectsPage
 const B2BPartnersPage = lazy(() => import("@/pages/admin/b2b/B2BPartnersPage"));
 const B2BPartnerCreatePage = lazy(() => import("@/pages/admin/b2b/B2BPartnerCreatePage"));
 const B2BPartnerDetailPage = lazy(() => import("@/pages/admin/b2b/B2BPartnerDetailPage"));
+const B2BWalletsPage = lazy(() => import("@/pages/admin/b2b/B2BWalletsPage"));
 const ActivityLogsPage = lazy(() => import("@/pages/content/activity-logs/ActivityLogsPage"));
 
 // add more as you build them
@@ -315,6 +316,10 @@ export const router = createBrowserRouter([
                   { path: "b2b/partners/new", element: withSuspense(<B2BPartnerCreatePage />) },
                   { path: "b2b/partners/:id", element: withSuspense(<B2BPartnerDetailPage />) },
                 ],
+              },
+              {
+                element: <PermissionRoute permission="read:b2b_finance" />,
+                children: [{ path: "b2b/wallets", element: withSuspense(<B2BWalletsPage />) }],
               },
             ],
           },

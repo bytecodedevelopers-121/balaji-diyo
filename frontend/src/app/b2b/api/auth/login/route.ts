@@ -22,7 +22,10 @@ export async function POST(request: Request) {
     cache: "no-store",
   });
   const body = (await login.json().catch(() => ({}))) as Envelope<{ accessToken?: string }>;
-  if (!login.ok || !body.data?.accessToken) return fail(login.status === 429 ? 429 : 401, login.status === 429 ? "Too many attempts, please try again later" : "Invalid email or password");
+  if (login.status === 429) return fail(429, "Too many attempts, please try again later");
+  // The only credential-specific message passed through: the password was right but the temporary one has expired.
+  if (login.status === 401 && body.message?.startsWith("Your temporary password has expired")) return fail(401, body.message);
+  if (!login.ok || !body.data?.accessToken) return fail(401, "Invalid email or password");
 
   const accessToken = body.data.accessToken;
   const refreshToken = readRefreshToken(login);

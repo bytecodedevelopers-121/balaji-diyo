@@ -1,7 +1,5 @@
 import { z } from 'zod';
 import { Dec } from './b2b-money';
-import type { ContractData, DateRange } from '../b2b-pricing/pricing.types';
-import type { Prisma } from '@prisma/client';
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -23,25 +21,3 @@ export const moneyInput = z
   .transform((v) => String(v).trim())
   .refine((s) => /^\d{1,10}(\.\d{1,2})?$/.test(s), 'Must be a non-negative amount with at most 2 decimals')
   .transform((s) => new Dec(s));
-
-export const percentInput = z
-  .union([z.number(), z.string()])
-  .transform((v) => String(v).trim())
-  .refine((s) => /^\d{1,3}(\.\d{1,2})?$/.test(s) && Number(s) <= 100, 'Must be between 0 and 100 with at most 2 decimals')
-  .transform((s) => new Dec(s));
-
-export const blackoutSchema = z
-  .array(z.object({ start: dayString, end: dayString }).refine((r) => r.start <= r.end, 'start must be on or before end'))
-  .max(100);
-
-export const toContractData = (c: {
-  id: string; rateType: ContractData['rateType']; netUnitPrice: Dec | null; commissionPct: Dec | null;
-  validFrom: Date; validTo: Date; blackoutDates: Prisma.JsonValue | null; minPax: number | null; maxPax: number | null; cutoffHours: number;
-}): ContractData => {
-  const parsed = blackoutSchema.safeParse(c.blackoutDates ?? []);
-  const blackoutDates: DateRange[] = parsed.success ? parsed.data : [];
-  return {
-    id: c.id, rateType: c.rateType, netUnitPrice: c.netUnitPrice, commissionPct: c.commissionPct,
-    validFrom: c.validFrom, validTo: c.validTo, blackoutDates, minPax: c.minPax, maxPax: c.maxPax, cutoffHours: c.cutoffHours,
-  };
-};

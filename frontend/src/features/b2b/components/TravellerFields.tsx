@@ -1,8 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import { Check, ChevronDown, Star } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { portal, useQuery, type Page } from "../lib/api";
 import { Input, Select } from "./ui";
+import { CountryFields } from "./CountryFields";
 import type { IdType, SavedClient, TravellerInput } from "../types";
 
 export const ID_TYPES: { value: IdType; label: string }[] = [
@@ -19,15 +22,32 @@ export function resizeTravellers(list: TravellerInput[], count: number): Travell
   return next;
 }
 
-export function validateTravellers(list: TravellerInput[]): string | null {
-  for (const [i, t] of list.entries()) {
-    const label = `Traveller ${i + 1}`;
-    if (!t.fullName.trim()) return `${label}: full name is required.`;
-    if (!/^\S+@\S+\.\S+$/.test(t.email.trim())) return `${label}: a valid email is required.`;
-    if (t.nationality.trim().length < 2) return `${label}: nationality is required (2+ characters).`;
-    if (!t.countryCode.trim()) return `${label}: country code is required.`;
-  }
-  return null;
+export type TravellerField = "fullName" | "email" | "nationality" | "countryCode" | "gender";
+export type TravellerErrors = Partial<Record<TravellerField, string>>[];
+
+/** Per-field problems for each traveller (empty objects when a traveller is complete). */
+export function travellerErrors(list: TravellerInput[], opts: { requireGender?: boolean } = {}): TravellerErrors {
+  return list.map((t) => {
+    const e: Partial<Record<TravellerField, string>> = {};
+    if (!t.fullName.trim()) e.fullName = "Full name is required";
+    if (!/^\S+@\S+\.\S+$/.test(t.email.trim())) e.email = t.email.trim() ? "Enter a valid email" : "Email is required";
+    if (t.nationality.trim().length < 2) e.nationality = "Nationality is required";
+    if (!t.countryCode.trim()) e.countryCode = "Country code is required";
+    if (opts.requireGender && !t.gender?.trim()) e.gender = "Gender is required";
+    return e;
+  });
+}
+
+const FIELD_LABEL: Record<TravellerField, string> = { fullName: "full name", email: "email", nationality: "nationality", countryCode: "country code", gender: "gender" };
+
+/** First problem as one sentence ("Traveller 2: email is required."), or null when every traveller is complete. */
+export function validateTravellers(list: TravellerInput[], opts: { requireGender?: boolean } = {}): string | null {
+  const errs = travellerErrors(list, opts);
+  const bad = errs.filter((e) => Object.keys(e).length > 0).length;
+  if (!bad) return null;
+  const i = errs.findIndex((e) => Object.keys(e).length > 0);
+  const fields = (Object.keys(errs[i]) as TravellerField[]).map((f) => FIELD_LABEL[f]);
+  return `Traveller ${i + 1} is missing ${fields.join(", ")}${bad > 1 ? ` (and ${bad - 1} more ${bad - 1 === 1 ? "traveller needs" : "travellers need"} attention)` : ""}.`;
 }
 
 /** Drops blank optional fields so the API doesn't see "" as a value. */
@@ -55,7 +75,7 @@ function ClientPicker({ onPick, disabled }: { onPick: (t: Partial<TravellerInput
       aria-label="Fill from a saved client"
       disabled={disabled || busy}
       value=""
-      className="rounded-lg border border-neutral-300 bg-white px-2 py-1 text-xs text-neutral-700"
+      className="rounded-lg border border-(--b2b-hairline) bg-white px-2 py-1 text-xs font-medium text-neutral-700 hover:bg-neutral-50"
       onChange={async (e) => {
         if (!e.target.value) return;
         setBusy(true);
@@ -89,35 +109,65 @@ export function TravellerDetailFields({ t, onChange, disabled }: { t: TravellerI
   );
 }
 
-export function TravellerFields({ travellers, onChange, disabled }: { travellers: TravellerInput[]; onChange: (n: TravellerInput[]) => void; disabled?: boolean }) {
+/** Whether a traveller still needs required details, shown as the card's status chip. */
+const isComplete = (e: Partial<Record<TravellerField, string>> | undefined) => !e || Object.keys(e).length === 0;
+
+/**
+ * One card per traveller: required contact fields up front, passport / ID details folded away.
+ * Pass `errors` (from travellerErrors) once the user has tried to submit, to show problems under each field.
+ */
+export function TravellerFields({ travellers, onChange, disabled, errors, requireGender }: { travellers: TravellerInput[]; onChange: (n: TravellerInput[]) => void; disabled?: boolean; errors?: TravellerErrors; requireGender?: boolean }) {
   const update = (i: number, patch: Partial<TravellerInput>) => onChange(travellers.map((t, j) => (j === i ? { ...t, ...patch } : t)));
   const setLead = (i: number) => onChange(travellers.map((t, j) => ({ ...t, isLead: j === i })));
+  const lead = travellers.find((t) => t.isLead);
+  const copyLeadContact = (i: number) => lead && update(i, { email: lead.email, countryCode: lead.countryCode, mobileNumber: lead.mobileNumber ?? "", nationality: travellers[i].nationality || lead.nationality });
   return (
-    <div className="space-y-3">
-      {travellers.map((t, i) => (
-        <fieldset key={i} className="rounded-xl border border-neutral-200 p-4">
-          <legend className="sr-only">Traveller {i + 1}</legend>
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm font-semibold text-neutral-900">Traveller {i + 1}</p>
-            <div className="flex items-center gap-3">
-              <ClientPicker disabled={disabled} onPick={(p) => update(i, p)} />
-              <label className="flex items-center gap-1.5 text-xs text-neutral-600"><input type="radio" name="lead-traveller" checked={!!t.isLead} disabled={disabled} onChange={() => setLead(i)} /> Lead traveller</label>
+    <div className="space-y-4">
+      {travellers.map((tr, i) => {
+        const e = errors?.[i] ?? {};
+        const done = isComplete(travellerErrors([tr], { requireGender })[0]);
+        return (
+          <fieldset key={i} className={cn("overflow-hidden rounded-xl border bg-white", errors && !isComplete(errors[i]) ? "border-red-200" : "border-(--b2b-hairline)")}>
+            <legend className="sr-only">Traveller {i + 1}{tr.isLead ? " (lead)" : ""}</legend>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-(--b2b-hairline) bg-neutral-50/70 px-4 py-3">
+              <div className="flex min-w-0 items-center gap-3">
+                <span aria-hidden="true" className={cn("flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold", done ? "bg-green-600 text-white" : "bg-neutral-200 text-neutral-700")}>
+                  {done ? <Check className="size-4" /> : i + 1}
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-neutral-900">{tr.fullName.trim() || `Traveller ${i + 1}`}</p>
+                  <p className="text-xs text-neutral-500">{tr.isLead ? "Lead traveller · main contact for this booking" : done ? "Details complete" : "Required details missing"}</p>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <ClientPicker disabled={disabled} onPick={(p) => update(i, p)} />
+                {!tr.isLead && lead && lead.email.trim() && (
+                  <button type="button" disabled={disabled} onClick={() => copyLeadContact(i)} className="rounded-lg border border-(--b2b-hairline) bg-white px-2.5 py-1 text-xs font-medium text-neutral-700 hover:bg-neutral-50 disabled:opacity-50">Use lead&apos;s contact</button>
+                )}
+                {tr.isLead
+                  ? <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-medium text-amber-800"><Star className="size-3 fill-current" aria-hidden="true" />Lead</span>
+                  : <button type="button" disabled={disabled} onClick={() => setLead(i)} className="rounded-lg px-2.5 py-1 text-xs font-medium text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 disabled:opacity-50">Make lead</button>}
+              </div>
             </div>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Input label="Full name" required value={t.fullName} disabled={disabled} onChange={(e) => update(i, { fullName: e.target.value })} />
-            <Input label="Email" type="email" required value={t.email} disabled={disabled} onChange={(e) => update(i, { email: e.target.value })} />
-            <Input label="Mobile" value={t.mobileNumber ?? ""} disabled={disabled} onChange={(e) => update(i, { mobileNumber: e.target.value })} />
-            <Input label="Nationality" required value={t.nationality} disabled={disabled} onChange={(e) => update(i, { nationality: e.target.value })} />
-            <Input label="Country code" required placeholder="977" value={t.countryCode} disabled={disabled} onChange={(e) => update(i, { countryCode: e.target.value })} />
-            <Select label="Gender" value={t.gender ?? ""} disabled={disabled} placeholder="—" options={[{ value: "Female", label: "Female" }, { value: "Male", label: "Male" }, { value: "Other", label: "Other" }]} onChange={(e) => update(i, { gender: e.target.value })} />
-          </div>
-          <details className="mt-3">
-            <summary className="cursor-pointer text-sm font-medium text-(--b2b-accent)">Passport, ID &amp; other details <span className="font-normal text-neutral-500">(can be added later, before departure)</span></summary>
-            <div className="mt-3"><TravellerDetailFields t={t} disabled={disabled} onChange={(p) => update(i, p)} /></div>
-          </details>
-        </fieldset>
-      ))}
+            <div className="space-y-4 p-4">
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <Input label="Full name" required autoComplete="off" placeholder="As on passport / ID" value={tr.fullName} disabled={disabled} error={e.fullName} onChange={(ev) => update(i, { fullName: ev.target.value })} />
+                <Input label="Email" type="email" required autoComplete="off" placeholder="name@example.com" value={tr.email} disabled={disabled} error={e.email} onChange={(ev) => update(i, { email: ev.target.value })} />
+                <Select label="Gender" required={requireGender} value={tr.gender ?? ""} disabled={disabled} error={e.gender} placeholder="Select" options={[{ value: "Female", label: "Female" }, { value: "Male", label: "Male" }, { value: "Other", label: "Other" }]} onChange={(ev) => update(i, { gender: ev.target.value })} />
+                <CountryFields nationality={tr.nationality} countryCode={tr.countryCode} disabled={disabled} errors={{ nationality: e.nationality, countryCode: e.countryCode }} onChange={(p) => update(i, p)} />
+                <Input label="Mobile" type="tel" inputMode="tel" placeholder="Without country code" value={tr.mobileNumber ?? ""} disabled={disabled} onChange={(ev) => update(i, { mobileNumber: ev.target.value })} />
+              </div>
+              <details className="group rounded-lg border border-dashed border-(--b2b-hairline)">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2.5 text-sm [&::-webkit-details-marker]:hidden">
+                  <span><span className="font-medium text-neutral-800">Passport, ID &amp; other details</span> <span className="text-neutral-500">· optional now, needed before departure</span></span>
+                  <ChevronDown className="size-4 shrink-0 text-neutral-400 transition-transform group-open:rotate-180" aria-hidden="true" />
+                </summary>
+                <div className="border-t border-dashed border-(--b2b-hairline) p-3"><TravellerDetailFields t={tr} disabled={disabled} onChange={(p) => update(i, p)} /></div>
+              </details>
+            </div>
+          </fieldset>
+        );
+      })}
     </div>
   );
 }

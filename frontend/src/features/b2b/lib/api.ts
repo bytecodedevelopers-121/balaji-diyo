@@ -26,9 +26,25 @@ function toLogin() {
   window.location.assign(`/b2b/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
 }
 
+/** Must match the backend's PASSWORD_CHANGE_REQUIRED_MESSAGE (jwt.guard.ts). */
+const PASSWORD_CHANGE_REQUIRED = "Choose a new password to continue";
+export const CHANGE_PASSWORD_PATH = "/b2b/change-password";
+
+/** Sends a user still on a temporary password to the set-password screen, keeping where they were going. */
+export function toPasswordChange() {
+  if (redirecting || typeof window === "undefined" || window.location.pathname.startsWith(CHANGE_PASSWORD_PATH)) return;
+  redirecting = true;
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+  window.location.assign(`${CHANGE_PASSWORD_PATH}?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
+}
+
 async function request(path: string, init: RequestInit = {}): Promise<Response> {
   const res = await fetch(path, { ...init, credentials: "same-origin", headers: { ...CSRF, ...(init.headers as Record<string, string> | undefined) } });
   if (res.status === 401 && !path.startsWith("/b2b/api/auth/login")) toLogin();
+  if (res.status === 403) {
+    const body = (await res.clone().json().catch(() => null)) as { message?: string } | null;
+    if (body?.message === PASSWORD_CHANGE_REQUIRED) toPasswordChange();
+  }
   return res;
 }
 
@@ -73,7 +89,7 @@ export const portal = {
     const res = await request("/b2b/api/auth/me");
     return (await parse<T>(res)).data;
   },
-  login: async (email: string, password: string) => parse<{ user: unknown }>(await request("/b2b/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password }) })),
+  login: async (email: string, password: string) => parse<{ user: { mustChangePassword?: boolean } }>(await request("/b2b/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password }) })),
   logout: async () => { await request("/b2b/api/auth/logout", { method: "POST" }).catch(() => undefined); },
 };
 

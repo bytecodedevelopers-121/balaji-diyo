@@ -294,10 +294,17 @@ export const queryKeys = {
     ledger: (params?: object) => ["b2b", "ledger", params] as const,
     adminBookings: (params?: object) => ["b2b", "admin-bookings", params] as const,
     adminBooking: (id: string) => ["b2b", "admin-booking", id] as const,
+    adminWallets: (params?: object) => ["b2b", "admin-wallets", params] as const,
+    adminWalletTotals: ["b2b", "admin-wallets", "totals"] as const,
+    adminLedger: (params?: object) => ["b2b", "admin-ledger", params] as const,
     partnerWallet: (id: string) => ["b2b", "partner-wallet", id] as const,
     partnerLedger: (id: string, params?: object) => ["b2b", "partner-ledger", id, params] as const,
-    contracts: (params?: object) => ["b2b", "contracts", params] as const,
     partnerPackagePrices: (partnerId: string) => ["b2b", "package-prices", partnerId] as const,
+    // Under the package-prices prefix, so saving any price refreshes it too.
+    partnerEffectivePrices: (partnerId: string) => ["b2b", "package-prices", partnerId, "effective"] as const,
+    packageAgentPrices: (packageId: string) => ["b2b", "package-prices", "package", packageId] as const,
+    /** Prefix of both price lists above: a save from either screen refreshes the other. */
+    allPackagePrices: () => ["b2b", "package-prices"] as const,
     allotments: (params?: object) => ["b2b", "allotments", params] as const,
     departures: (packageId: string) => ["b2b", "departures", packageId] as const,
   },

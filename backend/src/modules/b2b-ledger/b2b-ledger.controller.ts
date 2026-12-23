@@ -1,7 +1,8 @@
 import { Request, Response } from 'express';
 import { B2BWalletService } from './b2b-wallet.service';
 import { B2BLedgerService } from './b2b-ledger.service';
-import { TopUpInitiateDto, LedgerQueryDto, LedgerAdjustmentDto, PartnerIdParamsDto } from './dto';
+import { B2BWalletAdminService } from './b2b-wallet-admin.service';
+import { TopUpInitiateDto, LedgerQueryDto, LedgerAdjustmentDto, PartnerIdParamsDto, WalletListQueryDto, GlobalLedgerQueryDto } from './dto';
 import { SuccessResponseDto } from '../../common/dto/success-response.dto';
 import { ApiError } from '../../common/exceptions/api-error';
 import { partnerScope } from '../../common/guards/b2b.guard';
@@ -50,6 +51,25 @@ export class B2BLedgerAdminController {
   ledger_ = async (req: Request, res: Response) => {
     const { id } = PartnerIdParamsDto.parse(req.params);
     const pagination = await this.ledger.listLedger(id, LedgerQueryDto.parse(req.query));
+    SuccessResponseDto.paginated(res, { message: 'Ledger retrieved successfully', pagination, req });
+  };
+}
+
+/** Internal wallet console across all agencies (read-only). */
+export class B2BWalletAdminController {
+  constructor(private service: B2BWalletAdminService) {}
+
+  list = async (req: Request, res: Response) => {
+    const pagination = await this.service.listWallets(WalletListQueryDto.parse(req.query));
+    SuccessResponseDto.paginated(res, { message: 'Wallets retrieved successfully', pagination, req });
+  };
+
+  summary = async (req: Request, res: Response) => {
+    SuccessResponseDto.send(res, { message: 'Wallet totals retrieved', data: await this.service.summary(), req });
+  };
+
+  ledger = async (req: Request, res: Response) => {
+    const pagination = await this.service.listLedger(GlobalLedgerQueryDto.parse(req.query));
     SuccessResponseDto.paginated(res, { message: 'Ledger retrieved successfully', pagination, req });
   };
 }

@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import type { PartnerContact } from "@/types/b2b";
+import { isValidPhone } from "@/lib/contact-fields";
 
 export const emptyContact = (isPrimary = false): PartnerContact => ({ name: "", designation: "", phone: "", email: "", isPrimary });
 
@@ -11,6 +12,7 @@ export function validateContacts(list: PartnerContact[]): string | null {
     if (!c.name.trim()) return `${n}: name is required.`;
     if (!c.designation.trim()) return `${n}: position / designation is required.`;
     if (!c.phone?.trim() && !c.email?.trim()) return `${n}: add a phone number or an email.`;
+    if (c.phone?.trim() && !isValidPhone(c.phone)) return `${n}: enter a valid phone number.`;
     if (c.email?.trim() && !/^\S+@\S+\.\S+$/.test(c.email.trim())) return `${n}: enter a valid email.`;
   }
   return null;

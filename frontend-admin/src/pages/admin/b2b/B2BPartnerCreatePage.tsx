@@ -3,13 +3,14 @@ import { Link, Navigate, useNavigate } from "react-router-dom";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Building2, CheckCircle2, KeyRound, Mail, ShieldCheck, UserRound } from "lucide-react";
+import { Building2, CheckCircle2, ExternalLink, KeyRound, Mail, ShieldCheck, UserRound } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { PageCard } from "@/components/layout/PageCard";
 import { FormSection } from "@/components/form/FormSection";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { Select } from "@/components/ui/Select";
 import { Textarea } from "@/components/ui/Textarea";
 import { PartnerContactsEditor, cleanContacts, validateContacts } from "@/components/b2b/PartnerContactsEditor";
 import { AgencyMark, CopyField } from "@/components/b2b/b2b-ui";
@@ -18,34 +19,40 @@ import { usePermission } from "@/hooks/usePermission";
 import { getErrorMessage, getFieldErrors } from "@/lib/apiError";
 import { PATHS } from "@/constants/PATHS";
 import { COMPANY_INFO } from "@/constants";
+import { COUNTRY_NAMES, canonicalCountry, isValidPhone, normalizeWebsite } from "@/lib/contact-fields";
 import type { PartnerContact } from "@/types/b2b";
+import type { PartnerLoginCredentials } from "@/services/b2b.service";
 
-const COUNTRIES = ["Nepal", "India", "Bangladesh", "Bhutan", "Sri Lanka", "China", "Malaysia", "Singapore", "Thailand", "United Arab Emirates", "United Kingdom", "United States", "Australia"];
+const formatDateTime = (iso: string) => new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+
+// Usual markets first, then every country.
+const COMMON_COUNTRIES = ["Nepal", "India", "Bangladesh", "Bhutan", "Sri Lanka", "China"];
+const COUNTRIES = [...COMMON_COUNTRIES, ...COUNTRY_NAMES.filter((c) => !COMMON_COUNTRIES.includes(c))];
 
 const optional = (max: number) => z.string().trim().max(max, `Keep it under ${max} characters`);
 const schema = z.object({
   legalName: z.string().trim().min(2, "Enter the registered business name").max(200),
   tradeName: optional(200),
   email: z.string().trim().min(1, "Enter the agency email").email("Enter a valid email address").max(254),
-  phone: optional(40),
-  website: optional(200),
-  country: z.string().trim().min(2, "Enter the country").max(100),
+  phone: optional(40).refine((v) => v === "" || isValidPhone(v), "Enter a valid phone number, e.g. +977 9801234567"),
+  website: optional(200).refine((v) => v === "" || normalizeWebsite(v) !== null, "Enter a valid website, e.g. https://agency.com"),
+  country: z.string().trim().min(1, "Enter the country").max(100).refine((v) => canonicalCountry(v) !== null, "Choose a country from the list"),
   city: optional(100),
   address: optional(300),
   taxOrRegNumber: optional(100),
-  creditLimit: z.string().trim().refine((v) => v === "" || (!Number.isNaN(Number(v)) && Number(v) >= 0), "Enter a positive amount or leave blank"),
+  currency: z.enum(["NPR", "INR", "USD"]),
   adminFirstName: z.string().trim().min(1, "Enter a first name").max(80),
   adminLastName: z.string().trim().min(1, "Enter a last name").max(80),
   adminEmail: z.string().trim().min(1, "Enter the login email").email("Enter a valid email address").max(254),
 });
 type FormValues = z.infer<typeof schema>;
 
-const DEFAULTS: FormValues = { legalName: "", tradeName: "", email: "", phone: "", website: "", country: "", city: "", address: "", taxOrRegNumber: "", creditLimit: "", adminFirstName: "", adminLastName: "", adminEmail: "" };
+const DEFAULTS: FormValues = { legalName: "", tradeName: "", email: "", phone: "", website: "", country: "", city: "", address: "", taxOrRegNumber: "", currency: "USD", adminFirstName: "", adminLastName: "", adminEmail: "" };
 
 /** The admin layout scrolls <main>, not the window. */
 const scrollToTop = () => document.querySelector("main")?.scrollTo({ top: 0, behavior: "smooth" });
 
-type Created = { id: string; code: string; name: string; adminEmail: string; link: string };
+type Created = { id: string; code: string; name: string; credentials: PartnerLoginCredentials };
 
 function SuccessView({ created, onAnother }: { created: Created; onAnother: () => void }) {
   return (
@@ -58,15 +65,36 @@ function SuccessView({ created, onAnother }: { created: Created; onAnother: () =
         </div>
 
         <div className="mt-8 space-y-4">
-          <div className="flex gap-3 rounded-xl border border-blue-100 bg-blue-50/60 p-4 text-sm text-blue-900">
-            <Mail className="mt-0.5 h-5 w-5 shrink-0 text-blue-500" />
-            <p>A welcome email with a password-setup link was sent to <strong>{created.adminEmail}</strong> (when outgoing mail is configured).</p>
-          </div>
-          <div>
-            <p className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-gray-700"><KeyRound className="h-4 w-4 text-gray-400" />Password setup link</p>
-            <CopyField value={created.link} label="Password setup link" />
-            <p className="mt-1.5 text-xs text-gray-500">Valid for 3 days and shown only once. If the email doesn't arrive, send this link to the admin over a channel you trust.</p>
-          </div>
+          {created.credentials.emailed ? (
+            <div className="flex gap-3 rounded-xl border border-emerald-100 bg-emerald-50/60 p-4 text-sm text-emerald-900">
+              <Mail className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
+              <p>
+                Login details were emailed to <strong>{created.credentials.loginEmail}</strong>: their login email and a temporary password,
+                valid until <strong className="tabular-nums">{formatDateTime(created.credentials.expiresAt)}</strong>. They choose their own password at first sign-in.
+              </p>
+            </div>
+          ) : (
+            <>
+              <Alert variant="warning" title="Welcome email could not be sent" message="Share these login details with the agency admin over a channel you trust. The temporary password is shown only now." />
+              <div className="space-y-3">
+                <div>
+                  <p className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-gray-700"><UserRound className="h-4 w-4 text-gray-400" />Login email</p>
+                  <CopyField value={created.credentials.loginEmail} label="Login email" mono={false} />
+                </div>
+                <div>
+                  <p className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-gray-700"><KeyRound className="h-4 w-4 text-gray-400" />Temporary password</p>
+                  <CopyField value={created.credentials.temporaryPassword ?? ""} label="Temporary password" />
+                </div>
+                <div>
+                  <p className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-gray-700"><ExternalLink className="h-4 w-4 text-gray-400" />Sign-in page</p>
+                  <CopyField value={created.credentials.loginUrl} label="Sign-in page" mono={false} />
+                </div>
+                <p className="text-xs text-gray-500">
+                  Valid until <span className="tabular-nums">{formatDateTime(created.credentials.expiresAt)}</span>. The admin must choose their own password at first sign-in. If it expires, use <em>Reset password</em> on the agency's Users tab.
+                </p>
+              </div>
+            </>
+          )}
         </div>
 
         <div className="mt-8 flex flex-wrap justify-center gap-2 border-t border-gray-100 pt-6">
@@ -81,8 +109,8 @@ function SuccessView({ created, onAnother }: { created: Created; onAnother: () =
 
 function NextSteps() {
   const steps = [
-    { icon: Building2, title: "Agency is created as Active", body: "No KYC wait. Documents can be added and verified later." },
-    { icon: Mail, title: "Admin gets a welcome email", body: "With a one-time link to choose their own password (valid 3 days)." },
+    { icon: Building2, title: "Agency is created as Active", body: "It can book straight away. Documents can be added later." },
+    { icon: Mail, title: "Admin gets a welcome email", body: "With their login email and a temporary password (valid 72 hours). They set their own password at first sign-in." },
     { icon: ShieldCheck, title: "Admin invites their team", body: "Booking agents, finance and others are added from the partner portal." },
   ];
   return (
@@ -137,15 +165,15 @@ export default function B2BPartnerCreatePage() {
     const opt = (s: string | null | undefined) => (s && s.trim() ? s.trim() : undefined);
     create.mutate(
       {
-        legalName: v.legalName, email: v.email, country: v.country,
+        legalName: v.legalName, email: v.email, country: canonicalCountry(v.country) ?? v.country,
         adminFirstName: v.adminFirstName, adminLastName: v.adminLastName, adminEmail: v.adminEmail,
-        tradeName: opt(v.tradeName), phone: opt(v.phone), website: opt(v.website), city: opt(v.city), address: opt(v.address), taxOrRegNumber: opt(v.taxOrRegNumber),
-        ...(v.creditLimit ? { creditLimit: Number(v.creditLimit) } : {}),
+        tradeName: opt(v.tradeName), phone: opt(v.phone), website: v.website.trim() ? normalizeWebsite(v.website) ?? undefined : undefined, city: opt(v.city), address: opt(v.address), taxOrRegNumber: opt(v.taxOrRegNumber),
+        currency: v.currency,
         ...(cleaned.length ? { contacts: cleaned.map((c) => ({ name: c.name.trim(), designation: c.designation.trim(), phone: opt(c.phone), email: opt(c.email), isPrimary: c.isPrimary })) } : {}),
       },
       {
         onSuccess: (r) => {
-          setCreated({ id: r.data.partner.id, code: r.data.partner.partnerCode, name: r.data.partner.legalName, adminEmail: r.data.user.email, link: r.data.setupLink });
+          setCreated({ id: r.data.partner.id, code: r.data.partner.partnerCode, name: r.data.partner.legalName, credentials: r.data.credentials });
           scrollToTop();
         },
         onError: (e) => {
@@ -192,8 +220,8 @@ export default function B2BPartnerCreatePage() {
                     <datalist id="b2b-countries">{COUNTRIES.map((c) => <option key={c} value={c} />)}</datalist>
                   </FormSection>
 
-                  <FormSection title="Commercial terms" description="Credit lets the agency book now and settle later. It can be changed any time from the agency page.">
-                    <Input label="Credit limit" type="number" inputMode="decimal" min={0} step="0.01" placeholder="0.00" leftIcon={<span className="text-xs font-semibold">USD</span>} hint="Leave blank for wallet-only (no credit)" error={errors.creditLimit?.message} {...register("creditLimit")} />
+                  <FormSection title="Commercial terms" description="The agency books, pays and holds its wallet in this one currency. Set its package prices in the same currency on the Pricing tab.">
+                    <Select label="Settlement currency" required options={[{ value: "NPR", label: "NPR · Nepalese rupee" }, { value: "INR", label: "INR · Indian rupee" }, { value: "USD", label: "USD · US dollar" }]} hint="Can only be changed while the wallet balance is zero" error={errors.currency?.message} {...register("currency")} />
                   </FormSection>
                 </div>
               </PageCard>

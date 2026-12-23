@@ -23,6 +23,7 @@ const rowSchema = z.object({
   departureStatus: z.string().min(1, "Status is required"),
   departureNote: z.string().optional(),
   isLastMinute: z.boolean(),
+  totalSeats: z.string().trim().refine((v) => v === "" || (/^\d+$/.test(v) && Number(v) <= 100000), "Enter a whole number or leave blank"),
 });
 
 const schema = z.object({
@@ -41,6 +42,7 @@ const emptyRow = (): Row => ({
   departureStatus: "Available",
   departureNote: "",
   isLastMinute: false,
+  totalSeats: "",
 });
 
 type Every = "week" | "2weeks" | "month" | "day";
@@ -86,6 +88,7 @@ export function DeparturesBulkModal({
   const [count, setCount] = useState(8);
   const [price, setPrice] = useState(0);
   const [status, setStatus] = useState("Available");
+  const [seats, setSeats] = useState("");
   const [genError, setGenError] = useState<string | null>(null);
 
   const {
@@ -118,6 +121,7 @@ export function DeparturesBulkModal({
         departureDate: date,
         departureCost: price,
         departureStatus: status,
+        totalSeats: seats.trim(),
       })),
     );
   };
@@ -127,6 +131,7 @@ export function DeparturesBulkModal({
       departures: values.departures.map((d) => ({
         ...d,
         departureNote: d.departureNote || undefined,
+        totalSeats: d.totalSeats === "" ? null : Number(d.totalSeats),
       })),
     });
   };
@@ -161,7 +166,7 @@ export function DeparturesBulkModal({
             {durationDays === 2 ? "" : "s"} after it starts ({durationDays}-day
             trip).
           </p>
-          <div className="mt-3 grid gap-3 sm:grid-cols-5">
+          <div className="mt-3 grid gap-3 sm:grid-cols-6">
             <Input
               label="First start date"
               type="date"
@@ -196,6 +201,15 @@ export function DeparturesBulkModal({
               value={status}
               onChange={(e) => setStatus(e.target.value)}
             />
+            <Input
+              label="Seats (B2B)"
+              type="number"
+              min={0}
+              step={1}
+              placeholder="No limit"
+              value={seats}
+              onChange={(e) => setSeats(e.target.value)}
+            />
           </div>
           {firstPreview && (
             <p className="mt-2 text-xs text-amber-900">
@@ -220,7 +234,7 @@ export function DeparturesBulkModal({
               const range = date ? departureRange(date, durationDays) : null;
               return (
                 <div className="space-y-2">
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-5">
                     <Input
                       label="Start date"
                       type="date"
@@ -246,6 +260,15 @@ export function DeparturesBulkModal({
                       error={
                         errors.departures?.[index]?.departureStatus?.message
                       }
+                    />
+                    <Input
+                      label="Seats (B2B)"
+                      type="number"
+                      min={0}
+                      step={1}
+                      placeholder="No limit"
+                      {...register(`departures.${index}.totalSeats`)}
+                      error={errors.departures?.[index]?.totalSeats?.message}
                     />
                     <Input
                       label="Note (optional)"

@@ -1,11 +1,11 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useForm, useFieldArray, useWatch, Controller, type Control, type Path, type UseFormRegister, type UseFormSetValue } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { TripPlacement } from "@/components/package/TripPlacement";
-import { PackageAgentPrices } from "@/components/package/PackageAgentPrices";
+import { PackageAgentPrices, type PackageAgentPricesHandle } from "@/components/package/PackageAgentPrices";
 import { PackageWrittenReviews } from "@/components/package/PackageWrittenReviews";
 import { Textarea } from "@/components/ui/Textarea";
 import { Checkbox } from "@/components/ui/Checkbox";
@@ -385,7 +385,15 @@ export function PackageForm({ defaultValues, initialPlacement, onSubmit, isLoadi
   const faqOptions = (faqsData?.data.items ?? []).map((f) => ({ value: f.id, label: f.question }));
 
   const faqCreate = useInlineCreate(useCreateFaq(), (res) => ({ value: res.data.id, label: res.data.question }));
-  const submit = (values: FormValues) => {
+  const agentPrices = useRef<PackageAgentPricesHandle>(null);
+  const submit = async (values: FormValues) => {
+    // Agent-wise prices are saved through their own endpoint: save pending edits first, and keep the
+    // package open with a message if they cannot be saved, instead of dropping them silently.
+    const agentPriceProblem = await agentPrices.current?.flush();
+    if (agentPriceProblem) {
+      setInvalidMessage(agentPriceProblem);
+      return;
+    }
     onSubmit({
       title: values.title,
       slug: values.slug || undefined,
@@ -567,11 +575,12 @@ export function PackageForm({ defaultValues, initialPlacement, onSubmit, isLoadi
   return (
     <form
       id={PACKAGE_FORM_ID}
-      onSubmit={handleSubmit(submit, (fieldErrors) => {
+      // Wrapped so the agent-prices ref is only read when the form is submitted, never during render.
+      onSubmit={(e) => handleSubmit(submit, (fieldErrors) => {
         // Fields on other tabs are hidden, so say which ones blocked the save instead of failing silently.
         const names = Object.keys(fieldErrors).join(", ");
         setInvalidMessage(`Not saved. Please fix these fields (they may be on another tab): ${names}.`);
-      })}
+      })(e)}
       className="space-y-6"
     >
       {invalidMessage && <Alert variant="error" message={invalidMessage} onClose={() => setInvalidMessage(null)} />}
@@ -850,20 +859,20 @@ export function PackageForm({ defaultValues, initialPlacement, onSubmit, isLoadi
         <div className={tab === "agent-price" ? "space-y-6" : "hidden"}>
           <FormSection
             title="All agents price"
-            description="One NET price per person that every active B2B agent pays, unless the agent has their own price below."
+            description="One USD NET price per person for every active agent that settles in USD. An agent's own price below always takes priority. Agents that settle in NPR or INR need an agent price below (set in USD, charged at the live converted rate) to book."
             columns={2}
           >
             <Input
-              label="Agent price (all agents)"
+              label="Agent price (all agents, USD)"
               type="number"
               step="0.01"
-              hint="Leave blank for no default agent price."
+              hint="USD. Leave blank for no default agent price."
               error={errors.b2bNetPrice?.message}
               {...register("b2bNetPrice", { valueAsNumber: true })}
             />
           </FormSection>
           {defaultValues?.id ? (
-            <PackageAgentPrices packageId={defaultValues.id} />
+            <PackageAgentPrices ref={agentPrices} packageId={defaultValues.id} />
           ) : (
             <p className="rounded-xl border border-dashed border-[#e6dccd] px-4 py-8 text-center text-sm text-on-surface-variant">
               Create the package first, then set agent-wise prices here.

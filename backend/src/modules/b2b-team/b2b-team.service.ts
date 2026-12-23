@@ -4,6 +4,7 @@ import { B2BTeamRepository } from './b2b-team.repository';
 import type { InviteTeamMemberDtoType, UpdateTeamMemberDtoType, PartnerRoleDtoType } from './dto';
 import { PARTNER_PERMISSIONS } from '../b2b-common/b2b-permissions';
 import { sendMail } from '../../lib/mail';
+import { b2bPortalLink } from '../../config/portal';
 import { renderEmail } from '../../lib/email-template';
 
 const ROLE_LABELS: Record<string, string> = {
@@ -52,7 +53,7 @@ export class B2BTeamService {
     try {
       const partner = await this.repository.findPartnerName(partnerId);
       const agencyName = partner?.tradeName || partner?.legalName || 'your agency';
-      const loginUrl = `${(process.env.B2B_PORTAL_URL || 'http://localhost:3000').replace(/\/$/, '')}/b2b/login`;
+      const loginUrl = b2bPortalLink('/b2b/login');
       const subject = 'Your partner portal account is ready';
       await sendMail({
         to: dto.email,

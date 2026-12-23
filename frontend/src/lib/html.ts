@@ -35,3 +35,9 @@ export function decodeHtmlEntities(text: string): string {
     .replace(/&#(\d+);/g, (_, code: string) => String.fromCodePoint(Number(code)))
     .replace(/&#x([\da-f]+);/gi, (_, code: string) => String.fromCodePoint(Number.parseInt(code, 16)));
 }
+
+/** Rich-text CMS HTML as one line of plain text: tags removed, entities decoded, whitespace collapsed. */
+export function htmlToText(html: string | null | undefined): string {
+  if (!html) return "";
+  return decodeHtmlEntities(html.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
+}

@@ -1,8 +1,8 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/queryKeys";
 import { useSafeMutation } from "@/hooks/useSafeMutation";
-import { b2bAdminService, b2bContractService, b2bKycService, b2bPackagePriceService, b2bPartnerFinanceService, type PartnerPackagePriceInput, type PartnerListParams } from "@/services/b2b.service";
-import type { ContractInput, PartnerContact, PartnerDecisionInput } from "@/types/b2b";
+import { b2bAdminService, b2bKycService, b2bPackagePriceService, b2bPartnerFinanceService, b2bWalletAdminService, type GlobalLedgerParams, type WalletListParams, type PackageAgentPriceInput, type PartnerPackagePriceInput, type PartnerListParams, type PartnerDetailsInput, type PartnerUserInput } from "@/services/b2b.service";
+import type { PartnerContact, PartnerDecisionInput } from "@/types/b2b";
 
 export const useAdminPartners = (params?: PartnerListParams) =>
   useQuery({ queryKey: queryKeys.b2b.partners(params), queryFn: () => b2bAdminService.partners(params) });
@@ -57,33 +57,54 @@ export const usePartnerWallet = (partnerId: string) =>
 export const usePartnerLedger = (partnerId: string, params?: { page?: number; perPage?: number }) =>
   useQuery({ queryKey: queryKeys.b2b.partnerLedger(partnerId, params), queryFn: () => b2bPartnerFinanceService.ledger(partnerId, params), enabled: !!partnerId });
 
-export const usePackageContracts = (packageId: string) =>
-  useQuery({ queryKey: queryKeys.b2b.contracts({ packageId }), queryFn: () => b2bContractService.forPackage(packageId), enabled: !!packageId });
+// Wallet console across all agencies (read-only).
+export const useAdminWallets = (params?: WalletListParams, enabled = true) =>
+  useQuery({ queryKey: queryKeys.b2b.adminWallets(params), queryFn: () => b2bWalletAdminService.list(params), placeholderData: keepPreviousData, enabled });
 
-export const usePartnerContracts = (partnerId: string) =>
-  useQuery({ queryKey: queryKeys.b2b.contracts({ partnerId, active: true }), queryFn: () => b2bContractService.forPartner(partnerId), enabled: !!partnerId });
+export const useAdminWalletTotals = () =>
+  useQuery({ queryKey: queryKeys.b2b.adminWalletTotals, queryFn: b2bWalletAdminService.totals });
 
-export const useCreateContract = () => {
-  const qc = useQueryClient();
-  return useSafeMutation({ mutationFn: b2bContractService.create, onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.b2b.all }) });
-};
-
-export const useUpdateContract = () => {
-  const qc = useQueryClient();
-  return useSafeMutation({
-    mutationFn: ({ id, ...data }: { id: string } & Partial<ContractInput>) => b2bContractService.update(id, data),
-    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.b2b.all }),
-  });
-};
+export const useAdminLedger = (params?: GlobalLedgerParams) =>
+  useQuery({ queryKey: queryKeys.b2b.adminLedger(params), queryFn: () => b2bWalletAdminService.ledger(params), placeholderData: keepPreviousData });
 
 export const usePartnerPackagePrices = (partnerId: string, enabled = true) =>
   useQuery({ queryKey: queryKeys.b2b.partnerPackagePrices(partnerId), queryFn: () => b2bPackagePriceService.list(partnerId), enabled: !!partnerId && enabled });
+
+export const usePartnerEffectivePrices = (partnerId: string, enabled = true) =>
+  useQuery({ queryKey: queryKeys.b2b.partnerEffectivePrices(partnerId), queryFn: () => b2bPackagePriceService.effective(partnerId), enabled: !!partnerId && enabled });
 
 export const useSavePartnerPackagePrices = (partnerId: string) => {
   const qc = useQueryClient();
   return useSafeMutation({
     mutationFn: (prices: PartnerPackagePriceInput[]) => b2bPackagePriceService.save(partnerId, prices),
-    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.b2b.partnerPackagePrices(partnerId) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.b2b.allPackagePrices() }),
+  });
+};
+
+export const usePackageAgentPrices = (packageId: string, enabled = true) =>
+  useQuery({ queryKey: queryKeys.b2b.packageAgentPrices(packageId), queryFn: () => b2bPackagePriceService.listForPackage(packageId), enabled: !!packageId && enabled });
+
+export const useSavePackageAgentPrices = (packageId: string) => {
+  const qc = useQueryClient();
+  return useSafeMutation({
+    mutationFn: (prices: PackageAgentPriceInput[]) => b2bPackagePriceService.saveForPackage(packageId, prices),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.b2b.allPackagePrices() }),
+  });
+};
+
+export const useUpdatePartnerDetails = (partnerId: string) => {
+  const qc = useQueryClient();
+  return useSafeMutation({
+    mutationFn: (data: PartnerDetailsInput) => b2bAdminService.updateDetails(partnerId, data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.b2b.all }),
+  });
+};
+
+export const useUpdatePartnerUser = (partnerId: string) => {
+  const qc = useQueryClient();
+  return useSafeMutation({
+    mutationFn: ({ userId, data }: { userId: string; data: PartnerUserInput }) => b2bAdminService.updateUser(partnerId, userId, data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.b2b.all }),
   });
 };
 

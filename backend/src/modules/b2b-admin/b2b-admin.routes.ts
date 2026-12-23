@@ -19,6 +19,8 @@ router.get('/partners/:id/kyc-documents/:docId/file', authorize('read:b2b_partne
 router.post('/partners/:id/kyc-documents', authorize('update:b2b_partner'), uploadKyc.array('documents'), asyncHandler(b2bAdminController.uploadKycDocuments));
 router.patch('/partners/:id/kyc-documents/:docId', authorize('update:b2b_partner'), uploadKyc.single('document'), asyncHandler(b2bAdminController.updateKycDocument));
 router.patch('/partners/:id/kyc', authorize('update:b2b_partner'), asyncHandler(b2bAdminController.reviewKyc));
+router.patch('/partners/:id', authorize('update:b2b_partner'), asyncHandler(b2bAdminController.updatePartner));
+router.patch('/partners/:id/users/:userId', authorize('update:b2b_partner'), asyncHandler(b2bAdminController.updatePartnerUser));
 router.put('/partners/:id/contacts', authorize('update:b2b_partner'), asyncHandler(b2bAdminController.saveContacts));
 router.patch('/partners/:id/decision', authorize('update:b2b_partner'), asyncHandler(b2bAdminController.decide));
 

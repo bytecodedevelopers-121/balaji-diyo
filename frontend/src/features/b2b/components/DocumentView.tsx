@@ -4,7 +4,7 @@ import { useParams, useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
 import { portal, useQuery } from "../lib/api";
 import { COMPANY } from "../lib/company";
-import { formatDate, formatMoney } from "../lib/format";
+import { formatDate, formatMoney, bookingCurrency } from "../lib/format";
 import { Alert, Btn, Centered, Spinner } from "./ui";
 import { TRAVELLER_DOC_LABELS, type AnyB2BBooking, type B2BBooking, type MyPartner } from "../types";
 
@@ -50,13 +50,14 @@ const tripRows = (b: B2BBooking) => (
 
 /** Client-facing: the agent's letterhead, the client price only — never the net rate or commission. */
 function Confirmation({ b, p }: { b: B2BBooking; p: MyPartner }) {
+  const cur = bookingCurrency(b);
   return (
     <Sheet>
       <Letterhead name={p.tradeName ?? p.legalName} lines={[p.address, [p.city, p.country].filter(Boolean).join(", "), p.phone, p.email]} />
       <h1 className="mb-4 text-lg font-semibold text-neutral-900">Booking confirmation</h1>
       {tripRows(b)}
       <Pilgrims b={b} />
-      <section className="mt-6"><Field label="Total price" value={<span className="text-base">{formatMoney(b.totalPrice)}</span>} /></section>
+      <section className="mt-6"><Field label="Total price" value={<span className="text-base">{formatMoney(b.totalPrice, cur)}</span>} /></section>
       <p className="mt-8 text-xs text-neutral-500">Operated by {COMPANY.name}{COMPANY.email ? ` · ${COMPANY.email}` : ""}. Please carry valid identification and your passport on the trip. This confirmation is not a travel voucher.</p>
     </Sheet>
   );
@@ -64,6 +65,7 @@ function Confirmation({ b, p }: { b: B2BBooking; p: MyPartner }) {
 
 /** Company → agency: what the agency owes at its net price, what it has paid, and the balance. */
 function Invoice({ b, p }: { b: B2BBooking; p: MyPartner }) {
+  const cur = bookingCurrency(b);
   const list = Number(b.totalPrice) - Number(b.agentMarkup ?? 0);
   const paid = (b.payments ?? []).filter((x) => x.direction === "IN");
   return (
@@ -76,19 +78,19 @@ function Invoice({ b, p }: { b: B2BBooking; p: MyPartner }) {
       {tripRows(b)}
       <section className="mt-6">
         <dl>
-          <Field label="Package price (list)" value={formatMoney(list)} />
-          <Field label="Less agency commission" value={`− ${formatMoney(b.commissionAmount ?? 0)}`} />
-          <Field label="Net payable" value={<span className="text-base">{formatMoney(b.netPayable ?? 0)}</span>} />
+          <Field label="Package price (list)" value={formatMoney(list, cur)} />
+          <Field label="Less agency commission" value={`− ${formatMoney(b.commissionAmount ?? 0, cur)}`} />
+          <Field label="Net payable" value={<span className="text-base">{formatMoney(b.netPayable ?? 0, cur)}</span>} />
         </dl>
       </section>
       <section className="mt-6">
         <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-neutral-500">Payments received</h2>
         {paid.length === 0 ? <p className="text-sm text-neutral-500">None yet.</p> : (
           <table className="w-full text-left text-sm"><tbody>
-            {(b.payments ?? []).map((x) => <tr key={x.id} className="border-b border-neutral-100"><td className="py-1.5">{formatDate(x.createdAt)}</td><td className="font-mono text-xs">{x.receiptNo}</td><td>{x.source === "MANUAL" ? "Bank transfer" : x.source === "WALLET" ? "Wallet" : "Credit line"}{x.direction === "OUT" ? " (refund)" : ""}</td><td className="text-right">{x.direction === "OUT" ? "−" : ""}{formatMoney(x.amount, x.currency)}</td></tr>)}
+            {(b.payments ?? []).map((x) => <tr key={x.id} className="border-b border-neutral-100"><td className="py-1.5">{formatDate(x.createdAt)}</td><td className="font-mono text-xs">{x.receiptNo}</td><td>{x.source === "MANUAL" ? "Bank transfer" : "Wallet"}{x.direction === "OUT" ? " (refund)" : ""}</td><td className="text-right">{x.direction === "OUT" ? "−" : ""}{formatMoney(x.amount, x.currency)}</td></tr>)}
           </tbody></table>
         )}
-        <dl className="mt-2"><Field label="Total paid" value={formatMoney(b.amountPaid)} /><Field label="Balance due" value={<span className="text-base">{formatMoney(b.outstanding)}</span>} /></dl>
+        <dl className="mt-2"><Field label="Total paid" value={formatMoney(b.amountPaid, cur)} /><Field label="Balance due" value={<span className="text-base">{formatMoney(b.outstanding, cur)}</span>} /></dl>
       </section>
       <p className={`mt-6 inline-block rounded border-2 px-3 py-1 text-sm font-bold uppercase tracking-wide ${b.paymentStatus === "PAID" ? "border-green-600 text-green-700" : "border-amber-500 text-amber-700"}`}>{b.paymentStatus === "PAID" ? "Paid in full" : "Payment pending"}</p>
     </Sheet>
@@ -96,6 +98,7 @@ function Invoice({ b, p }: { b: B2BBooking; p: MyPartner }) {
 }
 
 function Receipt({ b, p, receiptNo }: { b: B2BBooking; p: MyPartner; receiptNo: string | null }) {
+  const cur = bookingCurrency(b);
   const rows = [...(b.payments ?? [])];
   const pay = rows.find((x) => x.receiptNo === receiptNo || x.id === receiptNo);
   if (!pay) return <Alert variant="error">Receipt not found.</Alert>;
@@ -111,11 +114,11 @@ function Receipt({ b, p, receiptNo }: { b: B2BBooking; p: MyPartner; receiptNo: 
         <Field label={pay.direction === "OUT" ? "Returned to" : "Received from"} value={p.legalName} />
         <Field label="Booking" value={<span className="font-mono">{b.reference}</span>} />
         <Field label="Trip" value={`${b.package?.title ?? "—"} · ${formatDate(b.startDate)}`} />
-        <Field label="Method" value={pay.source === "MANUAL" ? "Bank transfer (verified)" : pay.source === "WALLET" ? "Wallet" : "Credit line"} />
+        <Field label="Method" value={pay.source === "MANUAL" ? "Bank transfer (verified)" : "Wallet"} />
         <Field label={pay.direction === "OUT" ? "Amount refunded to wallet" : "Amount received"} value={<span className="text-base">{formatMoney(pay.amount, pay.currency)}</span>} />
-        <Field label="Total paid on this booking after this payment" value={formatMoney(paidThen)} />
-        <Field label="Booking total" value={formatMoney(b.netPayable ?? 0)} />
-        <Field label="Balance after this payment" value={formatMoney(Math.max(0, Number(b.netPayable ?? 0) - paidThen))} />
+        <Field label="Total paid on this booking after this payment" value={formatMoney(paidThen, cur)} />
+        <Field label="Booking total" value={formatMoney(b.netPayable ?? 0, cur)} />
+        <Field label="Balance after this payment" value={formatMoney(Math.max(0, Number(b.netPayable ?? 0) - paidThen), cur)} />
       </dl>
       <p className="mt-8 text-xs text-neutral-500">Computer-generated receipt; no signature required.</p>
     </Sheet>

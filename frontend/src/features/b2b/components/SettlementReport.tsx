@@ -37,10 +37,10 @@ export function SettlementReport({ s }: { s: SettlementSummary }) {
       </Card>
       <Card>
         <h2 className="mb-3 font-semibold text-neutral-900">Wallet activity</h2>
-        {s.ledger.byType.filter((r) => r.account === "WALLET").length === 0 ? <p className="text-sm text-neutral-500">No wallet movements in this period.</p> : (
+        {s.ledger.byType.length === 0 ? <p className="text-sm text-neutral-500">No wallet movements in this period.</p> : (
           <table className="w-full text-left text-sm">
             <thead><tr className="text-xs uppercase tracking-wide text-neutral-500"><th className="py-2">Type</th><th>Entries</th><th>Total</th></tr></thead>
-            <tbody className="divide-y divide-neutral-100">{s.ledger.byType.filter((r) => r.account === "WALLET").map((r, i) => <tr key={i}><td className="py-2">{pretty(r.entryType)} <span className="text-neutral-400">({r.direction === "CREDIT" ? "in" : "out"})</span></td><td>{r.count}</td><td>{m(r.amount)}</td></tr>)}</tbody>
+            <tbody className="divide-y divide-neutral-100">{s.ledger.byType.map((r, i) => <tr key={i}><td className="py-2">{pretty(r.entryType)} <span className="text-neutral-400">({r.direction === "CREDIT" ? "in" : "out"})</span></td><td>{r.count}</td><td>{m(r.amount)}</td></tr>)}</tbody>
           </table>
         )}
       </Card>

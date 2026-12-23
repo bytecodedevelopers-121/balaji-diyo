@@ -2,7 +2,7 @@ import { Request, Response } from 'express';
 import { B2BAdminService } from './b2b-admin.service';
 import {
   ListPartnersQueryDto, PartnerParamsDto, PartnerDocParamsDto, ReviewKycDto, PartnerDecisionDto,
-  CreatePartnerDto, UpdateKycDocumentDto, SaveContactsDto,
+  CreatePartnerDto, UpdateKycDocumentDto, SaveContactsDto, UpdatePartnerDto, PartnerUserParamsDto, UpdatePartnerUserDto,
 } from './dto';
 import { UploadKycDocumentDto } from '../b2b-onboarding/dto';
 import { SuccessResponseDto } from '../../common/dto/success-response.dto';
@@ -43,6 +43,18 @@ export class B2BAdminController {
     const { id, docId } = PartnerDocParamsDto.parse(req.params);
     const data = await this.service.updateDocument(id, docId, adminId(req), UpdateKycDocumentDto.parse(req.body), req.file);
     SuccessResponseDto.send(res, { message: 'KYC document updated', data, req });
+  };
+
+  updatePartner = async (req: Request, res: Response) => {
+    const { id } = PartnerParamsDto.parse(req.params);
+    const data = await this.service.updatePartner(id, adminId(req), UpdatePartnerDto.parse(req.body));
+    SuccessResponseDto.send(res, { message: 'Agency details updated', data, req });
+  };
+
+  updatePartnerUser = async (req: Request, res: Response) => {
+    const { id, userId } = PartnerUserParamsDto.parse(req.params);
+    const data = await this.service.updatePartnerUser(id, userId, adminId(req), UpdatePartnerUserDto.parse(req.body));
+    SuccessResponseDto.send(res, { message: 'User updated', data, req });
   };
 
   saveContacts = async (req: Request, res: Response) => {

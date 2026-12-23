@@ -64,8 +64,10 @@ export function DeparturesTab({ packageId, durationDays }: DeparturesTabProps) {
   const handleFormSubmit = (values: DepartureFormSubmitValues) => {
     setError(null);
     if (formTarget) {
+      const { totalSeats, ...data } = values;
+      const seatsChanged = totalSeats !== undefined && totalSeats !== (formTarget.totalSeats ?? null);
       updateDeparture.mutate(
-        { id: formTarget.id, data: values },
+        { id: formTarget.id, data, ...(seatsChanged ? { totalSeats } : {}) },
         {
           onSuccess: closeForm,
           onError: (err) => setError(getErrorMessage(err)),
@@ -109,6 +111,11 @@ export function DeparturesTab({ packageId, durationDays }: DeparturesTabProps) {
       key: "departureCost",
       header: "Price",
       render: (d) => `US$${(toNumber(d.departureCost) ?? 0).toLocaleString()}`,
+    },
+    {
+      key: "totalSeats",
+      header: "B2B seats",
+      render: (d) => (d.totalSeats == null ? <span className="text-gray-400">No limit</span> : `${d.bookedSeats ?? 0} / ${d.totalSeats}`),
     },
     {
       key: "departureStatus",

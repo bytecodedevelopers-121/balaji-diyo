@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { portal, useQuery, type Page } from "../lib/api";
-import { formatDate, formatMoney } from "../lib/format";
+import { formatDate, formatMoney, bookingCurrency } from "../lib/format";
 import { BookingStatusBadge, PaymentStatusBadge } from "./badges";
 import { Eye, Pencil, XCircle } from "lucide-react";
 import { DataTable, PageHeader, RowActions, SearchInput, Pager, Select, TableToolbar, type Column } from "./ui";
@@ -34,9 +34,9 @@ export function BookingsList() {
     { key: "pkg", header: "Package", render: (b) => <div><p className="text-neutral-900">{b.package?.title ?? "—"}</p>{b.kind === "BOOKING" && <p className="text-xs text-neutral-500">{b.fullName}</p>}</div> },
     { key: "date", header: "Travel", render: (b) => formatDate(b.startDate) },
     { key: "pax", header: "Pax", render: (b) => b.numberOfTraveller },
-    { key: "net", header: "Total", render: (b) => (b.netPayable ? formatMoney(b.netPayable) : "—") },
-    { key: "paid", header: "Paid", render: (b) => (b.kind === "BOOKING" ? formatMoney(b.amountPaid) : "—") },
-    { key: "due", header: "Due", render: (b) => (b.kind === "BOOKING" && Number(b.outstanding) > 0 ? formatMoney(b.outstanding) : "—") },
+    { key: "net", header: "Total", render: (b) => (b.netPayable ? formatMoney(b.netPayable, bookingCurrency(b)) : "—") },
+    { key: "paid", header: "Paid", render: (b) => (b.kind === "BOOKING" ? formatMoney(b.amountPaid, bookingCurrency(b)) : "—") },
+    { key: "due", header: "Due", render: (b) => (b.kind === "BOOKING" && Number(b.outstanding) > 0 ? formatMoney(b.outstanding, bookingCurrency(b)) : "—") },
     { key: "pay", header: "Payment", render: (b) => (b.kind === "BOOKING" ? <PaymentStatusBadge status={b.paymentStatus} /> : "—") },
     { key: "status", header: "Status", render: (b) => <BookingStatusBadge status={b.b2bStatus} /> },
     { key: "created", header: "Created", render: (b) => <span className="text-neutral-600">{formatDate(b.createdAt)}</span> },

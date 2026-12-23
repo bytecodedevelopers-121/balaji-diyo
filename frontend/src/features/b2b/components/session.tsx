@@ -1,7 +1,7 @@
 "use client";
 
-import { createContext, useContext, type ReactNode } from "react";
-import { portal, useQuery } from "../lib/api";
+import { createContext, useContext, useEffect, type ReactNode } from "react";
+import { portal, toPasswordChange, useQuery } from "../lib/api";
 import { Centered, Spinner } from "./ui";
 import type { B2BPartnerStatus, B2BUserRole } from "../types";
 
@@ -15,6 +15,8 @@ export interface PortalUser {
   permissions: string[];
   b2bRole: B2BUserRole | null;
   b2bPartnerStatus: B2BPartnerStatus | null;
+  /** Signed in with a temporary password; the API refuses everything until it is changed. */
+  mustChangePassword?: boolean;
 }
 
 const Ctx = createContext<PortalUser | null>(null);
@@ -22,6 +24,9 @@ const Ctx = createContext<PortalUser | null>(null);
 /** Loads the signed-in agency user once; children render only when it exists (401 redirects to /b2b/login). */
 export function SessionProvider({ children }: { children: ReactNode }) {
   const { data, error } = useQuery<PortalUser>("session", () => portal.session<PortalUser>());
+  const mustChange = !!data?.mustChangePassword;
+  useEffect(() => { if (mustChange) toPasswordChange(); }, [mustChange]);
+  if (mustChange) return <Centered><Spinner /></Centered>;
   if (data) return <Ctx.Provider value={data}>{children}</Ctx.Provider>;
   if (error) return <Centered><p className="text-sm text-red-600">{error}</p></Centered>;
   return <Centered><Spinner /></Centered>;

@@ -1,5 +1,4 @@
 import { PrismaClient } from '@prisma/client';
-import { toContractData } from '../b2b-common/b2b-inputs';
 
 export class B2BPricingRepository {
   constructor(private prisma: PrismaClient) {}
@@ -32,10 +31,12 @@ export class B2BPricingRepository {
     });
   }
 
-  async findActiveContracts(partnerId: string, packageIds: string[]) {
-    const rows = await this.prisma.b2BPartnerContract.findMany({
-      where: { partnerId, packageId: { in: packageIds }, isActive: true },
+  /** This agency's own per-person USD price for the package (null when none is set). */
+  async findAgentUnitPriceUsd(partnerId: string, packageId: string) {
+    const row = await this.prisma.b2BPartnerPackagePrice.findUnique({
+      where: { partnerId_packageId: { partnerId, packageId } },
+      select: { priceUsd: true },
     });
-    return rows.map((r) => ({ packageId: r.packageId, contract: toContractData(r) }));
+    return row?.priceUsd ?? null;
   }
 }

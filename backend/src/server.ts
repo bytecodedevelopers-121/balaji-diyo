@@ -5,6 +5,7 @@ import env from "./config/env";
 import { ensureUploadFolders } from "./config/storage";
 import { startBookingPaymentScheduler } from "./modules/b2b-booking/b2b-booking.scheduler";
 import { b2bBookingService } from "./config/container";
+import { syncBuiltInPartnerRoles } from "./modules/b2b-common/b2b-permissions";
 // ── Crash guards ───────────────────────────────────────────────────────────
 process.on("uncaughtException", (err: Error) => {
   console.error("❌ UNCAUGHT EXCEPTION — shutting down:", err);
@@ -52,6 +53,9 @@ async function startServer() {
     console.log("✅ Upload folders ready");
     await prisma.$queryRaw`SELECT 1`;
     console.log("✅ Database query test passed");
+    await syncBuiltInPartnerRoles(prisma)
+      .then(() => console.log("✅ Built-in agency roles synced"))
+      .catch((err) => console.error("❌ Could not sync built-in agency roles:", err));
 
     const onListen = () => {
       console.log(`🚀 Server running on ${appConfig.port}`);

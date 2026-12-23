@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { staff, useAction, useQuery, type Page } from "../lib/api";
 import { formatDate } from "../lib/format";
 import { Alert, Centered, Input, Select, Spinner } from "../components/ui";
@@ -87,21 +87,24 @@ function CapacityLoader() {
 
 function CapacityEditor({ departure }: { departure: LookupDeparture }) {
   const router = useRouter();
+  // Opened from Departures & manifests → return there; otherwise back to Allotments.
+  const fromDepartures = useSearchParams().get("from") === "departures";
+  const back = fromDepartures ? "/b2b/ops/departures" : BACK;
   const save = useAction((body: unknown) => staff.send("PATCH", `departure-capacity/${departure.id}`, body).then(() => true as const));
   const [totalSeats, setTotalSeats] = useState(departure.totalSeats?.toString() ?? "");
-  const [cutoffHours, setCutoffHours] = useState(String(departure.cutoffHours ?? 24));
-  const submit = async () => { if (await save.run({ totalSeats: totalSeats === "" ? null : Number(totalSeats), cutoffHours: Number(cutoffHours) })) router.push(BACK); };
+  const [cutoffHours, setCutoffHours] = useState(String(departure.cutoffHours ?? 0));
+  const submit = async () => { if (await save.run({ totalSeats: totalSeats === "" ? null : Number(totalSeats), cutoffHours: Number(cutoffHours) })) router.push(back); };
   return (
     <FormPage
       title={`Capacity · ${formatDate(departure.departureDate)}`}
       subtitle={`Booked ${departure.bookedSeats ?? 0}`}
-      crumbs={[{ label: "Allotments", href: BACK }, { label: "Capacity" }]}
-      error={save.error} backHref={BACK} saveLabel="Save capacity" saving={save.pending} onSave={submit}
+      crumbs={[fromDepartures ? { label: "Departures", href: back } : { label: "Allotments", href: back }, { label: "Capacity" }]}
+      error={save.error} backHref={back} saveLabel="Save capacity" saving={save.pending} onSave={submit}
     >
       <Section title="Seats & cut-off" hint="Leave capacity blank to keep this departure uncapped. It can't drop below seats already booked or reserved by allotments.">
         <div className="grid gap-4 sm:grid-cols-2">
           <Input label="Total seats" type="number" min={0} value={totalSeats} onChange={(e) => setTotalSeats(e.target.value)} hint="Blank = not tracked" />
-          <Input label="Default cut-off (hours before departure)" type="number" min={0} value={cutoffHours} onChange={(e) => setCutoffHours(e.target.value)} />
+          <Input label="Cut-off (hours before the departure date; 0 = book until the day before)" type="number" min={0} value={cutoffHours} onChange={(e) => setCutoffHours(e.target.value)} />
         </div>
       </Section>
     </FormPage>

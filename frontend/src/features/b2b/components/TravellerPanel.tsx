@@ -4,6 +4,7 @@ import { useState } from "react";
 import { portal, useAction } from "../lib/api";
 import { formatDate } from "../lib/format";
 import { Alert, Badge, Btn, Card, Input, Modal, Select } from "./ui";
+import { CountryFields } from "./CountryFields";
 import { TravellerDetailFields } from "./TravellerFields";
 import { TRAVELLER_DOC_LABELS, type B2BBooking, type BookingTraveller, type TravellerDocType, type TravellerInput } from "../types";
 
@@ -74,8 +75,7 @@ export function TravellerEditModal({ path, t, onClose, onDone }: { path: string;
           <Input label="Full name" required value={f.fullName} onChange={(e) => up({ fullName: e.target.value })} />
           <Input label="Email" type="email" required value={f.email} onChange={(e) => up({ email: e.target.value })} />
           <Input label="Mobile" value={f.mobileNumber ?? ""} onChange={(e) => up({ mobileNumber: e.target.value })} />
-          <Input label="Nationality" required value={f.nationality} onChange={(e) => up({ nationality: e.target.value })} />
-          <Input label="Country code" required value={f.countryCode} onChange={(e) => up({ countryCode: e.target.value })} />
+          <CountryFields nationality={f.nationality} countryCode={f.countryCode} onChange={up} />
           <Select label="Gender" value={f.gender ?? ""} placeholder="—" options={[{ value: "Female", label: "Female" }, { value: "Male", label: "Male" }, { value: "Other", label: "Other" }]} onChange={(e) => up({ gender: e.target.value })} />
         </div>
         <TravellerDetailFields t={f} onChange={up} />

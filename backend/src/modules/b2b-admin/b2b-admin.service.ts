@@ -6,10 +6,13 @@ import { KycStorage } from '../b2b-common/b2b-kyc-storage';
 import { buildAuditEntry } from '../b2b-common/b2b-audit';
 import { toPartnerView } from '../b2b-common/b2b-partner.mapper';
 import bcrypt from 'bcrypt';
-import { createHash, randomBytes, randomUUID } from 'crypto';
+import { randomBytes, randomUUID } from 'crypto';
 import { sendMail } from '../../lib/mail';
+import { b2bPortalLink } from '../../config/portal';
+import { formatEmailDate, renderEmail } from '../../lib/email-template';
+import { generateTemporaryPassword, TEMP_PASSWORD_TTL_MS } from '../../common/utils/temporary-password';
 import type { UploadKycDocumentDtoType } from '../b2b-onboarding/dto';
-import type { ContactPersonDtoType, SaveContactsDtoType, CreatePartnerDtoType, ListPartnersQueryDtoType, ReviewKycDtoType, UpdateKycDocumentDtoType, PartnerDecisionDtoType } from './dto';
+import type { ContactPersonDtoType, SaveContactsDtoType, CreatePartnerDtoType, UpdatePartnerDtoType, UpdatePartnerUserDtoType, ListPartnersQueryDtoType, ReviewKycDtoType, UpdateKycDocumentDtoType, PartnerDecisionDtoType } from './dto';
 
 /** Exactly one primary contact (the first, if none is marked); empty strings become null. */
 const normalizeContacts = (list: ContactPersonDtoType[]) => {
@@ -34,32 +37,62 @@ export class B2BAdminService {
   // ── Partners ──────────────────────────────────────────────────────────────
 
   /**
-   * Staff create an agency directly (existing partners, offline onboarding): it starts ACTIVE, and its first admin sets
-   * their own password through a one-time link (valid 3 days). The link is returned once so staff can pass it on when
-   * email isn't configured; the password itself is never known to anyone.
+   * Staff create an agency directly (existing partners, offline onboarding): it starts ACTIVE. Its first admin gets a
+   * system-generated temporary password (valid 72 hours) by email together with their login email, and must choose
+   * their own password at first sign-in (enforced by the API, not just the portal UI). The temporary password is
+   * returned to staff only when the email could not be sent, so it is never shown when it isn't needed.
    */
   async createPartner(adminId: string, dto: CreatePartnerDtoType) {
     if (await this.repository.findUserByEmail(dto.adminEmail)) throw new ApiError(409, 'An account with this email already exists');
     if (dto.taxOrRegNumber && (await this.repository.findPartnerByTaxNumber(dto.taxOrRegNumber))) throw new ApiError(409, 'A partner with this tax / registration number already exists');
     const role = await this.repository.ensurePartnerRole();
 
-    const token = randomBytes(32).toString('base64url');
-    const { adminFirstName, adminLastName, adminEmail, creditLimit, contacts, ...rest } = dto;
+    const temporaryPassword = generateTemporaryPassword();
+    const tempPasswordExpiresAt = new Date(Date.now() + TEMP_PASSWORD_TTL_MS);
+    const { adminFirstName, adminLastName, adminEmail, contacts, ...rest } = dto;
     const code = `JT-${Array.from(randomBytes(8), (b) => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b % 32]).join('')}`;
     const result = await this.repository.createActivePartner({
       partnerId: randomUUID(), partnerCode: code, roleId: role.id, adminId,
-      passwordHash: await bcrypt.hash(randomBytes(24).toString('base64url'), 12), // unusable until the admin sets their own
-      tokenHash: createHash('sha256').update(token).digest('hex'), tokenExpiresAt: new Date(Date.now() + 3 * 86_400_000),
-      partner: { ...Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)), legalName: dto.legalName, email: dto.email, country: dto.country, creditLimit: (creditLimit ?? 0).toString() } as never,
+      passwordHash: await bcrypt.hash(temporaryPassword, 12),
+      tempPasswordExpiresAt,
+      partner: { ...Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)), legalName: dto.legalName, email: dto.email, country: dto.country } as never,
       contacts: contacts ? normalizeContacts(contacts).map(({ id: _id, ...c }) => ({ ...c, phone: c.phone ?? undefined, email: c.email ?? undefined })) : undefined,
       admin: { email: adminEmail, firstName: adminFirstName, lastName: adminLastName },
     });
-    const setupLink = `${(process.env.B2B_PORTAL_URL || 'http://localhost:3000').replace(/\/$/, '')}/b2b/reset-password?token=${encodeURIComponent(token)}`;
-    void sendMail({
-      to: adminEmail, subject: 'Your partner portal account is ready',
-      html: `<p>Hello ${adminFirstName.replace(/[<>&"']/g, '')},</p><p>An account for <strong>${dto.legalName.replace(/[<>&"']/g, '')}</strong> has been created. Choose your password here (link valid for 3 days):</p><p><a href="${setupLink}">Set my password</a></p>`,
+
+    const loginUrl = b2bPortalLink('/b2b/login');
+    const emailed = await this.sendWelcomeEmail({
+      to: adminEmail, firstName: adminFirstName, agencyName: dto.tradeName || dto.legalName, loginUrl, temporaryPassword, expiresAt: tempPasswordExpiresAt,
     });
-    return { ...result, setupLink };
+    return {
+      ...result,
+      credentials: {
+        loginEmail: adminEmail,
+        loginUrl,
+        expiresAt: tempPasswordExpiresAt,
+        emailed,
+        ...(emailed ? {} : { temporaryPassword }),
+      },
+    };
+  }
+
+  /** Best-effort welcome email with the temporary password; resolves false when it could not be handed to SMTP. */
+  private async sendWelcomeEmail(p: { to: string; firstName: string; agencyName: string; loginUrl: string; temporaryPassword: string; expiresAt: Date }): Promise<boolean> {
+    try {
+      const subject = 'Your partner portal login details';
+      const expiresOn = `${formatEmailDate(p.expiresAt)}, ${p.expiresAt.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' })} UTC`;
+      return await sendMail({
+        to: p.to,
+        subject,
+        html: renderEmail('b2b-partner-welcome', {
+          subject, preheader: `Your login details for the ${p.agencyName} partner portal account.`,
+          firstName: p.firstName, agencyName: p.agencyName, email: p.to, loginUrl: p.loginUrl, temporaryPassword: p.temporaryPassword, expiresOn,
+        }),
+      });
+    } catch (err) {
+      console.error('b2b-admin: partner welcome email failed', { to: p.to, err });
+      return false;
+    }
   }
 
   async listPartners(dto: ListPartnersQueryDtoType) {
@@ -81,7 +114,7 @@ export class B2BAdminService {
         : {}),
     };
     const { items, total } = await this.repository.listPartners(where, pagination.skip, pagination.take);
-    const rows = items.map(({ kycDocuments, walletBalance: _w, creditUsed: _u, creditAlertSentAt: _a, deletedAt: _d, ...p }) => ({
+    const rows = items.map(({ kycDocuments, walletBalance: _w, deletedAt: _d, ...p }) => ({
       ...p,
       kyc: { total: kycDocuments.length, verified: kycDocuments.filter((d) => d.isVerified).length },
     }));
@@ -93,6 +126,42 @@ export class B2BAdminService {
     if (!partner) throw new ApiError(404, 'Partner not found');
     const { users, contacts, ...rest } = partner;
     return { ...toPartnerView(rest), users, contacts };
+  }
+
+  /** Staff correct an agency's business details (only the fields sent change). */
+  async updatePartner(partnerId: string, adminId: string, dto: UpdatePartnerDtoType) {
+    const before = await this.repository.findPartnerDetail(partnerId);
+    if (!before) throw new ApiError(404, 'Partner not found');
+    if (dto.taxOrRegNumber && (await this.repository.findPartnerByTaxNumber(dto.taxOrRegNumber, partnerId))) {
+      throw new ApiError(409, 'A partner with this tax / registration number already exists');
+    }
+    const data = Object.fromEntries(Object.entries(dto).filter(([, v]) => v !== undefined)) as Prisma.B2BPartnerUncheckedUpdateInput;
+    const changed = Object.keys(data).filter((k) => (before as Record<string, unknown>)[k] !== (data as Record<string, unknown>)[k]);
+    if (changed.length > 0) {
+      await this.repository.updatePartnerDetails(partnerId, data, buildAuditEntry({
+        actorType: 'admin', actorId: adminId, action: 'partner.details_updated', title: 'Agency details updated', category: 'b2b_partner', categoryId: partnerId,
+        data: { fields: changed, from: Object.fromEntries(changed.map((k) => [k, (before as Record<string, unknown>)[k] ?? null])), to: Object.fromEntries(changed.map((k) => [k, (data as Record<string, unknown>)[k] ?? null])) },
+      }));
+    }
+    return this.getPartner(partnerId);
+  }
+
+  /**
+   * Staff correct a portal user's name or login email. The user signs in with the new email from then on; their
+   * password is unchanged, so after fixing a mistyped email staff send a password reset link to the new address.
+   */
+  async updatePartnerUser(partnerId: string, userId: string, adminId: string, dto: UpdatePartnerUserDtoType) {
+    const user = await this.repository.findPartnerUser(partnerId, userId);
+    if (!user) throw new ApiError(404, 'User not found for this agency');
+    if (dto.email && dto.email.toLowerCase() !== user.email.toLowerCase() && (await this.repository.findOtherUserByEmail(dto.email, userId))) {
+      throw new ApiError(409, 'An account with this email already exists');
+    }
+    const data = Object.fromEntries(Object.entries(dto).filter(([k, v]) => v !== undefined && v !== (user as Record<string, unknown>)[k])) as Record<string, string>;
+    if (Object.keys(data).length === 0) return (await this.getPartner(partnerId)).users.find((u) => u.id === userId);
+    return this.repository.updatePartnerUser(userId, data, buildAuditEntry({
+      actorType: 'admin', actorId: adminId, action: 'partner.user_updated', title: data.email ? 'Portal user login email changed' : 'Portal user updated', category: 'b2b_partner', categoryId: partnerId,
+      data: { userId, from: Object.fromEntries(Object.keys(data).map((k) => [k, (user as Record<string, unknown>)[k] ?? null])), to: data },
+    }));
   }
 
   async saveContacts(partnerId: string, adminId: string, dto: SaveContactsDtoType) {
@@ -226,27 +295,13 @@ export class B2BAdminService {
       throw new ApiError(400, 'rejectionReason only applies together with a SUSPENDED status');
     }
 
-    // Credit limit — only changes when given explicitly.
-    const creditLimit = dto.creditLimit !== undefined ? new Prisma.Decimal(dto.creditLimit) : undefined;
-    if (creditLimit) {
-      if (creditLimit.lessThan(partner.creditUsed)) {
-        throw new ApiError(409, 'Credit limit cannot be lower than the credit already in use');
-      }
-      if (!creditLimit.equals(partner.creditLimit)) {
-        data.creditLimit = creditLimit;
-        // Re-arm the 80% alert when a bigger limit drops utilization back under the threshold.
-        if (creditLimit.gt(partner.creditLimit) && !creditLimit.isZero() && partner.creditUsed.dividedBy(creditLimit).lt(0.8)) data.creditAlertSentAt = null;
-        log('partner.credit_updated', 'Partner credit limit updated', { from: partner.creditLimit.toString(), to: creditLimit.toString() });
-      }
-    }
-
     // Currency — no FX handling yet, so it is frozen once money has moved.
     if (dto.currency && dto.currency !== partner.currency) {
-      if (!partner.walletBalance.isZero() || !partner.creditUsed.isZero()) {
-        throw new ApiError(409, 'Currency cannot be changed while the wallet balance or credit in use is non-zero');
+      if (!partner.walletBalance.isZero()) {
+        throw new ApiError(409, 'Currency cannot be changed while the wallet balance is non-zero');
       }
       data.currency = dto.currency;
-      log('partner.credit_updated', 'Partner currency updated', { currencyFrom: partner.currency, currencyTo: dto.currency });
+      log('partner.currency_updated', 'Partner currency updated', { currencyFrom: partner.currency, currencyTo: dto.currency });
     }
 
     if (Object.keys(data).length === 0) throw new ApiError(409, 'No changes to apply');

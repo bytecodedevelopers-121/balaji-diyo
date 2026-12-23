@@ -8,7 +8,7 @@ import { isStaffUser, userCan, usePortalUser } from "./session";
 
 const STAFF_HOMES: [string, string][] = [
   ["read:b2b_finance", "/b2b/ops/overview"], ["read:b2b_booking", "/b2b/ops/bookings"],
-  ["read:b2b_contract", "/b2b/ops/contracts"], ["read:b2b_allotment", "/b2b/ops/allotments"],
+  ["read:b2b_allotment", "/b2b/ops/allotments"],
 ];
 
 /** Agency users get their dashboard; staff land on the first operations page their role allows. */

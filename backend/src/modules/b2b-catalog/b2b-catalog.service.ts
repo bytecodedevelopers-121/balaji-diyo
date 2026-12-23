@@ -3,9 +3,11 @@ import { PaginationDto, PaginationQueryDto } from '../../common/dto/pagination.d
 import { B2BCatalogRepository } from './b2b-catalog.repository';
 import { B2BPricingRepository } from '../b2b-pricing/b2b-pricing.repository';
 import { computeAvailability } from '../b2b-inventory/availability';
-import { findApplicableContract, isDepartureBookable, resolveRate } from '../b2b-pricing/pricing.engine';
-import type { ContractData, DepartureData, PackageData, PriceGroupData, RateResult } from '../b2b-pricing/pricing.types';
+import { isDepartureBookable, resolveRate } from '../b2b-pricing/pricing.engine';
+import type { DepartureData, PackageData, PriceGroupData, RateResult } from '../b2b-pricing/pricing.types';
 import type { Dec } from '../b2b-common/b2b-money';
+import { fxView, priceInAllCurrencies } from '../b2b-common/b2b-fx';
+import { tryGetUsdRates, type UsdRates } from '../../lib/exchange-rate';
 import type { AllotmentSeats, DepartureSeats } from '../b2b-inventory/availability';
 import type { ListCatalogQueryDtoType } from './dto';
 
@@ -21,10 +23,23 @@ const toDepartureData = (d: DepartureRow): DepartureData => ({
   departureDate: d.departureDate, departureCost: d.departureCost, cutoffHours: d.cutoffHours, departureStatus: d.departureStatus,
 });
 
-/** Compact rate for catalog display — at the contract's minimum party size (or 1). */
+type AgencyPrice = { settlementCurrency: string; agentUnitPriceUsd: Dec | null; fx: UsdRates | null };
+
+/** The agency's own USD price for a package; resolveRate converts it to the settlement currency. */
+const agencyPrice = (usd: Dec | null, settlementCurrency: string, fx: UsdRates | null): AgencyPrice => ({
+  settlementCurrency,
+  agentUnitPriceUsd: usd,
+  fx,
+});
+
+/** The agency's USD price with its NPR / INR equivalents, for display (empty when it has no own price). */
+const agentPriceList = (usd: Dec | null, fx: UsdRates | null) => (usd ? priceInAllCurrencies(usd, fx).map(({ currency, price }) => ({ currency, price })) : []);
+
+/** Compact rate for catalog display, per person (party of 1). */
 const rateSummary = (r: RateResult) => ({
-  rateSource: r.rateSource, rateType: r.rateType, currency: r.currency, paxCount: r.paxCount, unitPrice: r.unitPrice,
-  commissionPct: r.commissionPct, commissionAmount: r.commissionAmount, netPayable: r.netPayable, grossAmount: r.grossAmount,
+  rateSource: r.rateSource, currency: r.currency, paxCount: r.paxCount, unitPrice: r.unitPrice,
+  agentUnitPriceUsd: r.agentUnitPriceUsd, exchangeRate: r.exchangeRate,
+  netPayable: r.netPayable, grossAmount: r.grossAmount,
   eligible: r.eligible, reasons: r.reasons,
 });
 
@@ -34,19 +49,19 @@ export class B2BCatalogService {
     private pricing: B2BPricingRepository,
   ) {}
 
-  private async assertActivePartner(partnerId: string): Promise<void> {
+  /** Returns the agency's settlement currency: catalog rates are resolved in it. */
+  private async assertActivePartner(partnerId: string): Promise<{ currency: string }> {
     const partner = await this.pricing.findPartner(partnerId);
     if (!partner) throw new ApiError(404, 'Partner not found');
     if (partner.status !== 'ACTIVE') throw new ApiError(403, 'Partner account is not active');
+    return { currency: partner.currency };
   }
 
   private departureView(
-    d: DepartureRow, partnerId: string, pkg: PackageData, groups: PriceGroupData[], contracts: ContractData[], now: Date,
+    d: DepartureRow, partnerId: string, pkg: PackageData, groups: PriceGroupData[], now: Date, price: AgencyPrice,
   ) {
-    const contract = findApplicableContract(contracts, d.departureDate);
     const rate = resolveRate({
-      pkg, priceGroups: groups, contracts, departure: toDepartureData(d), travelDate: d.departureDate,
-      paxCount: Math.max(1, contract?.minPax ?? 1), agentMarkup: null, now,
+      pkg, priceGroups: groups, departure: toDepartureData(d), travelDate: d.departureDate, paxCount: 1, now, ...price,
     });
     const availability = computeAvailability(d, d.allotments, partnerId, now);
     return {
@@ -62,59 +77,96 @@ export class B2BCatalogService {
   }
 
   async list(partnerId: string, dto: ListCatalogQueryDtoType) {
-    await this.assertActivePartner(partnerId);
+    const { currency } = await this.assertActivePartner(partnerId);
     const pagination = new PaginationQueryDto({ page: dto.page, perPage: dto.perPage });
+    const { rows, total, fx } = await this.catalogRows(partnerId, currency, dto.q, pagination.skip, pagination.take);
+    return { ...PaginationDto.create({ items: rows, page: pagination.page, perPage: pagination.perPage, total }), fx: fxView(fx) };
+  }
+
+  /**
+   * Staff view of what an agency pays for each active package: the same rate the partner portal shows
+   * (own price, else the all-agents price, per resolveRate). Unlike the portal it works for
+   * a suspended agency too, so staff can check its prices before reactivating it.
+   */
+  async effectivePricesForStaff(partnerId: string) {
+    const partner = await this.pricing.findPartner(partnerId);
+    if (!partner) throw new ApiError(404, 'Partner not found');
+    const { rows } = await this.catalogRows(partnerId, partner.currency, undefined, 0, 500);
+    return rows.map((r) => ({ packageId: r.id, title: r.title, settlementCurrency: r.settlementCurrency, rate: r.rate }));
+  }
+
+  private async catalogRows(partnerId: string, currency: string, q: string | undefined, skip: number, take: number) {
     const now = new Date();
-    const { items, total } = await this.repository.findPackagesPage(dto.q, pagination.skip, pagination.take, now);
+    const { items, total } = await this.repository.findPackagesPage(q, skip, take, now);
     const ids = items.map((p) => p.id);
-    const [contractRows, agentPrices] = await Promise.all([
-      this.pricing.findActiveContracts(partnerId, ids),
+    const [agentPrices, fx] = await Promise.all([
       this.repository.findAgentPrices(partnerId, ids),
+      tryGetUsdRates(),
     ]);
+    const usdById = new Map(agentPrices.map((a) => [a.packageId, a.priceUsd]));
 
     const rows = items.map((p) => {
-      const contracts = contractRows.filter((c) => c.packageId === p.id).map((c) => c.contract);
       const next = p.departures[0] ?? null;
       const travelDate = next?.departureDate ?? now;
-      const contract = findApplicableContract(contracts, travelDate);
+      const usd = usdById.get(p.id) ?? null;
+      const price = agencyPrice(usd, currency, fx);
       const rate = resolveRate({
-        pkg: p, priceGroups: p.priceGroups, contracts, departure: next ? toDepartureData(next) : null, travelDate,
-        paxCount: Math.max(1, contract?.minPax ?? 1), agentMarkup: null, now,
+        pkg: p, priceGroups: p.priceGroups, departure: next ? toDepartureData(next) : null, travelDate, paxCount: 1, now, ...price,
       });
       const { priceGroups: _pg, departures: _d, _count, discount: _disc, b2bNetPrice: _net, ...summary } = p;
       return {
         ...summary,
-        agentPrices: agentPrices.filter((a) => a.packageId === p.id).map(({ currency, price }) => ({ currency, price })),
-        hasContract: contracts.length > 0,
+        agentPrices: agentPriceList(usd, fx),
+        settlementCurrency: currency,
         upcomingDepartures: _count.departures,
-        nextDeparture: next ? this.departureView(next, partnerId, p, p.priceGroups, contracts, now) : null,
+        nextDeparture: next ? this.departureView(next, partnerId, p, p.priceGroups, now, price) : null,
         rate: rateSummary(rate),
       };
     });
-    return PaginationDto.create({ items: rows, page: pagination.page, perPage: pagination.perPage, total });
+    return { rows, total, fx };
   }
 
   async detail(partnerId: string, packageId: string) {
-    await this.assertActivePartner(partnerId);
+    const { currency } = await this.assertActivePartner(partnerId);
     const pkg = await this.repository.findPackageDetail(packageId);
     if (!pkg) throw new ApiError(404, 'Package not found');
     const now = new Date();
-    const [departures, contractRows, agentPrices] = await Promise.all([
+    const [departures, agentPrices, fx] = await Promise.all([
       this.repository.findUpcomingDepartures(pkg.id, now),
-      this.pricing.findActiveContracts(partnerId, [pkg.id]),
       this.repository.findAgentPrices(partnerId, [pkg.id]),
+      tryGetUsdRates(),
     ]);
-    const contracts = contractRows.map((c) => c.contract);
-    const { discount: _disc, b2bNetPrice: _net, ...publicFields } = pkg;
+    const usd = agentPrices[0]?.priceUsd ?? null;
+    const price = agencyPrice(usd, currency, fx);
+    // The price that applies right now (next departure, or today), so the portal can show it with its source.
+    const next = departures[0] ?? null;
+    const travelDate = next?.departureDate ?? now;
+    const rate = resolveRate({
+      pkg, priceGroups: pkg.priceGroups, departure: next ? toDepartureData(next) : null, travelDate, paxCount: 1, now, ...price,
+    });
+    const { discount: _disc, b2bNetPrice: _net, destination, grade, style, meals, accommodation, transportation, itinerary, ...publicFields } = pkg;
     return {
       ...publicFields,
-      agentPrices: agentPrices.map(({ currency, price }) => ({ currency, price })),
-      // The partner's OWN contracts only (query is scoped by partnerId).
-      contracts: contracts.map((c) => ({
-        id: c.id, rateType: c.rateType, netUnitPrice: c.netUnitPrice, commissionPct: c.commissionPct, validFrom: c.validFrom, validTo: c.validTo,
-        blackoutDates: c.blackoutDates, minPax: c.minPax, maxPax: c.maxPax, cutoffHours: c.cutoffHours,
-      })),
-      departures: departures.map((d) => this.departureView(d, partnerId, pkg, pkg.priceGroups, contracts, now)),
+      // Trip facts as plain labels (null when the package doesn't set one).
+      facts: {
+        destination: destination?.title ?? null,
+        grade: grade?.title ?? null,
+        style: style?.title ?? null,
+        meals: meals?.title ?? null,
+        accommodation: accommodation?.title ?? null,
+        transportation: transportation?.title ?? null,
+      },
+      itinerary: itinerary && !itinerary.deletedAt
+        ? itinerary.details.map((d) => ({
+          id: d.id, day: d.itineraryDay, title: d.itineraryTitle, summary: d.itineraryShortDescription,
+          accommodation: d.accommodation, meals: d.meals, elevation: d.destinationElevation,
+        }))
+        : [],
+      agentPrices: agentPriceList(usd, fx),
+      settlementCurrency: currency,
+      fx: fxView(fx),
+      rate: rateSummary(rate),
+      departures: departures.map((d) => this.departureView(d, partnerId, pkg, pkg.priceGroups, now, price)),
     };
   }
 }

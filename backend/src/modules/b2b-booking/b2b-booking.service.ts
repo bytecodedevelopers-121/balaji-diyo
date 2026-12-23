@@ -10,26 +10,24 @@ import {
   PaginationQueryDto,
 } from "../../common/dto/pagination.dto";
 import { buildAuditEntry, type B2BAuditAction } from "../b2b-common/b2b-audit";
-import { Dec, ZERO, round2 } from "../b2b-common/b2b-money";
+import { BASE_CATALOG_CURRENCY, Dec, ZERO, round2 } from "../b2b-common/b2b-money";
 import {
   B2BFinanceRepository,
+  DUE_STATUSES,
   FinanceTx,
 } from "../b2b-finance/b2b-finance.repository";
 import {
   B2BLedgerService,
-  assertUsdSettlement,
+  assertSettlesIn,
 } from "../b2b-ledger/b2b-ledger.service";
 import {
+  assertWalletCovers,
   fundingFromCode,
   paymentOptionsCode,
-  planFunding,
-} from "../b2b-ledger/credit.policy";
+} from "../b2b-ledger/funding.policy";
 import { sendMail } from "../../lib/mail";
 import type {
-  CreditAlertEvent,
   FundingMethod,
-  FundingPlan,
-  ImmediateFunding,
   LockedPartner,
 } from "../b2b-ledger/ledger.types";
 import {
@@ -38,8 +36,9 @@ import {
 } from "../b2b-inventory/availability";
 import type { LockedDeparture } from "../b2b-inventory/b2b-inventory.repository";
 import { resolveRate } from "../b2b-pricing/pricing.engine";
+import { withFrozenRate } from "../b2b-common/b2b-fx";
+import { tryGetUsdRates, type UsdRates } from "../../lib/exchange-rate";
 import type {
-  MarkupMode,
   PolicyIssue,
   RateResult,
 } from "../b2b-pricing/pricing.types";
@@ -50,7 +49,6 @@ import {
   type TravellerIssue,
 } from "../b2b-traveller/traveller.rules";
 import {
-  allocateRefund,
   daysUntil,
   derivePaymentStatus,
   penaltyPctFor,
@@ -128,7 +126,7 @@ const endDateFor = (
   return new Date(start.getTime() + (days - 1) * DAY_MS);
 };
 
-/** Booking-blocking policy reasons → HTTP errors (conflicts are 409, contract-rule violations 422). */
+/** Booking-blocking policy reasons → HTTP errors (conflicts are 409, rule violations 422). */
 const failOnPolicy = (reasons: PolicyIssue[], ignore: string[] = []): void => {
   const r = reasons.find((x) => !ignore.includes(x.code));
   if (r)
@@ -175,13 +173,36 @@ const searchWhere = (q: string): Prisma.BookingWhereInput[] => {
   return conds;
 };
 
+/** Invoice state after a booking is charged: paid only when the wallet covered all of it. */
+const invoiceSettlement = (net: Dec, charged: Dec) =>
+  charged.gte(net)
+    ? { invoiceStatus: 1, invoiceNote: `Settled from wallet ${net.toString()}` }
+    : {
+        invoiceStatus: 0,
+        invoiceNote: charged.gt(0)
+          ? `Paid from wallet ${charged.toString()}; ${net.minus(charged).toString()} due`
+          : `${net.toString()} due`,
+      };
+
+/** Custom bookings carry no currency of their own: their agreed amounts are in the agency's settlement currency. */
+const customView = <C extends { b2bPartner: { currency: string } | null }>(c: C) => ({
+  kind: "CUSTOM" as const,
+  ...c,
+  currency: c.b2bPartner?.currency ?? BASE_CATALOG_CURRENCY,
+});
+
 export class B2BBookingService {
   constructor(
     private repository: B2BFinanceRepository,
     private ledger: B2BLedgerService,
     // Pilgrim document files; removed when an approved amendment replaces the traveller list.
     private travellerFiles: { removeQuietly(keys: string[]): Promise<void> },
-  ) {}
+  ) {
+    // Money coming into the wallet (top-up, refund, adjustment) pays off unpaid bookings first.
+    this.ledger.setDuesSettler((tx, partner, actorId) =>
+      this.applyWalletToDues(tx, partner, actorId),
+    );
+  }
 
   /** Event payloads carry booking facts only — no traveller PII. */
   private eventData(
@@ -250,14 +271,14 @@ export class B2BBookingService {
 
   private async priceFor(
     tx: FinanceTx,
-    partnerId: string,
+    partner: { id: string; currency: string },
     dep: LockedDeparture,
     pax: number,
-    markup: { amount: Dec; mode: MarkupMode } | null,
     now: Date,
+    fx: UsdRates | null,
   ) {
     const [inputs, full] = await Promise.all([
-      tx.findPricingInputs(partnerId, dep.packageId),
+      tx.findPricingInputs(partner.id, dep.packageId),
       tx.findDepartureFull(dep.id),
     ]);
     if (!inputs.pkg || !full)
@@ -265,7 +286,6 @@ export class B2BBookingService {
     const rate = resolveRate({
       pkg: inputs.pkg,
       priceGroups: inputs.priceGroups,
-      contracts: inputs.contracts,
       departure: {
         departureDate: dep.departureDate,
         departureCost: new Dec(full.departureCost.toString()),
@@ -274,8 +294,10 @@ export class B2BBookingService {
       },
       travelDate: dep.departureDate,
       paxCount: pax,
-      agentMarkup: markup,
       now,
+      settlementCurrency: partner.currency,
+      agentUnitPriceUsd: inputs.agentUnitPriceUsd,
+      fx,
     });
     return { rate, inputs };
   }
@@ -289,7 +311,6 @@ export class B2BBookingService {
     travellers: TravellerRow[];
     status: "CONFIRMED" | "PENDING_APPROVAL";
     method: FundingMethod;
-    markup: Dec;
     pickupDetails?: string | null;
     createdById?: string | null;
   }): Prisma.BookingUncheckedCreateInput {
@@ -313,119 +334,66 @@ export class B2BBookingService {
       mobileNumber: lead.mobileNumber ?? null,
       pickupDetails: a.pickupDetails ?? null,
       paymentOptions: paymentOptionsCode(a.method),
-      // totalPrice = what the agent's end client pays; the partner owes `netPayable`.
-      totalPrice: a.rate.clientDisplayAmount,
+      // B2B prices are NET with no agent markup, so the booking total is what the agency owes.
+      totalPrice: a.rate.netPayable,
       payablePercentage: 100,
       channel: "B2B",
       b2bPartnerId: a.partnerId,
       b2bStatus: a.status,
       b2bCreatedById: a.createdById ?? null,
-      agentMarkup: a.markup,
-      commissionAmount: a.rate.commissionAmount,
+      commissionAmount: ZERO, // legacy column: B2B prices are NET
       netPayable: a.rate.netPayable,
-      // Wallet/credit bookings are settled in the same transaction (amountPaid is set when that happens, see recordImmediatePayment).
+      currency: a.rate.currency,
+      exchangeRate: a.rate.exchangeRate,
+      // Starts unpaid: the wallet pays what it can in the same transaction (see chargeAvailable), the rest stays due.
       paymentStatus: "UNPAID",
       amountPaid: 0,
       travellers: { create: a.travellers },
     };
   }
 
-  /** Debits the booking's cost: wallet part as BOOKING_DEBIT, credit part as CREDIT_LINE_DRAW. */
+  /** Debits the booking's cost from the wallet as BOOKING_DEBIT. */
   private async settle(
     tx: FinanceTx,
     partner: LockedPartner,
-    plan: FundingPlan,
+    amount: Dec,
     ref: { type: "BOOKING" | "CUSTOM_BOOKING" | "AMENDMENT"; id: string },
     description: string,
     userId: string,
-  ): Promise<{
-    partner: LockedPartner;
-    entryIds: string[];
-    alerts: CreditAlertEvent[];
-  }> {
-    let p = partner;
-    const entryIds: string[] = [];
-    const alerts: CreditAlertEvent[] = [];
-    if (plan.wallet.gt(0)) {
-      const r = await this.ledger.post(tx, p, {
-        account: "WALLET",
-        direction: "DEBIT",
-        entryType: "BOOKING_DEBIT",
-        amount: plan.wallet,
-        referenceType: ref.type,
-        referenceId: ref.id,
-        description,
-        createdById: userId,
-      });
-      p = r.partner;
-      if (r.entryId) entryIds.push(r.entryId);
-      if (r.alert) alerts.push(r.alert);
-    }
-    if (plan.credit.gt(0)) {
-      const r = await this.ledger.post(tx, p, {
-        account: "CREDIT",
-        direction: "DEBIT",
-        entryType: "CREDIT_LINE_DRAW",
-        amount: plan.credit,
-        referenceType: ref.type,
-        referenceId: ref.id,
-        description,
-        createdById: userId,
-      });
-      p = r.partner;
-      if (r.entryId) entryIds.push(r.entryId);
-      if (r.alert) alerts.push(r.alert);
-    }
-    return { partner: p, entryIds, alerts };
+  ): Promise<{ partner: LockedPartner; entryId: string | null }> {
+    if (amount.lte(0)) return { partner, entryId: null };
+    const r = await this.ledger.post(tx, partner, {
+      direction: "DEBIT",
+      entryType: "BOOKING_DEBIT",
+      amount,
+      referenceType: ref.type,
+      referenceId: ref.id,
+      description,
+      createdById: userId,
+    });
+    return { partner: r.partner, entryId: r.entryId };
   }
 
-  /** Returns money to wherever it came from (see allocateRefund). */
+  /** Returns money to the agency's wallet. */
   private async refund(
     tx: FinanceTx,
     partner: LockedPartner,
     amount: Dec,
-    settled: Settlement,
     ref: { type: "BOOKING" | "AMENDMENT"; id: string },
     description: string,
     userId: string,
-  ): Promise<{
-    partner: LockedPartner;
-    wallet: Dec;
-    credit: Dec;
-    alerts: CreditAlertEvent[];
-  }> {
-    const split = allocateRefund(amount, settled, partner.creditUsed);
-    let p = partner;
-    const alerts: CreditAlertEvent[] = [];
-    if (split.wallet.gt(0)) {
-      const r = await this.ledger.post(tx, p, {
-        account: "WALLET",
-        direction: "CREDIT",
-        entryType: "REFUND_CREDIT",
-        amount: split.wallet,
-        referenceType: ref.type,
-        referenceId: ref.id,
-        description,
-        createdById: userId,
-      });
-      p = r.partner;
-      if (r.alert) alerts.push(r.alert);
-    }
-    if (split.credit.gt(0)) {
-      const r = await this.ledger.post(tx, p, {
-        account: "CREDIT",
-        direction: "CREDIT",
-        entryType: "REFUND_CREDIT",
-        amount: split.credit,
-        referenceType: ref.type,
-        referenceId: ref.id,
-        description,
-        createdById: userId,
-      });
-      p = r.partner;
-      if (r.alert) alerts.push(r.alert);
-    }
-    return { partner: p, wallet: split.wallet, credit: split.credit, alerts };
+  ): Promise<{ partner: LockedPartner; wallet: Dec }> {
+    if (amount.lte(0)) return { partner, wallet: ZERO };
+    const r = await this.ledger.post(tx, partner, {
+      direction: "CREDIT",
+      entryType: "REFUND_CREDIT",
+      amount,
+      referenceType: ref.type,
+      referenceId: ref.id,
+      description,
+      createdById: userId,
+    });
+    return { partner: r.partner, wallet: amount };
   }
 
   /** Counts `pax` seats on the departure (and allotment, if any) as this booking's. */
@@ -462,7 +430,7 @@ export class B2BBookingService {
       bookingId: string;
       partnerId: string;
       direction: "IN" | "OUT";
-      source: "WALLET" | "CREDIT" | "MANUAL";
+      source: "WALLET" | "MANUAL";
       amount: Dec;
       proofId?: string;
       ledgerEntryId?: string | null;
@@ -470,10 +438,13 @@ export class B2BBookingService {
       userId?: string;
     },
   ) {
+    // A receipt is always in its booking's currency (legacy B2B bookings without one were USD).
+    const currency = (await tx.findBookingCurrency(a.bookingId)) ?? "USD";
     return tx.insertBookingPayment({
       ...(a.id ? { id: a.id } : {}),
       bookingId: a.bookingId,
       partnerId: a.partnerId,
+      currency,
       receiptNo: await tx.nextReceiptNo(),
       direction: a.direction,
       source: a.source,
@@ -485,69 +456,123 @@ export class B2BBookingService {
     });
   }
 
-  /** A booking charged in full to the wallet/credit: one receipt per account used, then the booking is PAID. */
-  private async recordImmediatePayment(
+  /**
+   * Charges a booking's cost to the wallet — as much as the balance covers. Whatever the balance can't cover stays
+   * due on the booking: the agency pays it later by topping up (see applyWalletToDues) or by a transfer for this booking.
+   */
+  private async chargeAvailable(
     tx: FinanceTx,
-    b: { id: string; partnerId: string; net: Dec },
-    plan: FundingPlan,
-    entryIds: string[],
+    partner: LockedPartner,
+    b: { id: string; partnerId: string },
+    amount: Dec,
+    ref: { type: "BOOKING" | "AMENDMENT"; id: string },
+    description: string,
     userId: string,
-  ): Promise<void> {
-    let i = 0;
-    if (plan.wallet.gt(0))
-      await this.recordPayment(tx, {
-        bookingId: b.id,
-        partnerId: b.partnerId,
-        direction: "IN",
-        source: "WALLET",
-        amount: plan.wallet,
-        ledgerEntryId: entryIds[i++] ?? null,
-        userId,
-      });
-    if (plan.credit.gt(0))
-      await this.recordPayment(tx, {
-        bookingId: b.id,
-        partnerId: b.partnerId,
-        direction: "IN",
-        source: "CREDIT",
-        amount: plan.credit,
-        ledgerEntryId: entryIds[i++] ?? null,
-        userId,
-      });
-    await tx.updateBooking(b.id, {
-      amountPaid: b.net.toString(),
-      paymentStatus: "PAID",
+    note?: string,
+  ): Promise<{ partner: LockedPartner; charged: Dec; entryId: string | null }> {
+    const charged = Dec.min(Dec.max(partner.walletBalance, ZERO), amount);
+    if (charged.lte(0)) return { partner, charged: ZERO, entryId: null };
+    const s = await this.settle(tx, partner, charged, ref, description, userId);
+    await this.recordPayment(tx, {
+      bookingId: b.id,
+      partnerId: b.partnerId,
+      direction: "IN",
+      source: "WALLET",
+      amount: charged,
+      ledgerEntryId: s.entryId,
+      userId,
+      ...(note ? { note } : {}),
     });
+    await this.applyIncomingPayment(tx, b.id, charged);
+    return { partner: s.partner, charged, entryId: s.entryId };
+  }
+
+  /** One wallet payment against a booking: its own ledger reference (the payment row id), so a booking can take several. */
+  private async payBookingFromWallet(
+    tx: FinanceTx,
+    partner: LockedPartner,
+    b: { id: string; bookingNumber: number },
+    amount: Dec,
+    userId: string,
+    note?: string,
+  ): Promise<LockedPartner> {
+    const rowId = randomUUID();
+    const r = await this.ledger.post(tx, partner, {
+      direction: "DEBIT",
+      entryType: "BOOKING_DEBIT",
+      amount,
+      referenceType: "BOOKING_PAYMENT",
+      referenceId: rowId,
+      description: `${bookingRef(b.bookingNumber)} payment`,
+      createdById: userId,
+    });
+    await this.recordPayment(tx, {
+      id: rowId,
+      bookingId: b.id,
+      partnerId: partner.id,
+      direction: "IN",
+      source: "WALLET",
+      amount,
+      ledgerEntryId: r.entryId,
+      userId,
+      ...(note ? { note } : {}),
+    });
+    await this.applyIncomingPayment(tx, b.id, amount);
+    return r.partner;
+  }
+
+  /**
+   * Spends the wallet balance on the agency's unpaid bookings, soonest departure first, until the balance or the dues
+   * run out. Runs inside the transaction that put the money in the wallet, with the partner row already locked.
+   */
+  async applyWalletToDues(
+    tx: FinanceTx,
+    partner: LockedPartner,
+    actorId: string,
+  ): Promise<LockedPartner> {
+    let p = partner;
+    if (p.walletBalance.lte(0)) return p;
+    for (const { id } of await tx.findBookingsWithDues(p.id)) {
+      if (p.walletBalance.lte(0)) break;
+      await tx.lockBooking(id);
+      const b = await tx.findBooking(id);
+      if (!b || b.b2bPartnerId !== p.id || !(DUE_STATUSES as readonly string[]).includes(b.b2bStatus ?? "")) continue;
+      if ((b.currency ?? BASE_CATALOG_CURRENCY) !== p.currency) continue; // never pay across currencies
+      const outstanding = new Dec((b.netPayable ?? ZERO).toString()).minus(new Dec(b.amountPaid.toString()));
+      const amount = Dec.min(p.walletBalance, outstanding);
+      if (amount.lte(0)) continue;
+      p = await this.payBookingFromWallet(tx, p, b, amount, actorId, "Paid from wallet balance");
+      await this.audit(
+        tx,
+        { kind: "system", userId: actorId },
+        "booking.payment_recorded",
+        "Booking due paid from wallet",
+        id,
+        { partnerId: p.id, reference: bookingRef(b.bookingNumber), amount: amount.toString() },
+      );
+    }
+    return p;
   }
 
   /** Money held that did not pass through the ledger (verified transfers) = held − what the ledger shows settled. */
   private withManual(settled: Settlement, held: Dec): Settlement {
-    const manual = held.minus(settled.wallet).minus(settled.credit);
+    const manual = held.minus(settled.wallet);
     return { ...settled, manual: manual.isNegative() ? ZERO : manual };
   }
 
-  private async recordRefundRows(
+  private async recordRefundRow(
     tx: FinanceTx,
     b: { bookingId: string; partnerId: string },
-    r: { wallet: Dec; credit: Dec },
+    amount: Dec,
     userId: string,
     note: string,
   ): Promise<void> {
-    if (r.wallet.gt(0))
+    if (amount.gt(0))
       await this.recordPayment(tx, {
         ...b,
         direction: "OUT",
         source: "WALLET",
-        amount: r.wallet,
-        userId,
-        note,
-      });
-    if (r.credit.gt(0))
-      await this.recordPayment(tx, {
-        ...b,
-        direction: "OUT",
-        source: "CREDIT",
-        amount: r.credit,
+        amount,
         userId,
         note,
       });
@@ -572,10 +597,21 @@ export class B2BBookingService {
         409,
         "This payment is more than the amount still due on the booking",
       );
+    const status = derivePaymentStatus(net, held, false);
     await tx.updateBooking(bookingId, {
       amountPaid: held.toString(),
-      paymentStatus: derivePaymentStatus(net, held, false),
+      paymentStatus: status,
     });
+    // A booking that was invoiced with money still due is marked paid once the last of it arrives.
+    if (status === "PAID" && b.invoice && b.invoice.invoiceStatus !== 1) {
+      await tx.upsertInvoice(bookingId, {
+        invoiceAmount: net,
+        invoicePayType: b.invoice.invoicePayType,
+        invoiceStatus: 1,
+        invoiceNote: `Paid in full ${net.toString()}`,
+        transactionCode: b.invoice.transactionCode,
+      });
+    }
     return {
       reference: bookingRef(b.bookingNumber),
       partnerId: b.b2bPartnerId,
@@ -600,7 +636,7 @@ export class B2BBookingService {
     const b = await tx.findBooking(a.bookingId);
     if (!b || b.channel !== "B2B" || b.b2bPartnerId !== a.partnerId)
       throw new ApiError(404, "Booking not found");
-    if (!["CONFIRMED", "AMENDMENT_REQUESTED"].includes(b.b2bStatus ?? "")) {
+    if (!(DUE_STATUSES as readonly string[]).includes(b.b2bStatus ?? "")) {
       throw new ApiError(
         409,
         `This booking is ${(b.b2bStatus ?? "closed").toLowerCase().replace(/_/g, " ")} and no longer accepts payments. Reject the receipt, or ask the agent to resubmit it as a wallet top-up.`,
@@ -641,7 +677,7 @@ export class B2BBookingService {
     return { reference: r.reference };
   }
 
-  /** Agency pays (part of) a booking from its wallet and/or credit line. */
+  /** Agency pays (part of) a booking from its wallet. */
   async payFromWallet(
     partnerId: string,
     userId: string,
@@ -653,15 +689,15 @@ export class B2BBookingService {
     if (!pre || pre.channel !== "B2B" || pre.b2bPartnerId !== partnerId)
       throw new ApiError(404, "Booking not found");
     this.assertVisible(pre, owner);
-    const out = await this.repository.withTransaction(async (tx) => {
+    await this.repository.withTransaction(async (tx) => {
       const partner = await this.lockActivePartner(tx, partnerId);
-      assertUsdSettlement(partner);
       await tx.lockBooking(id);
       const b = await tx.findBooking(id);
       if (!b || b.b2bPartnerId !== partnerId)
         throw new ApiError(404, "Booking not found");
-      if (!["CONFIRMED", "AMENDMENT_REQUESTED"].includes(b.b2bStatus ?? ""))
+      if (!(DUE_STATUSES as readonly string[]).includes(b.b2bStatus ?? ""))
         throw new ApiError(409, "This booking does not accept payments");
+      assertSettlesIn(partner, b.currency, "This booking");
       const outstanding = new Dec((b.netPayable ?? ZERO).toString()).minus(
         new Dec(b.amountPaid.toString()),
       );
@@ -673,79 +709,21 @@ export class B2BBookingService {
           `Only ${outstanding.toString()} is still due on this booking`,
         );
 
-      const plan = planFunding(dto.fundingMethod, partner, dto.amount);
-      // Each instalment gets its own ledger reference (the payment row id), so several can be posted against one booking.
-      let p = partner;
-      const alerts: CreditAlertEvent[] = [];
-      const description = `${bookingRef(b.bookingNumber)} payment`;
-      if (plan.wallet.gt(0)) {
-        const rowId = randomUUID();
-        const r = await this.ledger.post(tx, p, {
-          account: "WALLET",
-          direction: "DEBIT",
-          entryType: "BOOKING_DEBIT",
-          amount: plan.wallet,
-          referenceType: "BOOKING_PAYMENT",
-          referenceId: rowId,
-          description,
-          createdById: userId,
-        });
-        p = r.partner;
-        if (r.alert) alerts.push(r.alert);
-        await this.recordPayment(tx, {
-          id: rowId,
-          bookingId: id,
-          partnerId,
-          direction: "IN",
-          source: "WALLET",
-          amount: plan.wallet,
-          ledgerEntryId: r.entryId,
-          userId,
-        });
-      }
-      if (plan.credit.gt(0)) {
-        const rowId = randomUUID();
-        const r = await this.ledger.post(tx, p, {
-          account: "CREDIT",
-          direction: "DEBIT",
-          entryType: "CREDIT_LINE_DRAW",
-          amount: plan.credit,
-          referenceType: "BOOKING_PAYMENT",
-          referenceId: rowId,
-          description,
-          createdById: userId,
-        });
-        p = r.partner;
-        if (r.alert) alerts.push(r.alert);
-        await this.recordPayment(tx, {
-          id: rowId,
-          bookingId: id,
-          partnerId,
-          direction: "IN",
-          source: "CREDIT",
-          amount: plan.credit,
-          ledgerEntryId: r.entryId,
-          userId,
-        });
-      }
-      const applied = await this.applyIncomingPayment(tx, id, dto.amount);
+      assertWalletCovers(partner, dto.amount);
+      await this.payBookingFromWallet(tx, partner, b, dto.amount, userId);
       await this.audit(
         tx,
         { kind: "partner", partnerId, userId },
         "booking.payment_recorded",
-        "Booking payment from wallet/credit",
+        "Booking payment from wallet",
         id,
         {
           partnerId,
-          reference: applied.reference,
+          reference: bookingRef(b.bookingNumber),
           amount: dto.amount.toString(),
-          wallet: plan.wallet.toString(),
-          credit: plan.credit.toString(),
         },
       );
-      return { alerts };
     });
-    await this.ledger.deliverCreditAlerts(out.alerts);
     return this.getPartnerBooking(partnerId, id);
   }
 
@@ -783,12 +761,13 @@ export class B2BBookingService {
     dto: InstantBookingDtoType,
   ) {
     const departureId = dto.departureId;
-    const out = await this.repository.withTransaction(async (tx) => {
+    // Rates are fetched before the transaction: no network call while rows are locked.
+    const fx = await tryGetUsdRates();
+    const bookingId = await this.repository.withTransaction(async (tx) => {
       const now = new Date();
       const locks = await this.lockDepartures(tx, [departureId]);
       const { dep, allotments } = locks.get(departureId) as LockedDeparturePair;
       const partner = await this.lockActivePartner(tx, partnerId);
-      assertUsdSettlement(partner);
 
       const pax = dto.paxCount;
       if (dto.travellers.length !== pax)
@@ -797,18 +776,16 @@ export class B2BBookingService {
         );
 
       // Price is always computed here, never taken from the client.
-      const markup = dto.agentMarkup
-        ? { amount: dto.agentMarkup, mode: dto.agentMarkupMode }
-        : null;
       const { rate, inputs } = await this.priceFor(
         tx,
-        partnerId,
+        partner,
         dep,
         pax,
-        markup,
         now,
+        fx,
       );
       failOnPolicy(rate.reasons);
+      assertSettlesIn(partner, rate.currency, "This price");
       const pkgInfo = inputs.pkg as NonNullable<typeof inputs.pkg>;
       assertTravellerRules(
         toTravellerRows(dto.travellers),
@@ -823,13 +800,6 @@ export class B2BBookingService {
           `Only ${avail.available} seat(s) available on this departure`,
         );
 
-      // Funding is validated BEFORE any write; an insufficient balance leaves seats and ledger untouched.
-      const plan = planFunding(
-        dto.fundingMethod as ImmediateFunding,
-        partner,
-        rate.netPayable,
-      );
-
       const booking = await tx.createBooking(
         this.bookingData({
           partnerId,
@@ -840,7 +810,6 @@ export class B2BBookingService {
           travellers: toTravellerRows(dto.travellers),
           status: "CONFIRMED",
           method: dto.fundingMethod,
-          markup: rate.agentMarkup,
           pickupDetails: dto.pickupDetails,
           createdById: userId,
         }),
@@ -848,28 +817,21 @@ export class B2BBookingService {
 
       await this.takeBookingSeats(tx, booking.id, dep.id, avail.allotmentId, pax);
 
-      const funding = plan;
-      const s = await this.settle(
+      // A short balance never blocks the booking: the wallet pays what it can and the rest stays due.
+      const s = await this.chargeAvailable(
         tx,
         partner,
-        funding,
+        { id: booking.id, partnerId },
+        rate.netPayable,
         { type: "BOOKING", id: booking.id },
         `${bookingRef(booking.bookingNumber)} booking`,
-        userId,
-      );
-      await this.recordImmediatePayment(
-        tx,
-        { id: booking.id, partnerId, net: rate.netPayable },
-        funding,
-        s.entryIds,
         userId,
       );
       await tx.upsertInvoice(booking.id, {
         invoiceAmount: rate.netPayable,
         invoicePayType: paymentOptionsCode(dto.fundingMethod),
-        invoiceStatus: 1,
-        invoiceNote: `Settled from wallet ${funding.wallet.toString()} / credit ${funding.credit.toString()}`,
-        transactionCode: `B2B-${s.entryIds[0] ?? booking.id}`,
+        ...invoiceSettlement(rate.netPayable, s.charged),
+        transactionCode: `B2B-${s.entryId ?? booking.id}`,
       });
       await this.audit(
         tx,
@@ -883,15 +845,14 @@ export class B2BBookingService {
           departureId: dep.id,
           pax,
           netPayable: rate.netPayable.toString(),
-          wallet: funding.wallet.toString(),
-          credit: funding.credit.toString(),
-          ledgerEntryIds: s.entryIds,
+          wallet: s.charged.toString(),
+          due: rate.netPayable.minus(s.charged).toString(),
+          ledgerEntryId: s.entryId,
         },
       );
-      return { bookingId: booking.id, alerts: s.alerts };
+      return booking.id;
     });
-    await this.ledger.deliverCreditAlerts(out.alerts);
-    return this.getPartnerBooking(partnerId, out.bookingId);
+    return this.getPartnerBooking(partnerId, bookingId);
   }
 
   // ═════════════════════════════ on-request / custom ═════════════════════════════
@@ -916,27 +877,25 @@ export class B2BBookingService {
         `Provide details for exactly ${dto.paxCount} traveller(s)`,
       );
 
+    const fx = await tryGetUsdRates();
     const bookingId = await this.repository.withTransaction(async (tx) => {
       const now = new Date();
       const { dep } = (
         await this.lockDepartures(tx, [dto.departureId])
       ).get(dto.departureId) as LockedDeparturePair;
       const partner = await this.lockActivePartner(tx, partnerId);
-      assertUsdSettlement(partner);
 
-      const markup = dto.agentMarkup
-        ? { amount: dto.agentMarkup, mode: dto.agentMarkupMode }
-        : null;
       const { rate, inputs } = await this.priceFor(
         tx,
-        partnerId,
+        partner,
         dep,
         dto.paxCount,
-        markup,
         now,
+        fx,
       );
-      // On-request may be tailored, so only hard contract/departure rules block it (cut-off still applies).
+      // On-request may be tailored, so only hard departure rules block it (cut-off still applies).
       failOnPolicy(rate.reasons);
+      assertSettlesIn(partner, rate.currency, "This price");
       const reqPkg = inputs.pkg as NonNullable<typeof inputs.pkg>;
       assertTravellerRules(
         toTravellerRows(dto.travellers),
@@ -955,7 +914,6 @@ export class B2BBookingService {
           status: "PENDING_APPROVAL",
           createdById: userId,
           method: dto.fundingMethod,
-          markup: rate.agentMarkup,
           pickupDetails:
             [
               dto.pickupDetails,
@@ -993,7 +951,7 @@ export class B2BBookingService {
   ) {
     if (dto.fundingMethod === "TRANSFER")
       throw ApiError.badRequest(
-        "Custom requests are settled from the wallet or credit line when approved",
+        "Custom requests are settled from the wallet when approved",
       );
     const id = await this.repository.withTransaction(async (tx) => {
       await this.lockActivePartner(tx, partnerId);
@@ -1002,15 +960,8 @@ export class B2BBookingService {
       const custom = await tx.createCustomBooking({
         packageId: dto.packageId,
         startDate: dto.startDate,
-        endDate: dto.endDate ?? null,
+        endDate: endDateFor(dto.startDate, inputs.pkg.duration, inputs.pkg.durationType),
         numberOfTraveller: dto.travellers.length,
-        arrivalDate: dto.arrivalDate ?? null,
-        arrivalFlightNo: dto.arrivalFlightNo ?? null,
-        airportPickup: dto.airportPickup,
-        departureDate: dto.departureDate ?? null,
-        departureFlightNo: dto.departureFlightNo ?? null,
-        airportDropoff: dto.airportDropoff,
-        travelInsurance: dto.travelInsurance,
         specialRequirement: dto.specialRequirement ?? null,
         channel: "B2B",
         b2bPartnerId: partnerId,
@@ -1047,10 +998,8 @@ export class B2BBookingService {
 
   async approve(adminId: string, id: string, dto: ApproveBookingDtoType) {
     const pre = await this.repository.findBooking(id);
-    const out = pre
-      ? await this.approveBooking(adminId, pre, dto)
-      : await this.approveCustom(adminId, id, dto);
-    await this.ledger.deliverCreditAlerts(out.alerts);
+    if (pre) await this.approveBooking(adminId, pre, dto);
+    else await this.approveCustom(adminId, id, dto);
     return this.getAdminBooking(id);
   }
 
@@ -1069,11 +1018,11 @@ export class B2BBookingService {
         await this.lockDepartures(tx, [departureId])
       ).get(departureId) as LockedDeparturePair;
       const partner = await this.lockActivePartner(tx, partnerId);
-      assertUsdSettlement(partner);
       await tx.lockBooking(pre.id);
       const booking = await tx.findBooking(pre.id);
       if (!booking || booking.b2bStatus !== "PENDING_APPROVAL")
         throw new ApiError(409, "Booking is not awaiting approval");
+      assertSettlesIn(partner, booking.currency, "This booking");
       const pax = booking.numberOfTraveller;
       const net = new Dec((booking.netPayable ?? ZERO).toString());
 
@@ -1088,28 +1037,22 @@ export class B2BBookingService {
 
       const method =
         dto.fundingMethod ?? fundingFromCode(booking.paymentOptions);
-      const plan = planFunding(method as ImmediateFunding, partner, net);
-      const s = await this.settle(
+      const s = await this.chargeAvailable(
         tx,
         partner,
-        plan,
+        { id: booking.id, partnerId },
+        net,
         { type: "BOOKING", id: booking.id },
         `${bookingRef(booking.bookingNumber)} approved`,
         adminId,
       );
-      await this.recordImmediatePayment(
-        tx,
-        { id: booking.id, partnerId, net },
-        plan,
-        s.entryIds,
-        adminId,
-      );
+      const settlement = invoiceSettlement(net, s.charged);
       await tx.upsertInvoice(booking.id, {
         invoiceAmount: net,
         invoicePayType: paymentOptionsCode(method),
-        invoiceStatus: 1,
-        invoiceNote: `Approved. Settled from wallet ${plan.wallet.toString()} / credit ${plan.credit.toString()}`,
-        transactionCode: `B2B-${s.entryIds[0] ?? booking.id}`,
+        ...settlement,
+        invoiceNote: `Approved. ${settlement.invoiceNote}`,
+        transactionCode: `B2B-${s.entryId ?? booking.id}`,
       });
       const confirmed = await tx.updateBooking(booking.id, {
         b2bStatus: "CONFIRMED",
@@ -1127,12 +1070,11 @@ export class B2BBookingService {
           partnerId,
           reference: bookingRef(booking.bookingNumber),
           netPayable: net.toString(),
-          wallet: plan.wallet.toString(),
-          credit: plan.credit.toString(),
-          ledgerEntryIds: s.entryIds,
+          wallet: s.charged.toString(),
+          due: net.minus(s.charged).toString(),
+          ledgerEntryId: s.entryId,
         },
       );
-      return { alerts: s.alerts };
     });
   }
 
@@ -1152,7 +1094,6 @@ export class B2BBookingService {
     const net = dto.netPayable;
     return this.repository.withTransaction(async (tx) => {
       const partner = await this.lockActivePartner(tx, partnerId);
-      assertUsdSettlement(partner);
       await tx.lockCustomBooking(id);
       const custom = await tx.findCustomBooking(id);
       if (!custom || custom.b2bStatus !== "PENDING_APPROVAL")
@@ -1160,13 +1101,13 @@ export class B2BBookingService {
       const method = dto.fundingMethod ?? fundingFromCode(custom.fundingMethod);
       if (method === "TRANSFER")
         throw ApiError.badRequest(
-          "Custom bookings are settled from the wallet or credit line",
+          "Custom bookings are settled from the wallet",
         );
-      const plan = planFunding(method, partner, net);
+      assertWalletCovers(partner, net);
       const s = await this.settle(
         tx,
         partner,
-        plan,
+        net,
         { type: "CUSTOM_BOOKING", id },
         "Custom booking approved",
         adminId,
@@ -1194,12 +1135,10 @@ export class B2BBookingService {
           partnerId,
           kind: "CUSTOM",
           netPayable: net.toString(),
-          wallet: plan.wallet.toString(),
-          credit: plan.credit.toString(),
-          ledgerEntryIds: s.entryIds,
+          wallet: net.toString(),
+          ledgerEntryId: s.entryId,
         },
       );
-      return { alerts: s.alerts };
     });
   }
 
@@ -1416,12 +1355,11 @@ export class B2BBookingService {
         penalty: ZERO,
         refund: ZERO,
         wallet: ZERO,
-        credit: ZERO,
         penaltyPct: 0,
       };
-      let alerts: CreditAlertEvent[] = [];
 
       let moneyUpdate: Prisma.BookingUncheckedUpdateInput = {};
+      let latest: LockedPartner = partner;
       const held = new Dec(b.amountPaid.toString());
       if (b.b2bStatus === "PENDING_APPROVAL" || held.lte(0)) {
         await this.releaseBookingSeats(tx, id); // nothing was charged yet
@@ -1433,10 +1371,6 @@ export class B2BBookingService {
             409,
             "The departure date has passed; contact support to cancel",
           );
-        const settled = this.withManual(
-          summariseSettlement(await tx.findBookingLedger(id)),
-          held,
-        );
         const base = held;
         const pct = penaltyPctFor(days);
         const penalty = override
@@ -1449,24 +1383,22 @@ export class B2BBookingService {
           tx,
           partner,
           refundAmt,
-          settled,
           { type: "BOOKING", id },
           `${bookingRef(b.bookingNumber)} cancelled`,
           actor.userId,
         );
-        alerts = r.alerts;
+        latest = r.partner;
         refundInfo = {
           base,
           penalty,
           refund: refundAmt,
           wallet: r.wallet,
-          credit: r.credit,
           penaltyPct: override ? -1 : pct,
         };
-        await this.recordRefundRows(
+        await this.recordRefundRow(
           tx,
           { bookingId: id, partnerId },
-          r,
+          r.wallet,
           actor.userId,
           "Cancellation refund",
         );
@@ -1507,6 +1439,8 @@ export class B2BBookingService {
         b2bStatusReason: reason,
         ...moneyUpdate,
       });
+      // The refund lands in the wallet: let it pay off other bookings still owing (this one is cancelled now).
+      await this.applyWalletToDues(tx, latest, actor.userId);
       await this.audit(
         tx,
         actor,
@@ -1521,12 +1455,10 @@ export class B2BBookingService {
           penalty: refundInfo.penalty.toString(),
           refund: refundInfo.refund.toString(),
           refundToWallet: refundInfo.wallet.toString(),
-          refundToCredit: refundInfo.credit.toString(),
         },
       );
-      return { alerts, refundInfo };
+      return { refundInfo };
     });
-    await this.ledger.deliverCreditAlerts(out.alerts);
     const view =
       actor.kind === "partner"
         ? await this.getPartnerBooking(actor.partnerId, id)
@@ -1538,7 +1470,6 @@ export class B2BBookingService {
         penalty: out.refundInfo.penalty,
         refund: out.refundInfo.refund,
         refundedToWallet: out.refundInfo.wallet,
-        refundedToCredit: out.refundInfo.credit,
         penaltyPct:
           out.refundInfo.penaltyPct >= 0 ? out.refundInfo.penaltyPct : null,
       },
@@ -1683,6 +1614,7 @@ export class B2BBookingService {
       throw new ApiError(409, "No pending amendment on this booking");
     const payload = AmendmentPayload.parse(pending.payload);
     const newDepartureId = payload.departureId ?? pre.departureId;
+    const liveFx = await tryGetUsdRates();
 
     const out = await this.repository.withTransaction(async (tx) => {
       const now = new Date();
@@ -1724,13 +1656,12 @@ export class B2BBookingService {
           },
         );
         return {
-          alerts: [] as CreditAlertEvent[],
           delta: ZERO,
           orphanFiles: [] as string[],
         };
       }
 
-      assertUsdSettlement(partner);
+      assertSettlesIn(partner, b.currency, "This booking");
       const oldNet = new Dec((b.netPayable ?? ZERO).toString());
       const newPax = payload.paxCount ?? b.numberOfTraveller;
       const seatsChange =
@@ -1756,84 +1687,68 @@ export class B2BBookingService {
         allotmentId = avail.allotmentId;
       }
 
-      const markup = {
-        amount: new Dec((b.agentMarkup ?? ZERO).toString()),
-        mode: "TOTAL" as MarkupMode,
-      };
+      // Bookings made before markup was removed keep the markup their client was quoted on top of the net price.
+      const legacyMarkup = new Dec((b.agentMarkup ?? ZERO).toString());
       const { rate, inputs } = await this.priceFor(
         tx,
-        partnerId,
+        partner,
         depPair.dep,
         newPax,
-        markup,
         now,
+        // Keep the rate the booking was made at, so an amendment never absorbs exchange-rate movement.
+        withFrozenRate(liveFx, b.currency, b.exchangeRate),
       );
       failOnPolicy(rate.reasons, ["CUTOFF_PASSED"]); // ops approval may override the booking cut-off
+      assertSettlesIn(partner, rate.currency, "The new price");
       const newNet = rate.netPayable;
       const delta = round2(newNet.minus(oldNet));
 
-      // Bookings are paid in full, so a price rise is charged now. A price drop refunds whatever is now held above the new price.
-      const method = fundingFromCode(b.paymentOptions);
+      // A price rise is charged to the wallet as far as the balance covers; the rest stays due. A price drop refunds
+      // whatever is now held above the new price.
       const held = new Dec(b.amountPaid.toString());
       let newHeld = held;
-      let alerts: CreditAlertEvent[] = [];
+      let latest = partner;
       if (delta.gt(0)) {
-        const plan = planFunding(method as ImmediateFunding, partner, delta);
-        const s = await this.settle(
-          tx,
-          partner,
-          plan,
-          { type: "AMENDMENT", id: pending.id },
-          `${bookingRef(b.bookingNumber)} amendment`,
-          adminId,
-        );
-        alerts = s.alerts;
-        newHeld = held.plus(delta);
-        let i = 0;
-        if (plan.wallet.gt(0))
+        const charge = Dec.min(Dec.max(partner.walletBalance, ZERO), delta);
+        if (charge.gt(0)) {
+          const s = await this.settle(
+            tx,
+            partner,
+            charge,
+            { type: "AMENDMENT", id: pending.id },
+            `${bookingRef(b.bookingNumber)} amendment`,
+            adminId,
+          );
+          latest = s.partner;
+          newHeld = held.plus(charge);
           await this.recordPayment(tx, {
             bookingId: id,
             partnerId,
             direction: "IN",
             source: "WALLET",
-            amount: plan.wallet,
-            ledgerEntryId: s.entryIds[i++] ?? null,
+            amount: charge,
+            ledgerEntryId: s.entryId,
             userId: adminId,
             note: "Amendment",
           });
-        if (plan.credit.gt(0))
-          await this.recordPayment(tx, {
-            bookingId: id,
-            partnerId,
-            direction: "IN",
-            source: "CREDIT",
-            amount: plan.credit,
-            ledgerEntryId: s.entryIds[i++] ?? null,
-            userId: adminId,
-            note: "Amendment",
-          });
+        }
       } else if (delta.lt(0)) {
         const refundable = Dec.max(ZERO, held.minus(newNet));
         if (refundable.gt(0)) {
-          const settled = this.withManual(
-            summariseSettlement(await tx.findBookingLedger(id)),
-            held,
-          );
           const r = await this.refund(
             tx,
             partner,
             refundable,
-            settled,
             { type: "AMENDMENT", id: pending.id },
             `${bookingRef(b.bookingNumber)} amendment`,
             adminId,
           );
-          alerts = r.alerts;
+          latest = r.partner;
           newHeld = held.minus(refundable);
-          await this.recordRefundRows(
+          await this.recordRefundRow(
             tx,
             { bookingId: id, partnerId },
-            r,
+            r.wallet,
             adminId,
             "Amendment refund",
           );
@@ -1870,12 +1785,15 @@ export class B2BBookingService {
           pkg.duration,
           pkg.durationType,
         ),
-        totalPrice: rate.grossAmount.plus(rate.agentMarkup),
-        commissionAmount: rate.commissionAmount,
+        totalPrice: rate.netPayable.plus(legacyMarkup),
+        commissionAmount: ZERO,
         netPayable: newNet,
+        exchangeRate: rate.exchangeRate,
         amountPaid: newHeld.toString(),
         paymentStatus: derivePaymentStatus(newNet, newHeld, false),
       });
+      // A refund lands in the wallet: let it pay off other bookings still owing.
+      await this.applyWalletToDues(tx, latest, adminId);
       if (b.invoice) {
         await tx.upsertInvoice(id, {
           invoiceAmount: newNet,
@@ -1909,10 +1827,9 @@ export class B2BBookingService {
           departureId: newDepartureId,
         },
       );
-      return { alerts, delta, orphanFiles };
+      return { delta, orphanFiles };
     });
     await this.travellerFiles.removeQuietly(out.orphanFiles);
-    await this.ledger.deliverCreditAlerts(out.alerts);
     return { ...(await this.getAdminBooking(id)), priceDelta: out.delta };
   }
 
@@ -1984,8 +1901,7 @@ export class B2BBookingService {
   }) {
     const net = new Dec((b.netPayable ?? ZERO).toString());
     const paid = new Dec(b.amountPaid.toString());
-    const open =
-      b.b2bStatus === "CONFIRMED" || b.b2bStatus === "AMENDMENT_REQUESTED";
+    const open = (DUE_STATUSES as readonly string[]).includes(b.b2bStatus ?? "");
     return { outstanding: open ? Dec.max(ZERO, net.minus(paid)) : ZERO };
   }
 
@@ -2067,7 +1983,7 @@ export class B2BBookingService {
     const c = await this.repository.findCustomBooking(id);
     if (c && c.channel === "B2B" && c.b2bPartnerId === partnerId) {
       this.assertVisible(c, owner);
-      return { kind: "CUSTOM" as const, ...c };
+      return customView(c);
     }
     throw new ApiError(404, "Booking not found"); // another tenant's id is indistinguishable from a missing one
   }
@@ -2076,7 +1992,7 @@ export class B2BBookingService {
     const b = await this.repository.findBooking(id);
     if (b && b.channel === "B2B") return this.bookingView(b);
     const c = await this.repository.findCustomBooking(id);
-    if (c && c.channel === "B2B") return { kind: "CUSTOM" as const, ...c };
+    if (c && c.channel === "B2B") return customView(c);
     throw new ApiError(404, "Booking not found");
   }
 
@@ -2097,6 +2013,12 @@ export class B2BBookingService {
           }
         : {}),
       ...(dto.paymentStatus ? { paymentStatus: dto.paymentStatus } : {}),
+      ...(dto.due
+        ? {
+            b2bStatus: { in: [...DUE_STATUSES] },
+            paymentStatus: { in: ["UNPAID", "PARTIALLY_PAID"] },
+          }
+        : {}),
     };
   }
 
@@ -2121,7 +2043,7 @@ export class B2BBookingService {
         pagination.take,
       );
       return PaginationDto.create({
-        items: items.map((c) => ({ kind: "CUSTOM" as const, ...c })),
+        items: items.map((c) => (customView(c))),
         page: pagination.page,
         perPage: pagination.perPage,
         total,
@@ -2168,7 +2090,7 @@ export class B2BBookingService {
         pagination.take,
       );
       return PaginationDto.create({
-        items: items.map((c) => ({ kind: "CUSTOM" as const, ...c })),
+        items: items.map((c) => (customView(c))),
         page: pagination.page,
         perPage: pagination.perPage,
         total,
