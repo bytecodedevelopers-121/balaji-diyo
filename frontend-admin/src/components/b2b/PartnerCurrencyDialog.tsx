@@ -16,7 +16,7 @@ const OPTIONS = [
 
 /**
  * Changes an agency's settlement currency. There is no FX conversion, so the server only allows it
- * while the wallet balance is zero; the error explains why otherwise.
+ * while no money is open in the current one; the error explains why otherwise.
  */
 export function PartnerCurrencyDialog({ partnerId, current, onClose }: { partnerId: string; current: string; onClose: () => void }) {
   const decide = usePartnerDecision(partnerId);
@@ -50,7 +50,7 @@ export function PartnerCurrencyDialog({ partnerId, current, onClose }: { partner
           The agency's wallet, invoices and new bookings use this currency. It can only book packages that have a price in it, so set those on the Pricing tab.
           Existing bookings keep the currency they were made in.
         </p>
-        <Select label="Settlement currency" options={OPTIONS} value={currency} onChange={(e) => setCurrency(e.target.value as PriceCurrency)} hint="Allowed only while the wallet balance is zero." />
+        <Select label="Settlement currency" options={OPTIONS} value={currency} onChange={(e) => setCurrency(e.target.value as PriceCurrency)} hint="Allowed only while the wallet is empty and there are no unpaid bookings or receipts to verify." />
       </div>
     </Modal>
   );

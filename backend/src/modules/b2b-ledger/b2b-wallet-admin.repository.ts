@@ -1,5 +1,5 @@
 import { Prisma, PrismaClient } from '@prisma/client';
-import { DUE_STATUSES } from '../b2b-finance/b2b-finance.repository';
+import { dueBookingsWhere } from '../b2b-finance/b2b-finance.repository';
 
 const walletRowSelect = {
   id: true,
@@ -41,20 +41,14 @@ export class B2BWalletAdminRepository {
     return new Map(rows.filter((r): r is NonNullable<typeof r> => !!r).map((r) => [r.partnerId, r]));
   }
 
-  /** Amount still owed per agency on bookings that count as due (net payable − paid). */
-  async duesByPartner(partnerIds: string[]) {
-    if (partnerIds.length === 0) return new Map<string, { amount: Prisma.Decimal; count: number }>();
-    const rows = await this.prisma.booking.groupBy({
-      by: ['b2bPartnerId'],
-      where: { b2bPartnerId: { in: partnerIds }, channel: 'B2B', b2bStatus: { in: [...DUE_STATUSES] }, paymentStatus: { in: ['UNPAID', 'PARTIALLY_PAID'] } },
+  /** Unpaid bookings per agency and currency (see splitDues). */
+  groupDues(partnerIds: string[]) {
+    return this.prisma.booking.groupBy({
+      by: ['b2bPartnerId', 'currency'],
+      where: dueBookingsWhere({ in: partnerIds }),
       _sum: { netPayable: true, amountPaid: true },
       _count: { _all: true },
     });
-    return new Map(
-      rows
-        .filter((r) => r.b2bPartnerId)
-        .map((r) => [r.b2bPartnerId as string, { amount: (r._sum.netPayable ?? new Prisma.Decimal(0)).minus(r._sum.amountPaid ?? 0), count: r._count._all }]),
-    );
   }
 
   /** Balance totals per settlement currency over live agencies. */

@@ -14,3 +14,4 @@ partnerSettlementRoutes.get('/settlements/export', ...partnerOperational('read:p
 export const adminSettlementRoutes = Router();
 adminSettlementRoutes.get('/settlements', authenticate, requireInternalStaff, authorize('read:b2b_finance'), asyncHandler(b2bSettlementAdminController.list));
 adminSettlementRoutes.post('/partners/:id/settlements', authenticate, requireInternalStaff, authorize('update:b2b_finance'), asyncHandler(b2bSettlementAdminController.record));
+adminSettlementRoutes.get('/partners/:id/settlements/export', authenticate, requireInternalStaff, authorize('read:b2b_finance'), asyncHandler(b2bSettlementAdminController.export));

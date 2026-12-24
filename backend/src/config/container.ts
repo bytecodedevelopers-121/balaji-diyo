@@ -390,7 +390,7 @@ export const b2bPaymentProofController = new B2BPaymentProofController(
   new B2BPaymentProofService(new B2BPaymentProofRepository(prisma), b2bFinanceRepository, b2bLedgerService, new KycStorage('b2b-payment-proofs'), b2bBookingService),
 );
 export const b2bTravellerController = new B2BTravellerController(new B2BTravellerService(new B2BTravellerRepository(prisma), b2bFinanceRepository, travellerDocStorage));
-export const b2bReportController = new B2BReportController(new B2BReportService(new B2BReportRepository(prisma)));
+export const b2bReportController = new B2BReportController(new B2BReportService(new B2BReportRepository(prisma), b2bFinanceRepository));
 export const b2bAuditLogController = new B2BAuditLogController(new B2BAuditLogService(new B2BAuditLogRepository(prisma)));
 export const b2bAccountController = new B2BAccountController(new B2BAccountService(prisma));
 export const b2bBookingController = new B2BBookingController(b2bBookingService);

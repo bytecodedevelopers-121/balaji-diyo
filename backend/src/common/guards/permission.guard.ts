@@ -11,6 +11,10 @@ const matchPermission = (required: string, userPerms: string[]): boolean => {
   return false;
 };
 
+/** Same rule as `authorize`, for responses that leave out sections the viewer may not see. */
+export const hasPermission = (user: { isSuperAdmin: boolean; permissions: string[] }, required: string): boolean =>
+  user.isSuperAdmin || matchPermission(required, user.permissions);
+
 // Used inline in routes: authorize('leave:read')
 export const authorize = (...requiredPermissions: string[]) => {
   return (req: Request, _res: Response, next: NextFunction): void => {

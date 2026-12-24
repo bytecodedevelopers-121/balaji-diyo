@@ -39,12 +39,16 @@ export class B2BSettlementRepository {
 
   async ledgerForBookings(bookingIds: string[]) {
     if (bookingIds.length === 0) return [];
-    const amendments = await this.prisma.b2BBookingAmendment.findMany({ where: { bookingId: { in: bookingIds } }, select: { id: true, bookingId: true } });
+    const [amendments, payments] = await Promise.all([
+      this.prisma.b2BBookingAmendment.findMany({ where: { bookingId: { in: bookingIds } }, select: { id: true, bookingId: true } }),
+      // Wallet instalments are posted against their payment row, not the booking.
+      this.prisma.b2BBookingPayment.findMany({ where: { bookingId: { in: bookingIds }, source: 'WALLET', direction: 'IN' }, select: { id: true, bookingId: true } }),
+    ]);
     const rows = await this.prisma.b2BLedgerEntry.findMany({
-      where: { OR: [{ referenceType: 'BOOKING', referenceId: { in: bookingIds } }, { referenceType: 'AMENDMENT', referenceId: { in: amendments.map((a) => a.id) } }] },
+      where: { OR: [{ referenceType: 'BOOKING', referenceId: { in: bookingIds } }, { referenceType: 'AMENDMENT', referenceId: { in: amendments.map((a) => a.id) } }, { referenceType: 'BOOKING_PAYMENT', referenceId: { in: payments.map((p) => p.id) } }] },
       select: { referenceType: true, referenceId: true, direction: true, amount: true },
     });
-    const owner = new Map(amendments.map((a) => [a.id, a.bookingId]));
+    const owner = new Map([...amendments, ...payments].map((a) => [a.id, a.bookingId]));
     return rows.map((r) => ({ bookingId: r.referenceType === 'BOOKING' ? (r.referenceId as string) : (owner.get(r.referenceId as string) as string), direction: r.direction, amount: r.amount }));
   }
 

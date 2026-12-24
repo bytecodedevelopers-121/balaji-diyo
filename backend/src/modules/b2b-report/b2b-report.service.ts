@@ -3,6 +3,8 @@ import { ApiError } from '../../common/exceptions/api-error';
 import { BASE_CATALOG_CURRENCY, Dec, ZERO } from '../b2b-common/b2b-money';
 import { toCsv } from '../b2b-common/b2b-csv';
 import { missingDocTypes, travellerIssues } from '../b2b-traveller/traveller.rules';
+import { B2BFinanceRepository } from '../b2b-finance/b2b-finance.repository';
+import { splitDues } from '../b2b-finance/dues';
 import { B2BReportRepository } from './b2b-report.repository';
 import type { BookingsExportQueryDtoType, DepartureReportQueryDtoType, ReportPeriodDtoType } from './dto';
 
@@ -28,6 +30,10 @@ class Totals {
   }
 }
 
+const pickTrip = (b: { id: string; startDate: Date; numberOfTraveller: number; package: { title: string } | null }) => ({
+  id: b.id, startDate: b.startDate, travellers: b.numberOfTraveller, packageTitle: b.package?.title ?? null,
+});
+
 /** Inclusive UTC day range; defaults to the last 90 days. */
 const period = (p: ReportPeriodDtoType): { from: Date; to: Date } => {
   const to = p.to ? new Date(`${p.to}T23:59:59.999Z`) : new Date();
@@ -37,7 +43,50 @@ const period = (p: ReportPeriodDtoType): { from: Date; to: Date } => {
 };
 
 export class B2BReportService {
-  constructor(private repository: B2BReportRepository) {}
+  constructor(
+    private repository: B2BReportRepository,
+    private finance: B2BFinanceRepository,
+  ) {}
+
+  /** The figures at the top of an agency's page. A section the viewer may not see is null, never zero. */
+  async partnerSummary(partnerId: string, access: { finance: boolean; bookings: boolean }) {
+    const partner = await this.finance.findPartnerFinance(partnerId);
+    if (!partner) throw new ApiError(404, 'Partner not found');
+    const [finance, bookings] = await Promise.all([
+      access.finance ? this.partnerFinance(partner) : null,
+      access.bookings ? this.partnerBookings(partnerId) : null,
+    ]);
+    return { currency: partner.currency, finance, bookings };
+  }
+
+  private async partnerFinance(partner: { id: string; currency: string; walletBalance: Prisma.Decimal }) {
+    const today = new Date(`${day(new Date())}T00:00:00.000Z`);
+    const [due, overdue, proofs] = await Promise.all([
+      this.finance.groupPartnerDues(partner.id), this.finance.groupPartnerDues(partner.id, today), this.repository.partnerProofsPending(partner.id),
+    ]);
+    const pending = new Totals();
+    for (const p of proofs) pending.add(p.currency, d(p._sum.amount));
+    return {
+      walletBalance: partner.walletBalance,
+      due: splitDues(due, partner.currency),
+      // No payment deadline is stored, so a due is overdue once its trip has started unpaid.
+      overdue: splitDues(overdue, partner.currency),
+      proofsPending: { count: proofs.reduce((n, p) => n + p._count._all, 0), amount: pending.list() },
+    };
+  }
+
+  private async partnerBookings(partnerId: string) {
+    const today = new Date(`${day(new Date())}T00:00:00.000Z`);
+    const [toDecide, booking, custom] = await Promise.all([
+      this.repository.partnerBookingsToDecide(partnerId), this.repository.partnerNextBooking(partnerId, today), this.repository.partnerNextCustomBooking(partnerId, today),
+    ]);
+    const useCustom = custom && (!booking || custom.startDate < booking.startDate);
+    const next = useCustom
+      ? { kind: 'CUSTOM' as const, reference: `CUSTOM-${custom.id.slice(-6).toUpperCase()}`, ...pickTrip(custom) }
+      : booking ? { kind: 'BOOKING' as const, reference: `BA-${booking.bookingNumber}`, ...pickTrip(booking) } : null;
+    return { awaitingApproval: toDecide.approvals, amendmentRequests: toDecide.amendments, nextDeparture: next };
+  }
+
 
   async overview(query: ReportPeriodDtoType) {
     const { from, to } = period(query);
@@ -53,7 +102,8 @@ export class B2BReportService {
     for (const r of receivables) {
       const owed = d(r.netPayable).minus(d(r.amountPaid));
       receivable.add(r.currency, owed);
-      if (r.b2bPartnerId) owedBy.set(r.b2bPartnerId, (owedBy.get(r.b2bPartnerId) ?? ZERO).plus(owed));
+      const key = `${r.b2bPartnerId}:${r.currency ?? BASE_CATALOG_CURRENCY}`;
+      owedBy.set(key, (owedBy.get(key) ?? ZERO).plus(owed));
     }
     const collectedTotals = new Totals();
     for (const c of collected) collectedTotals.add(c.currency, c.direction === 'IN' ? d(c._sum.amount) : d(c._sum.amount).negated());
@@ -80,12 +130,12 @@ export class B2BReportService {
         receivable: receivable.list(),
         awaitingVerification: { count: pending.reduce((n, p) => n + p._count._all, 0), amount: pendingTotals.list() },
       },
-      // One agency settles in one currency, so its own figures are plain amounts in `currency`.
+      // Outstanding counts only the agency's settlement currency; `money.receivable` lists every currency.
       topPartners: top.map((t) => {
         const p = t.b2bPartnerId ? names.get(t.b2bPartnerId) : undefined;
         return {
           partnerId: t.b2bPartnerId, legalName: p?.legalName ?? '—', partnerCode: p?.partnerCode ?? '', currency: p?.currency ?? BASE_CATALOG_CURRENCY,
-          bookings: t._count._all, travellers: t._sum.numberOfTraveller ?? 0, netPayable: d(t._sum.netPayable), paid: d(t._sum.amountPaid), outstanding: t.b2bPartnerId ? owedBy.get(t.b2bPartnerId) ?? ZERO : ZERO,
+          bookings: t._count._all, travellers: t._sum.numberOfTraveller ?? 0, netPayable: d(t._sum.netPayable), paid: d(t._sum.amountPaid), outstanding: owedBy.get(`${t.b2bPartnerId}:${p?.currency ?? BASE_CATALOG_CURRENCY}`) ?? ZERO,
         };
       }),
       departureFill: departures.map((x) => ({ id: x.id, packageTitle: x.package.title, departureDate: x.departureDate, totalSeats: x.totalSeats, booked: x.bookedSeats })),

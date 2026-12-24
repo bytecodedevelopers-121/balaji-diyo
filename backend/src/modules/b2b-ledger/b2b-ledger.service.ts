@@ -3,6 +3,7 @@ import { PaginationDto, PaginationQueryDto } from '../../common/dto/pagination.d
 import { buildAuditEntry } from '../b2b-common/b2b-audit';
 import { BASE_CATALOG_CURRENCY, Dec, round2 } from '../b2b-common/b2b-money';
 import { B2BFinanceRepository, FinanceTx } from '../b2b-finance/b2b-finance.repository';
+import { splitDues } from '../b2b-finance/dues';
 import type { LockedPartner, PostEntryInput, PostResult } from './ledger.types';
 import type { LedgerAdjustmentDtoType, LedgerQueryDtoType } from './dto';
 import type { Prisma } from '@prisma/client';
@@ -153,8 +154,8 @@ export class B2BLedgerService {
   async summary(partnerId: string, lastEntryId: string | null = null) {
     const p = await this.repository.findPartnerFinance(partnerId);
     if (!p) throw new ApiError(404, 'Partner not found');
-    const dues = await this.repository.sumPartnerDues(partnerId);
-    return { lastEntryId, currency: p.currency, walletBalance: p.walletBalance, amountDue: dues.amount, dueBookings: dues.count };
+    const dues = splitDues(await this.repository.groupPartnerDues(partnerId), p.currency);
+    return { lastEntryId, currency: p.currency, walletBalance: p.walletBalance, amountDue: dues.amount, dueBookings: dues.count, otherDues: dues.other };
   }
 
   async listLedger(partnerId: string, dto: LedgerQueryDtoType) {

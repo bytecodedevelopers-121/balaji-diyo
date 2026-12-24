@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client';
 import { PaginationDto, PaginationQueryDto } from '../../common/dto/pagination.dto';
 import { B2BWalletAdminRepository } from './b2b-wallet-admin.repository';
+import { splitDues } from '../b2b-finance/dues';
 import type { GlobalLedgerQueryDtoType, WalletListQueryDtoType } from './dto';
 
 const FLOW_WINDOW_DAYS = 30;
@@ -40,14 +41,15 @@ export class B2BWalletAdminService {
     };
     const { items, total } = await this.repository.listWallets(where, ORDER[dto.sort], pagination.skip, pagination.take);
     const ids = items.map((p) => p.id);
-    const [last, dues] = await Promise.all([this.repository.lastEntries(ids), this.repository.duesByPartner(ids)]);
+    const [last, dues] = await Promise.all([this.repository.lastEntries(ids), this.repository.groupDues(ids)]);
     const rows = items.map(({ updatedAt: _u, ...p }) => {
-      const due = dues.get(p.id);
+      const due = splitDues(dues.filter((d) => d.b2bPartnerId === p.id), p.currency);
       const entry = last.get(p.id);
       return {
         ...p,
-        amountDue: due?.amount ?? new Prisma.Decimal(0),
-        dueBookings: due?.count ?? 0,
+        amountDue: due.amount,
+        dueBookings: due.count,
+        otherDues: due.other,
         lastEntry: entry ? { createdAt: entry.createdAt, entryType: entry.entryType, direction: entry.direction, amount: entry.amount, currency: entry.currency } : null,
       };
     });

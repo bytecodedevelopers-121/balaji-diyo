@@ -25,3 +25,4 @@ export const BookingsExportQueryDto = z.object({
 export type BookingsExportQueryDtoType = z.infer<typeof BookingsExportQueryDto>;
 
 export const DepartureParamsDto = z.object({ id });
+export const PartnerSummaryParamsDto = z.object({ id });

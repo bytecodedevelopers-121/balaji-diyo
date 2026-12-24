@@ -134,20 +134,25 @@ export class B2BSettlementService {
 
   /**
    * Records a commission payout / adjustment as one immutable ledger entry. A supplied
-   * `settlementRef` is a idempotency key: re-sending the same request returns the original result.
+   * `settlementRef` is an idempotency key: re-sending the same request returns the original result, and using it for
+   * anything else (another agency, amount or direction) is refused. A credit then pays off the agency's unpaid
+   * bookings, like all other money coming into the wallet.
    */
   async record(adminId: string, partnerId: string, dto: RecordSettlementDtoType, period: Period) {
     const out = await this.finance.withTransaction(async (tx) => {
       const partner = await tx.lockPartner(partnerId);
       if (!partner) throw new ApiError(404, 'Partner not found');
       const base = dto.settlementRef ? { referenceType: 'SETTLEMENT' as const, referenceId: dto.settlementRef } : {};
-      const res = await this.ledger.post(tx, partner, {
-        ...(dto.kind === 'COMMISSION_CREDIT'
-          ? { direction: 'CREDIT' as const, entryType: 'COMMISSION_CREDIT' as const, description: dto.description }
-          : { direction: dto.direction, entryType: 'ADJUSTMENT' as const, description: dto.description }),
-        amount: dto.amount, createdById: adminId, ...base,
-      });
+      const direction = dto.kind === 'COMMISSION_CREDIT' ? 'CREDIT' : dto.direction;
+      if (dto.settlementRef) {
+        const existing = await tx.findLedgerEntry(dto.kind, 'SETTLEMENT', dto.settlementRef);
+        if (existing && (existing.partnerId !== partnerId || existing.direction !== direction || !existing.amount.equals(dto.amount))) {
+          throw new ApiError(409, `Reference ${dto.settlementRef} is already used for a different entry. Use another reference.`);
+        }
+      }
+      const res = await this.ledger.post(tx, partner, { direction, entryType: dto.kind, description: dto.description, amount: dto.amount, createdById: adminId, ...base });
       if (!res.replayed) {
+        if (direction === 'CREDIT') await this.ledger.settleDues(tx, res.partner, adminId);
         await tx.audit(buildAuditEntry({
           actorType: 'admin', actorId: adminId, action: 'settlement.recorded', title: `Settlement recorded: ${dto.kind}`, category: 'b2b_partner', categoryId: partnerId,
           data: { kind: dto.kind, amount: dto.amount.toString(), ledgerEntryId: res.entryId, settlementRef: dto.settlementRef ?? null },

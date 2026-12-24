@@ -163,6 +163,16 @@ const assertTravellerRules = (
   });
 };
 
+const createdBetween = (dto: { from?: string; to?: string }) =>
+  dto.from || dto.to
+    ? {
+        createdAt: {
+          ...(dto.from ? { gte: new Date(`${dto.from}T00:00:00.000Z`) } : {}),
+          ...(dto.to ? { lte: new Date(`${dto.to}T23:59:59.999Z`) } : {}),
+        },
+      }
+    : {};
+
 const searchWhere = (q: string): Prisma.BookingWhereInput[] => {
   const conds: Prisma.BookingWhereInput[] = [
     { fullName: { contains: q, mode: "insensitive" } },
@@ -171,6 +181,23 @@ const searchWhere = (q: string): Prisma.BookingWhereInput[] => {
   const m = /^(?:BA-)?(\d{1,9})$/i.exec(q);
   if (m) conds.push({ bookingNumber: Number(m[1]) });
   return conds;
+};
+
+/** Staff filters on custom requests. They have no departure and no tracked payments, so filtering on those matches none. */
+export const customBookingFilter = (dto: ListBookingsQueryDtoType): Prisma.CustomBookingWhereInput => {
+  const ref = dto.q ? /^CUSTOM-([a-z0-9]{1,6})$/i.exec(dto.q)?.[1] : undefined;
+  return {
+    ...(dto.status ? { b2bStatus: dto.status } : {}),
+    ...(dto.partnerId ? { b2bPartnerId: dto.partnerId } : {}),
+    ...(dto.packageId ? { packageId: dto.packageId } : {}),
+    ...createdBetween(dto),
+    ...(dto.departureId || dto.paymentStatus || dto.due ? { id: { in: [] } } : {}),
+    ...(ref
+      ? { AND: [{ id: { endsWith: ref.toLowerCase() } }] }
+      : dto.q
+        ? { travellers: { some: { OR: [{ fullName: { contains: dto.q, mode: "insensitive" } }, { email: { contains: dto.q, mode: "insensitive" } }] } } }
+        : {}),
+  };
 };
 
 /** Invoice state after a booking is charged: paid only when the wallet covered all of it. */
@@ -2002,16 +2029,7 @@ export class B2BBookingService {
     return {
       ...(dto.packageId ? { packageId: dto.packageId } : {}),
       ...(dto.departureId ? { departureId: dto.departureId } : {}),
-      ...(dto.from || dto.to
-        ? {
-            createdAt: {
-              ...(dto.from
-                ? { gte: new Date(`${dto.from}T00:00:00.000Z`) }
-                : {}),
-              ...(dto.to ? { lte: new Date(`${dto.to}T23:59:59.999Z`) } : {}),
-            },
-          }
-        : {}),
+      ...createdBetween(dto),
       ...(dto.paymentStatus ? { paymentStatus: dto.paymentStatus } : {}),
       ...(dto.due
         ? {
@@ -2080,12 +2098,8 @@ export class B2BBookingService {
       perPage: dto.perPage,
     });
     if (dto.kind === "CUSTOM") {
-      const where: Prisma.CustomBookingWhereInput = {
-        ...(dto.status ? { b2bStatus: dto.status } : {}),
-        ...(dto.partnerId ? { b2bPartnerId: dto.partnerId } : {}),
-      };
       const { items, total } = await this.repository.listAdminCustomBookings(
-        where,
+        customBookingFilter(dto),
         pagination.skip,
         pagination.take,
       );

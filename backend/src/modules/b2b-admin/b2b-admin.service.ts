@@ -1,7 +1,7 @@
 import { Prisma, B2BPartnerStatus } from '@prisma/client';
 import { ApiError } from '../../common/exceptions/api-error';
 import { PaginationDto, PaginationQueryDto } from '../../common/dto/pagination.dto';
-import { B2BAdminRepository, DecisionPlan } from './b2b-admin.repository';
+import { B2BAdminRepository, CurrencyLocks, DecisionPlan } from './b2b-admin.repository';
 import { KycStorage } from '../b2b-common/b2b-kyc-storage';
 import { buildAuditEntry } from '../b2b-common/b2b-audit';
 import { toPartnerView } from '../b2b-common/b2b-partner.mapper';
@@ -26,6 +26,13 @@ const normalizeContacts = (list: ContactPersonDtoType[]) => {
 const TRANSITIONS: Record<B2BPartnerStatus, B2BPartnerStatus[]> = {
   ACTIVE: ['SUSPENDED'],
   SUSPENDED: ['ACTIVE'],
+};
+
+/** Unpaid bookings and unverified receipts keep their currency, so changing the agency's would leave them unpayable. */
+export const assertCurrencyFree = ({ walletBalance, unpaidBookings, pendingProofs }: CurrencyLocks): void => {
+  if (!walletBalance.isZero()) throw new ApiError(409, 'Currency cannot be changed while the wallet balance is non-zero');
+  if (unpaidBookings > 0) throw new ApiError(409, `Currency cannot be changed while the agency has unpaid bookings (${unpaidBookings})`);
+  if (pendingProofs > 0) throw new ApiError(409, `Currency cannot be changed while payment receipts are waiting for verification (${pendingProofs})`);
 };
 
 export class B2BAdminService {
@@ -295,11 +302,8 @@ export class B2BAdminService {
       throw new ApiError(400, 'rejectionReason only applies together with a SUSPENDED status');
     }
 
-    // Currency — no FX handling yet, so it is frozen once money has moved.
+    // Currency — no FX handling, so it is frozen while any money is open in it (checked in applyDecision).
     if (dto.currency && dto.currency !== partner.currency) {
-      if (!partner.walletBalance.isZero()) {
-        throw new ApiError(409, 'Currency cannot be changed while the wallet balance is non-zero');
-      }
       data.currency = dto.currency;
       log('partner.currency_updated', 'Partner currency updated', { currencyFrom: partner.currency, currencyTo: dto.currency });
     }
@@ -307,7 +311,7 @@ export class B2BAdminService {
     if (Object.keys(data).length === 0) throw new ApiError(409, 'No changes to apply');
 
     const plan: DecisionPlan = { expectedStatus: partner.status, data, audit };
-    if (!(await this.repository.applyDecision(partnerId, plan))) {
+    if (!(await this.repository.applyDecision(partnerId, plan, assertCurrencyFree))) {
       throw new ApiError(409, 'Partner was modified by someone else. Reload and try again.');
     }
     return this.getPartner(partnerId);

@@ -20,7 +20,7 @@ export const bookingInclude = {
 /** Booking statuses that still owe their unpaid balance (a trip can finish before it is paid for). */
 export const DUE_STATUSES = ['CONFIRMED', 'AMENDMENT_REQUESTED', 'COMPLETED'] as const;
 
-const dueBookingsWhere = (partnerId: string): Prisma.BookingWhereInput => ({
+export const dueBookingsWhere = (partnerId: string | { in: string[] }): Prisma.BookingWhereInput => ({
   b2bPartnerId: partnerId, channel: 'B2B', b2bStatus: { in: [...DUE_STATUSES] }, paymentStatus: { in: ['UNPAID', 'PARTIALLY_PAID'] },
 });
 
@@ -56,10 +56,8 @@ export class FinanceTx extends InventoryTx {
   }
 
   findLedgerEntry(entryType: Prisma.B2BLedgerEntryWhereInput['entryType'], referenceType: string, referenceId: string) {
-    return this.tx.b2BLedgerEntry.findFirst({ where: { entryType, referenceType, referenceId }, select: { id: true } });
+    return this.tx.b2BLedgerEntry.findFirst({ where: { entryType, referenceType, referenceId }, select: { id: true, partnerId: true, direction: true, amount: true } });
   }
-
-
 
   /** Locks a payment proof row (take it BEFORE the partner row: proof → partner). */
   async lockProof(id: string) {
@@ -220,10 +218,14 @@ export class B2BFinanceRepository {
     });
   }
 
-  /** Total still owed on the agency's bookings (net payable − paid, over bookings not fully paid). */
-  async sumPartnerDues(partnerId: string): Promise<{ amount: Prisma.Decimal; count: number }> {
-    const r = await this.prisma.booking.aggregate({ where: dueBookingsWhere(partnerId), _sum: { netPayable: true, amountPaid: true }, _count: { _all: true } });
-    return { amount: (r._sum.netPayable ?? new Prisma.Decimal(0)).minus(r._sum.amountPaid ?? 0), count: r._count._all };
+  /** The agency's unpaid bookings per currency (see splitDues); `startedBefore` keeps only trips that began before that date. */
+  groupPartnerDues(partnerId: string, startedBefore?: Date) {
+    return this.prisma.booking.groupBy({
+      by: ['currency'],
+      where: { ...dueBookingsWhere(partnerId), ...(startedBefore ? { startDate: { lt: startedBefore } } : {}) },
+      _sum: { netPayable: true, amountPaid: true },
+      _count: { _all: true },
+    });
   }
 
   findPartnerContact(partnerId: string) {
