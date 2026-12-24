@@ -31,6 +31,7 @@ const NAV: NavGroup[] = [
     title: "Finance",
     audience: "staff",
     items: [
+      { href: "/b2b/ops/wallets", label: "Wallets", icon: Wallet, perm: "read:b2b_finance" },
       { href: "/b2b/ops/payment-proofs", label: "Payment proofs", icon: BadgeCheck, perm: "read:b2b_finance" },
       { href: "/b2b/ops/settlements", label: "Settlements", icon: HandCoins, perm: "read:b2b_finance" },
       { href: "/b2b/ops/audit-log", label: "Audit log", icon: History, perm: "read:activity-log" },

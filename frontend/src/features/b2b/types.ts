@@ -561,3 +561,36 @@ export interface LookupDeparture { id: string; departureDate: string; totalSeats
 
 export interface AgencyRole { id: string; name: string; description: string | null; builtIn: boolean; permissions: string[]; members: number }
 export interface AgencyRoles { roles: AgencyRole[]; catalogue: string[] }
+
+// ── Ops wallet console (all agencies) ────────────────────────────────────────
+
+/** One agency's wallet (GET /admin/b2b/wallets). */
+export interface OpsWalletRow {
+  id: string;
+  partnerCode: string;
+  legalName: string;
+  tradeName: string | null;
+  country: string;
+  status: B2BPartnerStatus;
+  currency: string;
+  walletBalance: string;
+  amountDue: string;
+  dueBookings: number;
+  lastEntry: { createdAt: string; entryType: LedgerEntryType; direction: "DEBIT" | "CREDIT"; amount: string; currency: string } | null;
+}
+
+export interface OpsMoneyFlow { amount: string; count: number }
+
+/** Totals per settlement currency; never summed across currencies (GET /admin/b2b/wallets/summary). */
+export interface OpsWalletTotals {
+  windowDays: number;
+  since: string;
+  totalWallets: number;
+  byCurrency: { currency: string; wallets: number; totalBalance: string; emptyWallets: number; negativeWallets: number; credits: OpsMoneyFlow; debits: OpsMoneyFlow }[];
+}
+
+/** A ledger entry in the cross-agency feed, with its agency (GET /admin/b2b/ledger). */
+export interface OpsLedgerEntry extends LedgerEntry {
+  partnerId: string;
+  partner: { id: string; partnerCode: string; legalName: string };
+}
