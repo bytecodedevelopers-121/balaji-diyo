@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { staff, useAction } from "../lib/api";
-import { formatMoney } from "../lib/format";
+import { formatMoney, bookingCurrency } from "../lib/format";
 import { Alert, Btn, Input, Modal, Textarea } from "../components/ui";
 import type { AnyB2BBooking } from "../types";
 
@@ -15,6 +15,7 @@ const Footer = ({ onClose, back = "Cancel", children }: { onClose: () => void; b
 
 export function ApproveDialog({ booking, onClose, onDone }: DlgProps) {
   const isCustom = booking.kind === "CUSTOM";
+  const cur = bookingCurrency(booking);
   const approve = useAction((body: unknown) => act(`bookings/${booking.id}/approve`, body));
   const [net, setNet] = useState("");
   const [note, setNote] = useState("");
@@ -28,8 +29,8 @@ export function ApproveDialog({ booking, onClose, onDone }: DlgProps) {
     <Modal open onClose={onClose} title={`Approve ${ref(booking)}`} footer={<Footer onClose={onClose}><Btn onClick={submit} loading={approve.pending}>Approve &amp; charge</Btn></Footer>}>
       <div className="space-y-3">
         {(formError ?? approve.error) && <Alert variant="error">{formError ?? approve.error}</Alert>}
-        <Alert variant="info">{isCustom ? "Approving charges the agreed net price to the partner's wallet." : `Approving charges ${formatMoney(booking.netPayable ?? 0)} to the partner and locks the seats.`}</Alert>
-        {isCustom && <Input label="Agreed net price (USD)" type="number" min={0} step="0.01" value={net} onChange={(e) => setNet(e.target.value)} required />}
+        <Alert variant="info">{isCustom ? `Approving charges the agreed net price (in ${cur}, the agency's currency) to the partner's wallet.` : `Approving charges ${formatMoney(booking.netPayable ?? 0, cur)} to the partner and locks the seats.`}</Alert>
+        {isCustom && <Input label={`Agreed net price (${cur})`} type="number" min={0} step="0.01" value={net} onChange={(e) => setNet(e.target.value)} required />}
         <Textarea label="Note to the partner (optional)" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
       </div>
     </Modal>

@@ -1,6 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import { ApiError } from '../../common/exceptions/api-error';
-import { Dec, ZERO } from '../b2b-common/b2b-money';
+import { BASE_CATALOG_CURRENCY, Dec, ZERO } from '../b2b-common/b2b-money';
 import { toCsv } from '../b2b-common/b2b-csv';
 import { missingDocTypes, travellerIssues } from '../b2b-traveller/traveller.rules';
 import { B2BReportRepository } from './b2b-report.repository';
@@ -10,6 +10,23 @@ const DAY_MS = 86_400_000;
 const EXPORT_LIMIT = 20_000;
 const d = (v: Prisma.Decimal | null | undefined): Dec => (v ? new Dec(v.toString()) : ZERO);
 const day = (v: Date | null | undefined): string => (v ? v.toISOString().slice(0, 10) : '');
+
+/**
+ * Money from different agencies may be in different currencies (NPR, INR, USD) and is never added across them:
+ * totals are one amount per currency. Rows from before currencies were recorded were USD.
+ */
+type MoneyTotals = { currency: string; amount: Dec }[];
+class Totals {
+  private m = new Map<string, Dec>();
+  add(currency: string | null | undefined, amount: Dec): this {
+    const c = currency ?? BASE_CATALOG_CURRENCY;
+    this.m.set(c, (this.m.get(c) ?? ZERO).plus(amount));
+    return this;
+  }
+  list(): MoneyTotals {
+    return [...this.m].filter(([, a]) => !a.isZero()).map(([currency, amount]) => ({ currency, amount })).sort((a, b) => a.currency.localeCompare(b.currency));
+  }
+}
 
 /** Inclusive UTC day range; defaults to the last 90 days. */
 const period = (p: ReportPeriodDtoType): { from: Date; to: Date } => {
@@ -32,26 +49,45 @@ export class B2BReportService {
     ]);
 
     const owedBy = new Map<string, Dec>();
-    let receivable = ZERO;
+    const receivable = new Totals();
     for (const r of receivables) {
       const owed = d(r.netPayable).minus(d(r.amountPaid));
-      receivable = receivable.plus(owed);
+      receivable.add(r.currency, owed);
       if (r.b2bPartnerId) owedBy.set(r.b2bPartnerId, (owedBy.get(r.b2bPartnerId) ?? ZERO).plus(owed));
+    }
+    const collectedTotals = new Totals();
+    for (const c of collected) collectedTotals.add(c.currency, c.direction === 'IN' ? d(c._sum.amount) : d(c._sum.amount).negated());
+    const pendingTotals = new Totals();
+    for (const p of pending) pendingTotals.add(p.currency, d(p._sum.amount));
+
+    const byStatus = new Map<string, { status: string | null; count: number; travellers: number; netPayable: Totals }>();
+    for (const b of bookings) {
+      const key = b.b2bStatus ?? '';
+      const row = byStatus.get(key) ?? { status: b.b2bStatus, count: 0, travellers: 0, netPayable: new Totals() };
+      row.count += b._count._all;
+      row.travellers += b._sum.numberOfTraveller ?? 0;
+      row.netPayable.add(b.currency, d(b._sum.netPayable));
+      byStatus.set(key, row);
     }
     const names = new Map((await this.repository.partnerNames(top.map((t) => t.b2bPartnerId).filter((x): x is string => !!x))).map((p) => [p.id, p]));
 
     return {
       period: { from, to },
       partners: Object.fromEntries(partners.map((p) => [p.status, p._count._all])),
-      bookings: bookings.map((b) => ({ status: b.b2bStatus, count: b._count._all, travellers: b._sum.numberOfTraveller ?? 0, netPayable: d(b._sum.netPayable) })),
+      bookings: [...byStatus.values()].map((b) => ({ status: b.status, count: b.count, travellers: b.travellers, netPayable: b.netPayable.list() })),
       money: {
-        collected: d(collected.in).minus(d(collected.out)), receivable,
-        awaitingVerification: { count: pending._count._all, amount: d(pending._sum.amount) },
+        collected: collectedTotals.list(),
+        receivable: receivable.list(),
+        awaitingVerification: { count: pending.reduce((n, p) => n + p._count._all, 0), amount: pendingTotals.list() },
       },
-      topPartners: top.map((t) => ({
-        partnerId: t.b2bPartnerId, legalName: t.b2bPartnerId ? names.get(t.b2bPartnerId)?.legalName ?? '—' : '—', partnerCode: t.b2bPartnerId ? names.get(t.b2bPartnerId)?.partnerCode ?? '' : '',
-        bookings: t._count._all, travellers: t._sum.numberOfTraveller ?? 0, netPayable: d(t._sum.netPayable), paid: d(t._sum.amountPaid), outstanding: t.b2bPartnerId ? owedBy.get(t.b2bPartnerId) ?? ZERO : ZERO,
-      })),
+      // One agency settles in one currency, so its own figures are plain amounts in `currency`.
+      topPartners: top.map((t) => {
+        const p = t.b2bPartnerId ? names.get(t.b2bPartnerId) : undefined;
+        return {
+          partnerId: t.b2bPartnerId, legalName: p?.legalName ?? '—', partnerCode: p?.partnerCode ?? '', currency: p?.currency ?? BASE_CATALOG_CURRENCY,
+          bookings: t._count._all, travellers: t._sum.numberOfTraveller ?? 0, netPayable: d(t._sum.netPayable), paid: d(t._sum.amountPaid), outstanding: t.b2bPartnerId ? owedBy.get(t.b2bPartnerId) ?? ZERO : ZERO,
+        };
+      }),
       departureFill: departures.map((x) => ({ id: x.id, packageTitle: x.package.title, departureDate: x.departureDate, totalSeats: x.totalSeats, booked: x.bookedSeats })),
     };
   }
@@ -69,9 +105,10 @@ export class B2BReportService {
 
     return deps.map((dep) => {
       const mine = bookings.filter((b) => b.departureId === dep.id);
-      let pilgrims = 0, ready = 0, owed = ZERO;
+      let pilgrims = 0, ready = 0;
+      const owed = new Totals();
       for (const b of mine) {
-        owed = owed.plus(d(b.netPayable).minus(d(b.amountPaid)));
+        owed.add(b.currency, d(b.netPayable).minus(d(b.amountPaid)));
         const title = b.package?.title ?? '';
         for (const t of b.travellers) {
           pilgrims += 1;
@@ -81,8 +118,8 @@ export class B2BReportService {
         }
       }
       return {
-        id: dep.id, packageTitle: dep.package.title, departureDate: dep.departureDate, totalSeats: dep.totalSeats, booked: dep.bookedSeats,
-        b2bBookings: mine.length, pilgrims, pilgrimsReady: ready, outstanding: owed,
+        id: dep.id, packageId: dep.package.id, packageTitle: dep.package.title, departureDate: dep.departureDate, totalSeats: dep.totalSeats, booked: dep.bookedSeats,
+        b2bBookings: mine.length, pilgrims, pilgrimsReady: ready, outstanding: owed.list(),
       };
     });
   }
@@ -113,9 +150,9 @@ export class B2BReportService {
     };
     const rows = await this.repository.bookingsForExport(where, EXPORT_LIMIT + 1);
     const truncated = rows.length > EXPORT_LIMIT;
-    const header = ['Booking', 'Created', 'Agency', 'Agency code', 'Package', 'Departure', 'Travellers', 'Lead', 'Client price', 'Markup', 'Commission', 'Net payable', 'Paid', 'Outstanding', 'Booking status', 'Payment status'];
+    const header = ['Booking', 'Created', 'Agency', 'Agency code', 'Package', 'Departure', 'Travellers', 'Lead', 'Currency', 'Client price', 'Markup', 'Commission', 'Net payable', 'Paid', 'Outstanding', 'Booking status', 'Payment status'];
     const out = rows.slice(0, EXPORT_LIMIT).map((b) => [
-      `#${b.bookingNumber}`, day(b.createdAt), b.b2bPartner?.legalName ?? '', b.b2bPartner?.partnerCode ?? '', b.package?.title ?? '', day(b.startDate), b.numberOfTraveller, b.fullName,
+      `#${b.bookingNumber}`, day(b.createdAt), b.b2bPartner?.legalName ?? '', b.b2bPartner?.partnerCode ?? '', b.package?.title ?? '', day(b.startDate), b.numberOfTraveller, b.fullName, b.currency ?? BASE_CATALOG_CURRENCY,
       d(b.totalPrice).toString(), d(b.agentMarkup).toString(), d(b.commissionAmount).toString(), d(b.netPayable).toString(), d(b.amountPaid).toString(), d(b.netPayable).minus(d(b.amountPaid)).toString(),
       b.b2bStatus, b.paymentStatus,
     ]);

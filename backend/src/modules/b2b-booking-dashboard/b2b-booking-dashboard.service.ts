@@ -61,8 +61,8 @@ export class B2BBookingDashboardService {
       this.repository.findCustomBookings(where),
     ]);
     const rows = [
-      ...bookings.map((b) => ({ kind: 'BOOKING' as const, id: b.id, reference: `BA-${b.bookingNumber}`, startDate: b.startDate, endDate: b.endDate, pax: b.numberOfTraveller, status: b.b2bStatus, paymentStatus: b.paymentStatus, netPayable: b.netPayable, package: b.package, leadClient: b.travellers[0]?.fullName ?? null })),
-      ...customs.map((c) => ({ kind: 'CUSTOM' as const, id: c.id, reference: `CUSTOM-${c.id.slice(-6).toUpperCase()}`, startDate: c.startDate, endDate: c.endDate, pax: c.numberOfTraveller, status: c.b2bStatus, paymentStatus: null, netPayable: c.netPayable, package: c.package, leadClient: c.travellers[0]?.fullName ?? null })),
+      ...bookings.map((b) => ({ kind: 'BOOKING' as const, id: b.id, reference: `BA-${b.bookingNumber}`, startDate: b.startDate, endDate: b.endDate, pax: b.numberOfTraveller, status: b.b2bStatus, paymentStatus: b.paymentStatus, netPayable: b.netPayable, currency: b.currency ?? partner.currency, package: b.package, leadClient: b.travellers[0]?.fullName ?? null })),
+      ...customs.map((c) => ({ kind: 'CUSTOM' as const, id: c.id, reference: `CUSTOM-${c.id.slice(-6).toUpperCase()}`, startDate: c.startDate, endDate: c.endDate, pax: c.numberOfTraveller, status: c.b2bStatus, paymentStatus: null, netPayable: c.netPayable, currency: partner.currency, package: c.package, leadClient: c.travellers[0]?.fullName ?? null })),
     ].sort((x, y) => x.startDate.getTime() - y.startDate.getTime());
     const pagination = new PaginationQueryDto({ page: dto.page, perPage: dto.perPage });
     return { partner, ...PaginationDto.create({ items: rows.slice(pagination.skip, pagination.skip + pagination.take), page: pagination.page, perPage: pagination.perPage, total: rows.length }) };

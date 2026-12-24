@@ -2,25 +2,56 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
+import { AlertTriangle, CalendarDays, Clock, Info, MapPin, Pencil, Users } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { portal, useAction, useQuery } from "../lib/api";
 import { formatDate } from "../lib/format";
-import { Alert, Btn, Card, Centered, Input, PageHeader, Spinner, Textarea } from "./ui";
+import { Alert, Btn, Input, Textarea } from "./ui";
 import { useCanBook } from "./session";
-import { TravellerFields, cleanTravellers, resizeTravellers, validateTravellers } from "./TravellerFields";
+import { FlowHeader, FlowLayout, FlowSection, PaxStepper, SummaryCard, SummaryRow, SummaryRows, tripEndDate } from "./BookingFlow";
+import { TravellerFields, cleanTravellers, resizeTravellers, travellerErrors, validateTravellers } from "./TravellerFields";
 import type { AnyB2BBooking, CatalogPackageDetail, TravellerInput } from "../types";
+
+const STEPS = ["Trip details", "Client details", "Submitted"];
+const MAX_PAX = 500;
 
 /** Step 1 → step 2 hand-off. Kept in sessionStorage so the client-details page is a real page, and survives a refresh. */
 const KEY = "b2b-custom-booking-draft";
 interface Draft {
-  packageId: string; packageTitle: string; startDate: string; endDate: string; pax: number;
-  arrivalDate: string; arrivalFlightNo: string; departureDate: string; departureFlightNo: string;
-  airportPickup: boolean; airportDropoff: boolean; travelInsurance: boolean; specialRequirement: string;
+  packageId: string; packageTitle: string; startDate: string; endDate: string; pax: number; specialRequirement: string;
+  /** Shown in the step-2 summary; optional for drafts saved before they were added. */
+  duration?: string; durationType?: string; destination?: string | null;
 }
-const loadDraft = (): Draft | null => { try { const v = sessionStorage.getItem(KEY); return v ? (JSON.parse(v) as Draft) : null; } catch { return null; } };
-const Check = ({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) => (
-  <label className="flex items-center gap-2 text-sm text-neutral-700"><input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} /> {label}</label>
-);
+const parseDraft = (v: string | null): Draft | null => {
+  if (!v) return null;
+  try {
+    const d = JSON.parse(v) as Partial<Draft>;
+    return { ...d, packageId: d.packageId ?? "", packageTitle: d.packageTitle ?? "", startDate: d.startDate ?? "", endDate: d.endDate ?? "", pax: d.pax ?? 1, specialRequirement: d.specialRequirement ?? "" };
+  } catch { return null; }
+};
+
+/** The saved draft's raw JSON: undefined while server-rendering, null when there is none. */
+function useDraftJson(): string | null | undefined {
+  return useSyncExternalStore(
+    (cb) => { window.addEventListener("storage", cb); return () => window.removeEventListener("storage", cb); },
+    () => sessionStorage.getItem(KEY),
+    () => undefined,
+  );
+}
+
+const todayIso = () => new Date().toISOString().slice(0, 10);
+const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
+const durationText = (duration?: string, type?: string) => (duration && type ? `${Number(duration)} ${type.toLowerCase()}` : null);
+
+function PriceNote() {
+  return (
+    <div className="flex items-start gap-2 rounded-xl bg-blue-50/70 p-3 text-xs text-blue-900 ring-1 ring-inset ring-blue-100">
+      <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+      <p>Custom trips are priced by our team after review. You&apos;ll see the price on the booking before anything is charged to your wallet.</p>
+    </div>
+  );
+}
 
 /** Step 1: package + travel details for a custom itinerary. */
 export function CustomBookingDetails() {
@@ -28,109 +59,172 @@ export function CustomBookingDetails() {
   const canBook = useCanBook();
   const packageId = useSearchParams().get("packageId") ?? "";
   const pkg = useQuery<CatalogPackageDetail>(packageId ? `catalog-detail:${packageId}` : null, () => portal.get(`packages/${packageId}`));
-  const [d, setD] = useState<Omit<Draft, "packageId" | "packageTitle">>({
-    startDate: "", endDate: "", pax: 1, arrivalDate: "", arrivalFlightNo: "", departureDate: "", departureFlightNo: "",
-    airportPickup: false, airportDropoff: false, travelInsurance: false, specialRequirement: "",
-  });
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    const saved = loadDraft();
-    if (saved && saved.packageId === packageId) { const { packageId: _a, packageTitle: _b, ...rest } = saved; setD(rest); }
-  }, [packageId]);
-  const set = (patch: Partial<typeof d>) => setD((p) => ({ ...p, ...patch }));
+  const savedJson = useDraftJson();
 
-  if (!packageId) return <Alert variant="warning">Pick a package first from the <Link href="/b2b/packages" className="underline">packages</Link> list.</Alert>;
-  if (pkg.loading) return <Centered><Spinner /></Centered>;
-  if (pkg.error || !pkg.data) return <Alert variant="error">{pkg.error ?? "Package not found"}</Alert>;
-  if (!canBook) return <Alert variant="warning">Your role can&apos;t create bookings.</Alert>;
+  // Edits start from the saved draft for this package (coming back from step 2), else blank.
+  const [edits, setEdits] = useState<Partial<Pick<Draft, "startDate" | "pax" | "specialRequirement">>>({});
+  const [paxText, setPaxText] = useState<string | null>(null);
+  const [tried, setTried] = useState(false);
+  const saved = useMemo(() => { const d = parseDraft(savedJson ?? null); return d && d.packageId === packageId ? d : null; }, [savedJson, packageId]);
+  const d = { startDate: saved?.startDate ?? "", pax: saved?.pax ?? 1, specialRequirement: saved?.specialRequirement ?? "", ...edits };
+  const set = (patch: Partial<typeof d>) => setEdits((p) => ({ ...p, ...patch }));
+
+  if (!packageId) return <Empty>Pick a package first, then choose <span className="font-medium">Request custom dates</span>.</Empty>;
+  if (pkg.loading) return <PageSkeleton />;
+  if (pkg.error || !pkg.data) return <Empty error>{pkg.error ?? "This package isn't available."}</Empty>;
+  if (!canBook) return <Empty>Your role can view packages but not create bookings. Ask your agency admin for booking access.</Empty>;
+  const p = pkg.data;
+
+  const endDate = tripEndDate(d.startDate, p.duration, p.durationType);
+  const dateError = !d.startDate ? "Choose the start date" : d.startDate < todayIso() ? "The start date can't be in the past" : undefined;
+  const paxValid = Number.isInteger(d.pax) && d.pax >= 1 && d.pax <= MAX_PAX;
 
   const next = () => {
-    setError(null);
-    if (!d.startDate) return setError("Choose the travel start date.");
-    if (d.startDate < new Date().toISOString().slice(0, 10)) return setError("The start date can't be in the past.");
-    if (d.endDate && d.endDate < d.startDate) return setError("The end date must be on or after the start date.");
-    if (!Number.isInteger(d.pax) || d.pax < 1 || d.pax > 500) return setError("Number of clients must be between 1 and 500.");
-    const draft: Draft = { packageId, packageTitle: pkg.data!.title, ...d };
+    setTried(true);
+    if (dateError || !paxValid) return;
+    const draft: Draft = { packageId, packageTitle: p.title, endDate, duration: p.duration, durationType: p.durationType, destination: p.facts?.destination ?? null, ...d };
     sessionStorage.setItem(KEY, JSON.stringify(draft));
     router.push("/b2b/custom-booking/clients");
   };
 
   return (
-    <div className="space-y-6">
-      <PageHeader title="Custom booking" back={{ href: `/b2b/packages/${packageId}`, label: "Package" }} crumbs={[{ label: "Packages", href: "/b2b/packages" }, { label: pkg.data.title, href: `/b2b/packages/${packageId}` }, { label: "Custom booking" }]} />
-      {error && <Alert variant="error" onClose={() => setError(null)}>{error}</Alert>}
-      <Card>
-        <h2 className="mb-1 font-semibold text-neutral-900">Step 1 of 2 · Travel details</h2>
-        <p className="mb-3 text-sm text-neutral-600">Package: <span className="font-medium text-neutral-900">{pkg.data.title}</span>. Next you&apos;ll enter each client&apos;s details.</p>
-        <div className="grid gap-3 sm:grid-cols-3">
-          <Input label="Start date" type="date" required value={d.startDate} onChange={(e) => set({ startDate: e.target.value })} />
-          <Input label="End date" type="date" value={d.endDate} onChange={(e) => set({ endDate: e.target.value })} />
-          <Input label="Number of clients" type="number" min={1} max={500} required value={String(d.pax)} onChange={(e) => set({ pax: Number(e.target.value) })} />
-          <Input label="Arrival date" type="date" value={d.arrivalDate} onChange={(e) => set({ arrivalDate: e.target.value })} />
-          <Input label="Arrival flight no." value={d.arrivalFlightNo} onChange={(e) => set({ arrivalFlightNo: e.target.value })} />
-          <div />
-          <Input label="Departure date" type="date" value={d.departureDate} onChange={(e) => set({ departureDate: e.target.value })} />
-          <Input label="Departure flight no." value={d.departureFlightNo} onChange={(e) => set({ departureFlightNo: e.target.value })} />
-        </div>
-        <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2">
-          <Check label="Airport pickup" checked={d.airportPickup} onChange={(v) => set({ airportPickup: v })} />
-          <Check label="Airport drop-off" checked={d.airportDropoff} onChange={(v) => set({ airportDropoff: v })} />
-          <Check label="Travel insurance" checked={d.travelInsurance} onChange={(v) => set({ travelInsurance: v })} />
-        </div>
-        <div className="mt-3"><Textarea label="Special requirements (optional)" value={d.specialRequirement} onChange={(e) => set({ specialRequirement: e.target.value })} /></div>
-      </Card>
-      <div><Btn onClick={next}>Continue to client details</Btn></div>
-    </div>
+    <>
+      <FlowHeader back={{ href: `/b2b/packages/${packageId}`, label: p.title }} title="Custom booking" subtitle="Book this package on your own dates. Our team confirms availability and the price." steps={STEPS} current={0} />
+      <FlowLayout
+        aside={
+          <SummaryCard
+            title={p.title}
+            meta={[durationText(p.duration, p.durationType), p.facts?.destination].filter(Boolean).join(" · ")}
+            footer={<><Btn className="w-full py-2.5" onClick={next}>Continue to client details</Btn><p className="text-center text-xs text-neutral-500">Step 1 of 2 · nothing is submitted yet</p></>}
+          >
+            <SummaryRows>
+              <SummaryRow icon={CalendarDays} label="Start" value={d.startDate && !dateError ? formatDate(d.startDate) : <span className="font-normal text-neutral-400">Not set</span>} />
+              <SummaryRow icon={CalendarDays} label="End" value={d.startDate && !dateError ? formatDate(endDate) : <span className="font-normal text-neutral-400">—</span>} />
+              <SummaryRow icon={Users} label="Clients" value={paxValid ? d.pax : "—"} />
+            </SummaryRows>
+            <PriceNote />
+          </SummaryCard>
+        }
+      >
+        <FlowSection step={1} title="Travel dates" description="The end date follows from the package length.">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Input label="Start date" type="date" required min={todayIso()} value={d.startDate} error={tried ? dateError : undefined} onChange={(e) => set({ startDate: e.target.value })} />
+            <Input label="End date" type="date" value={endDate} readOnly disabled hint={`${durationText(p.duration, p.durationType)} trip`} />
+          </div>
+        </FlowSection>
+
+        <FlowSection step={2} title="Group size" description="You'll enter each client's details on the next step.">
+          <div className="max-w-xs">
+            <label htmlFor="custom-pax" className="mb-1.5 block text-sm font-medium text-neutral-700">Number of clients <span className="text-red-500">*</span></label>
+            <PaxStepper id="custom-pax" value={d.pax} text={paxText ?? String(d.pax)} onText={setPaxText} onChange={(n) => set({ pax: n })} max={MAX_PAX} />
+          </div>
+        </FlowSection>
+
+        <FlowSection step={3} title="Special requirements" description="Optional — anything our team should know when planning.">
+          <Textarea rows={4} placeholder="Hotel category, room sharing, dietary needs, pickup point, extra nights…" value={d.specialRequirement} onChange={(e) => set({ specialRequirement: e.target.value })} />
+        </FlowSection>
+      </FlowLayout>
+    </>
   );
 }
 
 /** Step 2: one form per client, then submit the custom request linked to the chosen package and dates. */
 export function CustomBookingClients() {
   const router = useRouter();
-  const [draft, setDraft] = useState<Draft | null | undefined>(undefined);
-  useEffect(() => { setDraft(loadDraft()); }, []);
+  const draftJson = useDraftJson();
+  const draft = useMemo(() => parseDraft(draftJson ?? null), [draftJson]);
+  const loading = draftJson === undefined;
   const [travellers, setTravellers] = useState<TravellerInput[]>([]);
-  const [formError, setFormError] = useState<string | null>(null);
+  const [tried, setTried] = useState(false);
   const submit = useAction((body: Record<string, unknown>) => portal.send<AnyB2BBooking>("POST", "bookings/on-request", body));
-  const rows = useMemo(() => resizeTravellers(travellers, draft?.pax ?? 0), [travellers, draft?.pax]);
+  const pax = draft?.pax ?? 0;
+  const rows = useMemo(() => resizeTravellers(travellers, pax), [travellers, pax]);
+  const errors = useMemo(() => travellerErrors(rows, { requireGender: true }), [rows]);
 
-  if (draft === undefined) return <Centered><Spinner /></Centered>;
-  if (!draft) return <Alert variant="warning">Start from the <Link href="/b2b/packages" className="underline">packages</Link> list and choose a package for a custom booking.</Alert>;
+  if (loading) return <PageSkeleton />;
+  if (!draft) return <Empty>Your custom booking draft has expired. Start again from a package and choose <span className="font-medium">Request custom dates</span>.</Empty>;
+
+  const completeCount = errors.filter((e) => Object.keys(e).length === 0).length;
+  const problem = tried ? validateTravellers(rows, { requireGender: true }) : null;
+  const editHref = `/b2b/custom-booking?packageId=${draft.packageId}`;
 
   const send = async () => {
-    setFormError(null);
-    const problem = validateTravellers(rows) ?? rows.map((t, i) => (t.gender?.trim() ? null : `Traveller ${i + 1}: gender is required for custom bookings.`)).find(Boolean);
-    if (problem) return setFormError(problem);
-    const opt = (k: string, v: string) => (v.trim() ? { [k]: v.trim() } : {});
+    setTried(true);
+    if (validateTravellers(rows, { requireGender: true })) {
+      document.querySelector("[aria-invalid='true']")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
     const r = await submit.run({
-      kind: "CUSTOM", packageId: draft.packageId, startDate: draft.startDate, ...opt("endDate", draft.endDate),
-      ...opt("arrivalDate", draft.arrivalDate), ...opt("arrivalFlightNo", draft.arrivalFlightNo),
-      ...opt("departureDate", draft.departureDate), ...opt("departureFlightNo", draft.departureFlightNo),
-      airportPickup: draft.airportPickup, airportDropoff: draft.airportDropoff, travelInsurance: draft.travelInsurance,
-      ...opt("specialRequirement", draft.specialRequirement), fundingMethod: "WALLET", travellers: cleanTravellers(rows),
+      kind: "CUSTOM", packageId: draft.packageId, startDate: draft.startDate,
+      ...(draft.specialRequirement.trim() ? { specialRequirement: draft.specialRequirement.trim() } : {}),
+      fundingMethod: "WALLET", travellers: cleanTravellers(rows),
     });
     if (r) { sessionStorage.removeItem(KEY); router.push(`/b2b/bookings/${r.id}`); }
   };
 
   return (
-    <div className="space-y-6">
-      <PageHeader title="Client details" back={{ href: `/b2b/custom-booking?packageId=${draft.packageId}`, label: "Travel details" }} crumbs={[{ label: "Packages", href: "/b2b/packages" }, { label: "Custom booking", href: `/b2b/custom-booking?packageId=${draft.packageId}` }, { label: "Client details" }]} />
-      {(formError ?? submit.error) && <Alert variant="error" onClose={() => { setFormError(null); submit.clearError(); }}>{formError ?? submit.error}</Alert>}
-      <Card>
-        <h2 className="mb-2 font-semibold text-neutral-900">Step 2 of 2 · Your booking</h2>
-        <dl className="grid gap-x-8 gap-y-1 text-sm sm:grid-cols-2">
-          <div className="flex justify-between"><dt className="text-neutral-600">Package</dt><dd className="font-medium">{draft.packageTitle}</dd></div>
-          <div className="flex justify-between"><dt className="text-neutral-600">Travel dates</dt><dd className="font-medium">{formatDate(draft.startDate)}{draft.endDate ? ` – ${formatDate(draft.endDate)}` : ""}</dd></div>
-          <div className="flex justify-between"><dt className="text-neutral-600">Clients</dt><dd className="font-medium">{draft.pax}</dd></div>
-        </dl>
-      </Card>
-      <Card>
-        <h2 className="mb-3 font-semibold text-neutral-900">Clients</h2>
-        <TravellerFields travellers={rows} onChange={setTravellers} disabled={submit.pending} />
-      </Card>
-      <div className="flex items-center gap-3">
-        <Btn onClick={send} loading={submit.pending}>Submit custom request</Btn>
-        <p className="text-xs text-neutral-500">Our team reviews the request and sets the price. Nothing is charged until it&apos;s approved.</p>
+    <>
+      <FlowHeader back={{ href: editHref, label: "Trip details" }} title="Client details" subtitle={`Enter details for all ${plural(draft.pax, "client")}. The lead client is the main contact.`} steps={STEPS} current={1} />
+      {submit.error && <div className="mb-6"><Alert variant="error" onClose={submit.clearError}>{submit.error}</Alert></div>}
+      <FlowLayout
+        aside={
+          <SummaryCard
+            title={draft.packageTitle}
+            meta={[durationText(draft.duration, draft.durationType), draft.destination].filter(Boolean).join(" · ") || null}
+            footer={
+              <>
+                {problem && <p role="alert" className="flex items-start gap-2 text-xs text-red-700"><AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />{problem}</p>}
+                <Btn className="w-full py-2.5" onClick={send} loading={submit.pending}>Submit custom request</Btn>
+                <p className="text-center text-xs text-neutral-500">Nothing is charged until our team approves the request.</p>
+              </>
+            }
+          >
+            <SummaryRows>
+              <SummaryRow icon={CalendarDays} label="Travel dates" value={<>{formatDate(draft.startDate)}{draft.endDate && draft.endDate !== draft.startDate && <span className="block text-xs font-normal text-neutral-500">to {formatDate(draft.endDate)}</span>}</>} />
+              <SummaryRow icon={Users} label="Clients" value={draft.pax} />
+              {draft.destination && <SummaryRow icon={MapPin} label="Destination" value={draft.destination} />}
+              <SummaryRow icon={Clock} label="Price" value="After review" tone="muted" />
+            </SummaryRows>
+            {draft.specialRequirement.trim() && (
+              <div className="rounded-xl bg-neutral-50 p-3 text-xs ring-1 ring-inset ring-(--b2b-hairline)">
+                <p className="font-medium text-neutral-700">Special requirements</p>
+                <p className="mt-1 whitespace-pre-line text-neutral-600">{draft.specialRequirement}</p>
+              </div>
+            )}
+            <Link href={editHref} className="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-700 hover:text-neutral-900 hover:underline"><Pencil className="size-3.5" aria-hidden="true" />Edit trip details</Link>
+            <PriceNote />
+          </SummaryCard>
+        }
+      >
+        <FlowSection
+          title="Clients"
+          description="Name, email, nationality, country code and gender are required. Passport and ID can be added later."
+          action={<span className={cn("rounded-full px-2.5 py-1 text-xs font-medium tabular-nums", completeCount === draft.pax ? "bg-green-100 text-green-800" : "bg-neutral-100 text-neutral-600")}>{completeCount} / {draft.pax} complete</span>}
+        >
+          <TravellerFields travellers={rows} onChange={setTravellers} disabled={submit.pending} errors={tried ? errors : undefined} requireGender />
+        </FlowSection>
+      </FlowLayout>
+    </>
+  );
+}
+
+function Empty({ children, error }: { children: React.ReactNode; error?: boolean }) {
+  return (
+    <div className="mx-auto max-w-lg py-16 text-center">
+      <Alert variant={error ? "error" : "warning"}>{children}</Alert>
+      <Link href="/b2b/packages" className="mt-4 inline-block text-sm font-medium text-neutral-800 hover:underline">Browse packages</Link>
+    </div>
+  );
+}
+
+function PageSkeleton() {
+  const bar = "animate-pulse rounded-2xl bg-neutral-100";
+  return (
+    <div aria-busy="true" aria-label="Loading" className="space-y-6">
+      <div className="h-16 w-1/2 animate-pulse rounded bg-neutral-100" />
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="space-y-6"><div className={cn(bar, "h-40")} /><div className={cn(bar, "h-32")} /></div>
+        <div className={cn(bar, "h-80")} />
       </div>
     </div>
   );

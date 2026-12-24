@@ -1,6 +1,5 @@
 export type B2BPartnerStatus = "ACTIVE" | "SUSPENDED";
 export type B2BUserRole = "AGENCY_ADMIN" | "BOOKING_AGENT" | "FINANCE_MANAGER" | "SALES_MARKETING" | "TOUR_OPERATOR";
-export type B2BRateType = "NET" | "COMMISSIONABLE";
 
 
 export interface KycDocument {
@@ -28,10 +27,6 @@ export interface TeamUser {
 export interface PartnerWallet {
   currency: string;
   walletBalance: string;
-  creditLimit: string;
-  creditUsed: string;
-  creditAvailable: string;
-  creditAlertSentAt: string | null;
 }
 
 export interface B2BPartnerProfile {
@@ -85,7 +80,6 @@ export interface AdminPartnerRow {
   taxOrRegNumber: string | null;
   status: B2BPartnerStatus;
   currency: string;
-  creditLimit: string;
   createdAt: string;
   kyc: { total: number; verified: number };
   _count: { users: number };
@@ -116,152 +110,10 @@ export interface KycUpload {
 export interface PartnerDecisionInput {
   status?: B2BPartnerStatus;
   rejectionReason?: string;
-  creditLimit?: number;
   currency?: string;
 }
 
-// ── Phase 2: catalog, quotes, contracts, allotments ─────────────────
-
-export type RateSource = "CONTRACT" | "PACKAGE_B2B_NET" | "TIER_PRICE_GROUP" | "DEPARTURE_DEFAULT" | "PACKAGE_DEFAULT";
-export type MarkupMode = "PER_PAX" | "TOTAL";
-
-export interface PolicyIssue {
-  code: string;
-  message: string;
-}
-
-export interface RateSummary {
-  rateSource: RateSource;
-  rateType: B2BRateType;
-  currency: string;
-  paxCount: number;
-  unitPrice: string;
-  commissionPct: string | null;
-  commissionAmount: string;
-  netPayable: string;
-  grossAmount: string;
-  eligible: boolean;
-  reasons: PolicyIssue[];
-}
-
-export interface CatalogAvailability {
-  capacityTracked: boolean;
-  available: number | null;
-  source: "ALLOTMENT" | "POOL";
-  allotmentReleaseAt: string | null;
-}
-
-export interface CatalogDeparture {
-  id: string;
-  departureDate: string;
-  departureStatus: string;
-  bookable: boolean;
-  cutoffAt: string | null;
-  availability: CatalogAvailability;
-  rate: RateSummary;
-}
-
-export interface CatalogPackageRow {
-  id: string;
-  title: string;
-  abstract: string | null;
-  duration: string;
-  durationType: string;
-  groupSize: string | null;
-  price: string;
-  isFeatured: boolean;
-  hasContract: boolean;
-  upcomingDepartures: number;
-  nextDeparture: CatalogDeparture | null;
-  rate: RateSummary;
-}
-
-export interface PartnerContractView {
-  id: string;
-  rateType: B2BRateType;
-  netUnitPrice: string | null;
-  commissionPct: string | null;
-  validFrom: string;
-  validTo: string;
-  blackoutDates: { start: string; end: string }[];
-  minPax: number | null;
-  maxPax: number | null;
-  cutoffHours: number;
-}
-
-export interface CatalogPackageDetail {
-  id: string;
-  title: string;
-  abstract: string | null;
-  details: string | null;
-  highlights: string | null;
-  costIncludesText: string | null;
-  costExcludesText: string | null;
-  duration: string;
-  durationType: string;
-  groupSize: string | null;
-  price: string;
-  priceGroups: { packageTier: string; minPeople: number; maxPeople: number; unitPrice: string; offerUnitPrice: string | null }[];
-  contracts: PartnerContractView[];
-  departures: CatalogDeparture[];
-}
-
-export interface Quote extends RateSummary {
-  packageId: string;
-  packageTitle: string;
-  departureId: string | null;
-  travelDate: string;
-  rateType: B2BRateType;
-  baseRateSource: string;
-  contractId: string | null;
-  agentMarkup: string;
-  clientDisplayAmount: string;
-  cutoffAt: string | null;
-  warnings: PolicyIssue[];
-  availability: { source: "ALLOTMENT" | "POOL"; available: number | null; allotmentReleaseAt: string | null } | null;
-}
-
-export interface QuoteInput {
-  packageId: string;
-  departureId?: string;
-  travelDate?: string;
-  paxCount: number;
-  agentMarkup?: number;
-  agentMarkupMode?: MarkupMode;
-}
-
-export interface AdminContract {
-  id: string;
-  partnerId: string;
-  packageId: string;
-  rateType: B2BRateType;
-  netUnitPrice: string | null;
-  commissionPct: string | null;
-  validFrom: string;
-  validTo: string;
-  blackoutDates: { start: string; end: string }[] | null;
-  minPax: number | null;
-  maxPax: number | null;
-  cutoffHours: number;
-  isActive: boolean;
-  partner: { id: string; partnerCode: string; legalName: string };
-  package: { id: string; title: string };
-}
-
-export interface ContractInput {
-  partnerId?: string;
-  packageId?: string;
-  rateType: B2BRateType;
-  netUnitPrice: number | null;
-  commissionPct: number | null;
-  validFrom: string;
-  validTo: string;
-  blackoutDates: { start: string; end: string }[];
-  minPax: number | null;
-  maxPax: number | null;
-  cutoffHours: number;
-  isActive: boolean;
-}
+// ── Phase 2: allotments ─────────────────
 
 export interface AdminAllotment {
   id: string;
@@ -279,33 +131,64 @@ export interface AdminAllotment {
 
 export type BookingStatus = "PENDING_APPROVAL" | "CHANGES_REQUESTED" | "CONFIRMED" | "AMENDMENT_REQUESTED" | "CANCELLED" | "COMPLETED";
 export type PaymentStatus = "UNPAID" | "PARTIALLY_PAID" | "PAID" | "PARTIALLY_REFUNDED" | "REFUNDED";
-export type FundingMethod = "WALLET" | "CREDIT" | "WALLET_THEN_CREDIT" | "TRANSFER";
-export type LedgerEntryType = "WALLET_TOPUP" | "BOOKING_DEBIT" | "CREDIT_LINE_DRAW" | "CREDIT_LINE_REPAYMENT" | "REFUND_CREDIT" | "COMMISSION_CREDIT" | "ADJUSTMENT";
+export type FundingMethod = "WALLET" | "TRANSFER";
+export type LedgerEntryType = "WALLET_TOPUP" | "BOOKING_DEBIT" | "REFUND_CREDIT" | "COMMISSION_CREDIT" | "ADJUSTMENT";
 
 export interface LedgerEntry {
   id: string;
-  account: "WALLET" | "CREDIT";
   direction: "DEBIT" | "CREDIT";
   entryType: LedgerEntryType;
   amount: string;
   currency: string;
   balanceAfter: string;
-  creditUsedAfter: string;
   referenceType: string | null;
   referenceId: string | null;
   description: string | null;
   createdAt: string;
 }
 
+/** One agency's wallet in the cross-agency console (GET /admin/b2b/wallets). */
+export interface AdminWalletRow {
+  id: string;
+  partnerCode: string;
+  legalName: string;
+  tradeName: string | null;
+  country: string;
+  status: B2BPartnerStatus;
+  currency: string;
+  walletBalance: string;
+  amountDue: string;
+  dueBookings: number;
+  lastEntry: { createdAt: string; entryType: LedgerEntryType; direction: "DEBIT" | "CREDIT"; amount: string; currency: string } | null;
+}
+
+export interface WalletMoneyFlow { amount: string; count: number }
+
+/** Totals per settlement currency (never summed across currencies). */
+export interface AdminWalletTotals {
+  windowDays: number;
+  since: string;
+  totalWallets: number;
+  byCurrency: {
+    currency: string;
+    wallets: number;
+    totalBalance: string;
+    emptyWallets: number;
+    negativeWallets: number;
+    credits: WalletMoneyFlow;
+    debits: WalletMoneyFlow;
+  }[];
+}
+
+/** A ledger entry in the cross-agency feed, with its agency. */
+export interface AdminLedgerEntry extends LedgerEntry {
+  partnerId: string;
+  partner: { id: string; partnerCode: string; legalName: string };
+}
+
 export interface WalletSummary {
   currency: string;
   walletBalance: string;
-  creditLimit: string;
-  creditUsed: string;
-  creditAvailable: string;
-  creditEnabled: boolean;
-  utilizationPct: string;
-  alert: { thresholdPct: string; atOrAboveThreshold: boolean; raised: boolean; raisedAt: string | null };
 }
 
 export interface BookingTraveller {
@@ -364,9 +247,7 @@ export interface BookingAmendment {
 
 export interface BookingSettlement {
   wallet: string;
-  credit: string;
   walletPaid: string;
-  creditDrawn: string;
   refunded: string;
 }
 
@@ -406,7 +287,7 @@ export interface B2BBooking {
   ledger?: LedgerEntry[];
   createdAt: string;
   replayed?: boolean;
-  cancellation?: { amountPaid: string; penalty: string; refund: string; refundedToWallet: string; refundedToCredit: string; penaltyPct: number | null };
+  cancellation?: { amountPaid: string; penalty: string; refund: string; refundedToWallet: string; penaltyPct: number | null };
   priceDelta?: string;
 }
 
@@ -446,8 +327,6 @@ export interface InstantBookingInput {
   departureId: string;
   paxCount: number;
   travellers: TravellerInput[];
-  agentMarkup?: number;
-  agentMarkupMode?: MarkupMode;
   fundingMethod: FundingMethod;
   pickupDetails?: string;
 }
@@ -458,8 +337,6 @@ export type OnRequestInput =
       departureId: string;
       paxCount: number;
       travellers: TravellerInput[];
-      agentMarkup?: number;
-      agentMarkupMode?: MarkupMode;
       fundingMethod: FundingMethod;
       specialRequirement?: string;
     }
@@ -477,9 +354,7 @@ export type OnRequestInput =
     };
 
 export type LedgerAdjustmentInput =
-  | { kind: "ADJUSTMENT"; account: "WALLET" | "CREDIT"; direction: "DEBIT" | "CREDIT"; amount: number; description: string }
-  | { kind: "CREDIT_LINE_REPAYMENT"; amount: number; description?: string }
-  | { kind: "CREDIT_LIMIT"; creditLimit: number; description: string };
+  { kind: "ADJUSTMENT"; direction: "DEBIT" | "CREDIT"; amount: number; description: string };
 
 // ── Phase 4: settlements, developer portal ────────────────────────────
 
@@ -492,28 +367,27 @@ export interface SettlementSummary {
   commission: { earned: string; reversed: string; net: string };
   agentMarkup: string;
   ledger: {
-    byType: { entryType: LedgerEntryType; account: "WALLET" | "CREDIT"; direction: "DEBIT" | "CREDIT"; count: number; amount: string }[];
-    topUps: string; bookingDebits: string; refunds: string; repayments: string; commissionPayouts: string; adjustmentsNet: string; cancellationPenaltiesRetained: string;
+    byType: { entryType: LedgerEntryType; direction: "DEBIT" | "CREDIT"; count: number; amount: string }[];
+    topUps: string; bookingDebits: string; refunds: string; commissionPayouts: string; adjustmentsNet: string; cancellationPenaltiesRetained: string;
   };
   position: {
-    opening: { wallet: string; creditUsed: string };
-    closing: { wallet: string; creditUsed: string };
-    movement: { wallet: string; creditUsed: string };
+    opening: { wallet: string };
+    closing: { wallet: string };
+    movement: { wallet: string };
     reconciles: boolean;
-    current: { wallet: string; creditLimit: string; creditUsed: string; creditAvailable: string };
+    current: { wallet: string };
   };
 }
 
 export interface SettlementOverviewRow {
   id: string; partnerCode: string; legalName: string; status: B2BPartnerStatus; currency: string;
-  walletBalance: string; creditLimit: string; creditUsed: string; creditAvailable: string;
-  period: { topUps: string; bookingDebits: string; refunds: string; repayments: string; commissionPayouts: string };
+  walletBalance: string;
+  period: { topUps: string; bookingDebits: string; refunds: string; commissionPayouts: string };
 }
 
 export type RecordSettlementInput =
-  | { kind: "CREDIT_LINE_REPAYMENT"; amount: number; description?: string; settlementRef?: string }
   | { kind: "COMMISSION_CREDIT"; amount: number; description: string; settlementRef?: string }
-  | { kind: "ADJUSTMENT"; account: "WALLET" | "CREDIT"; direction: "DEBIT" | "CREDIT"; amount: number; description: string; settlementRef?: string };
+  | { kind: "ADJUSTMENT"; direction: "DEBIT" | "CREDIT"; amount: number; description: string; settlementRef?: string };
 
 export const WEBHOOK_EVENTS = ["booking.confirmed", "booking.approved", "booking.cancelled", "booking.rejected"] as const;
 export type WebhookEvent = (typeof WEBHOOK_EVENTS)[number];
@@ -564,7 +438,7 @@ export interface BookingPayment {
   id: string;
   receiptNo: string;
   direction: "IN" | "OUT";
-  source: "WALLET" | "CREDIT" | "MANUAL";
+  source: "WALLET" | "MANUAL";
   amount: string;
   currency: string;
   note: string | null;

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { staff, useQuery } from "../lib/api";
-import { formatDate, formatMoney } from "../lib/format";
+import { formatDate, formatMoney, formatTotals } from "../lib/format";
 import { Alert, Card, Centered, DataTable, Input, PageHeader, Panel, Spinner, StatCard, type Column } from "../components/ui";
 import { BarsChart } from "../components/charts";
 import type { ReportOverview } from "../types";
@@ -25,9 +25,9 @@ function Inner() {
     { key: "a", header: "Agency", render: (t) => <div><span className="font-medium">{t.legalName}</span><p className="text-xs text-neutral-500">{t.partnerCode}</p></div> },
     { key: "b", header: "Bookings", render: (t) => t.bookings },
     { key: "p", header: "Pilgrims", render: (t) => t.travellers },
-    { key: "n", header: "Net value", render: (t) => formatMoney(t.netPayable) },
-    { key: "pd", header: "Paid", render: (t) => formatMoney(t.paid) },
-    { key: "o", header: "Outstanding", render: (t) => <span className={Number(t.outstanding) > 0 ? "font-medium text-amber-700" : ""}>{formatMoney(t.outstanding)}</span> },
+    { key: "n", header: "Net value", render: (t) => formatMoney(t.netPayable, t.currency) },
+    { key: "pd", header: "Paid", render: (t) => formatMoney(t.paid, t.currency) },
+    { key: "o", header: "Outstanding", render: (t) => <span className={Number(t.outstanding) > 0 ? "font-medium text-amber-700" : ""}>{formatMoney(t.outstanding, t.currency)}</span> },
   ];
 
   return (
@@ -41,9 +41,9 @@ function Inner() {
       {!o ? !error && <Centered><Spinner /></Centered> : (
         <div className="space-y-6">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            <StatCard label="Collected" tone="green" value={formatMoney(o.money.collected)} note="Payments received minus refunds, in this period" />
-            <StatCard label="Receivable" tone="amber" value={formatMoney(o.money.receivable)} note="Still owed on open bookings (all dates)" />
-            <Link href="/b2b/ops/payment-proofs" className="block"><StatCard label="Waiting for you" tone="blue" value={String(o.money.awaitingVerification.count)} note={`${formatMoney(o.money.awaitingVerification.amount)} of payments to verify`} /></Link>
+            <StatCard label="Collected" tone="green" value={formatTotals(o.money.collected)} note="Payments received minus refunds, in this period" />
+            <StatCard label="Receivable" tone="amber" value={formatTotals(o.money.receivable)} note="Still owed on open bookings (all dates)" />
+            <Link href="/b2b/ops/payment-proofs" className="block"><StatCard label="Waiting for you" tone="blue" value={String(o.money.awaitingVerification.count)} note={`${formatTotals(o.money.awaitingVerification.amount)} of payments to verify`} /></Link>
           </div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <StatCard label="Agencies" value={String(o.partners.ACTIVE ?? 0)} note={`${o.partners.SUSPENDED ?? 0} suspended`} />

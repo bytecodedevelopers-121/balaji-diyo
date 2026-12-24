@@ -21,6 +21,8 @@ export interface DepartureFormSubmitValues {
   departureStatus: string;
   departureNote?: string;
   isLastMinute: boolean;
+  /** B2B seat capacity (null = not tracked). On edit it is saved through the validated capacity endpoint. */
+  totalSeats?: number | null;
 }
 
 const schema = z.object({
@@ -29,6 +31,7 @@ const schema = z.object({
   departureStatus: z.string().min(1, "Status is required"),
   departureNote: z.string().optional(),
   isLastMinute: z.boolean(),
+  totalSeats: z.string().trim().refine((v) => v === "" || (/^\d+$/.test(v) && Number(v) <= 100000), "Enter a whole number or leave blank"),
 });
 
 type FormValues = z.infer<typeof schema>;
@@ -66,6 +69,7 @@ export function DepartureFormModal({
       departureStatus: departure?.departureStatus ?? "Available",
       departureNote: departure?.departureNote ?? "",
       isLastMinute: departure?.isLastMinute ?? false,
+      totalSeats: departure?.totalSeats == null ? "" : String(departure.totalSeats),
     },
   });
 
@@ -88,6 +92,7 @@ export function DepartureFormModal({
       departureStatus: values.departureStatus,
       departureNote: values.departureNote || undefined,
       isLastMinute: values.isLastMinute,
+      totalSeats: values.totalSeats === "" ? null : Number(values.totalSeats),
     });
   };
 
@@ -129,6 +134,21 @@ export function DepartureFormModal({
           required
           error={errors.departureCost?.message}
           {...register("departureCost", { valueAsNumber: true })}
+        />
+        <Input
+          label="Total seats (B2B)"
+          type="number"
+          min={0}
+          step={1}
+          inputMode="numeric"
+          placeholder="No limit"
+          hint={
+            isEdit
+              ? `${departure?.bookedSeats ?? 0} booked. Can't go below seats booked or held for agencies. Leave blank for no limit.`
+              : "Seats agencies can book. Leave blank to not track seats."
+          }
+          error={errors.totalSeats?.message}
+          {...register("totalSeats")}
         />
         <Select
           label="Status"

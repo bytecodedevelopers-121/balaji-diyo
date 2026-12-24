@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Alert } from "@/components/ui/Alert";
-import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { AdminButton } from "@/components/b2b/admin-kit";
 import { PageModal as Modal } from "@/components/ui/PageModal";
 import { useUpdateKycDocument, useUploadKycDocuments } from "@/hooks/queries/useB2B";
 import { getDetailedErrorMessage } from "@/lib/apiError";
@@ -41,22 +41,22 @@ export function KycUploadForm({ partnerId }: { partnerId: string }) {
   };
 
   return (
-    <div className="mt-4 space-y-3 border-t border-gray-100 pt-4">
-      <h3 className="text-sm font-semibold text-gray-900">Upload on the agency's behalf</h3>
+    <div className="mt-4 space-y-3 border-t border-slate-100 pt-4">
+      <h3 className="text-sm font-semibold text-slate-900">Upload on the agency's behalf</h3>
       {error && <Alert variant="error" message={error} onClose={() => setError(null)} />}
       {rows.map((r) => (
         <div key={r.key} className="grid items-end gap-3 sm:grid-cols-[14rem_1fr_auto]">
           <Input label="Document type" value={r.docType} maxLength={TYPE_MAX} placeholder={TYPE_PLACEHOLDER} onChange={(e) => patch(r.key, { docType: e.target.value })} />
           <div>
             <label className="mb-1.5 block text-sm font-medium text-gray-700">File</label>
-            <input type="file" accept={KYC_ACCEPT} className="block w-full rounded-lg border border-gray-300 text-sm text-gray-600 file:mr-3 file:border-0 file:border-r file:border-gray-300 file:bg-gray-50 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-gray-700 hover:file:bg-gray-100" onChange={(e) => patch(r.key, { file: e.target.files?.[0] ?? null })} />
+            <input type="file" accept={KYC_ACCEPT} className="block w-full rounded-lg border border-slate-200 text-sm text-slate-600 shadow-xs file:mr-3 file:border-0 file:border-r file:border-slate-200 file:bg-slate-50 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-slate-700 hover:file:bg-slate-100" onChange={(e) => patch(r.key, { file: e.target.files?.[0] ?? null })} />
           </div>
-          {rows.length > 1 && <Button type="button" variant="ghost" size="sm" onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}>Remove</Button>}
+          {rows.length > 1 && <AdminButton variant="ghost" size="sm" onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}>Remove</AdminButton>}
         </div>
       ))}
       <div className="flex flex-wrap gap-2">
-        {rows.length < MAX_FILES && <Button type="button" variant="outline" size="sm" onClick={() => setRows((rs) => [...rs, newRow()])}>+ Add another</Button>}
-        <Button type="button" size="sm" isLoading={upload.isPending} onClick={submit}>Upload</Button>
+        {rows.length < MAX_FILES && <AdminButton variant="secondary" size="sm" onClick={() => setRows((rs) => [...rs, newRow()])}>+ Add another</AdminButton>}
+        <AdminButton size="sm" isLoading={upload.isPending} onClick={submit}>Upload</AdminButton>
       </div>
       <p className="text-xs text-gray-500">PDF, JPG, PNG or WebP, up to 10 MB each. Uploaded documents start unverified.</p>
     </div>
@@ -93,7 +93,7 @@ export function KycEditDialog({ partnerId, doc, onClose }: { partnerId: string; 
       onClose={onClose}
       title="Edit document"
       size="sm"
-      footer={<div className="flex justify-end gap-2"><Button variant="secondary" onClick={onClose}>Cancel</Button><Button isLoading={update.isPending} onClick={save}>Save</Button></div>}
+      footer={<div className="flex justify-end gap-2"><AdminButton variant="secondary" onClick={onClose}>Cancel</AdminButton><AdminButton isLoading={update.isPending} onClick={save}>Save</AdminButton></div>}
     >
       <div className="space-y-4">
         {error && <Alert variant="error" message={error} />}

@@ -25,21 +25,18 @@ export type TravellerDtoType = z.infer<typeof TravellerDto>;
 export const CustomTravellerDto = TravellerDto.extend({ gender: z.string().trim().min(1).max(20) });
 
 const travellerList = z.array(TravellerDto).min(1).max(500);
-// Agencies pay from the wallet only. The wider union is kept so existing bookings and the internal funding types still
-// compile; anything but WALLET is refused at the API.
+// Agencies pay from the wallet only. TRANSFER is kept in the union so existing transfer bookings and the internal funding
+// type still compile; anything but WALLET is refused at the API.
 const walletOnly = (v: string): boolean => v === 'WALLET'; // explicit boolean: a type guard would narrow the DTO type
 const WALLET_ONLY_MESSAGE = 'Bookings are paid from the wallet only';
-const FundingEnum = z.enum(['WALLET', 'CREDIT', 'WALLET_THEN_CREDIT', 'TRANSFER']).refine(walletOnly, WALLET_ONLY_MESSAGE);
-const PayFundingEnum = z.enum(['WALLET', 'CREDIT', 'WALLET_THEN_CREDIT']).refine(walletOnly, WALLET_ONLY_MESSAGE);
-const MarkupModeEnum = z.enum(['PER_PAX', 'TOTAL']);
+const FundingEnum = z.enum(['WALLET', 'TRANSFER']).refine(walletOnly, WALLET_ONLY_MESSAGE);
+const PayFundingEnum = z.enum(['WALLET']);
 
 export const InstantBookingDto = z
   .object({
     departureId: id,
     paxCount: z.number().int().min(1).max(500),
     travellers: travellerList,
-    agentMarkup: moneyInput.optional(),
-    agentMarkupMode: MarkupModeEnum.default('TOTAL'),
     fundingMethod: FundingEnum.default('WALLET'),
     pickupDetails: text(500).optional(),
   });
@@ -51,8 +48,6 @@ export const OnRequestBookingDto = z.discriminatedUnion('kind', [
     departureId: id,
     paxCount: z.number().int().min(1).max(500),
     travellers: travellerList,
-    agentMarkup: moneyInput.optional(),
-    agentMarkupMode: MarkupModeEnum.default('TOTAL'),
     fundingMethod: FundingEnum.default('WALLET'),
     pickupDetails: text(500).optional(),
     specialRequirement: text(2000).optional(),
@@ -60,16 +55,9 @@ export const OnRequestBookingDto = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('CUSTOM'),
     packageId: id,
+    // Only the start date: the end date follows from the package's duration.
     startDate: dateInput,
-    endDate: dateInput.optional(),
     travellers: z.array(CustomTravellerDto).min(1).max(500),
-    arrivalDate: dateInput.optional(),
-    arrivalFlightNo: text(40).optional(),
-    airportPickup: z.boolean().default(false),
-    departureDate: dateInput.optional(),
-    departureFlightNo: text(40).optional(),
-    airportDropoff: z.boolean().default(false),
-    travelInsurance: z.boolean().default(false),
     specialRequirement: text(2000).optional(),
     fundingMethod: FundingEnum.default('WALLET'),
   }),
@@ -97,6 +85,7 @@ export const ListBookingsQueryDto = z.object({
   kind: z.enum(['BOOKING', 'CUSTOM']).default('BOOKING'),
   status: z.enum(['PENDING_APPROVAL', 'CHANGES_REQUESTED', 'CONFIRMED', 'AMENDMENT_REQUESTED', 'CANCELLED', 'COMPLETED']).optional(),
   paymentStatus: z.enum(['UNPAID', 'PARTIALLY_PAID', 'PAID', 'PARTIALLY_REFUNDED', 'REFUNDED']).optional(),
+  due: z.enum(['true', 'false']).transform((v) => v === 'true').optional(), // only bookings that still owe money
   partnerId: id.optional(), // admin only; ignored for partner calls
   packageId: id.optional(),
   departureId: id.optional(),

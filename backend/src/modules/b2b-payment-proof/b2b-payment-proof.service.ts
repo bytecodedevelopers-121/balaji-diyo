@@ -5,8 +5,8 @@ import { sendMail } from '../../lib/mail';
 import { buildAuditEntry } from '../b2b-common/b2b-audit';
 import { KycStorage } from '../b2b-common/b2b-kyc-storage';
 import { Dec } from '../b2b-common/b2b-money';
-import { B2BFinanceRepository, FinanceTx } from '../b2b-finance/b2b-finance.repository';
-import { B2BLedgerService, assertUsdSettlement } from '../b2b-ledger/b2b-ledger.service';
+import { DUE_STATUSES, B2BFinanceRepository, FinanceTx } from '../b2b-finance/b2b-finance.repository';
+import { B2BLedgerService, assertSettlesIn } from '../b2b-ledger/b2b-ledger.service';
 import { B2BPaymentProofRepository } from './b2b-payment-proof.repository';
 import type { ApproveProofDtoType, ProofListQueryDtoType, RejectProofDtoType, SubmitProofDtoType } from './dto';
 
@@ -31,8 +31,11 @@ export class B2BPaymentProofService {
   ) {}
 
   /** Shown to agents on the "pay by transfer" form. Configured per deployment; empty until the office sets it. */
-  instructions() {
-    return { instructions: process.env.B2B_PAYMENT_INSTRUCTIONS?.trim() || null, currency: 'USD' };
+  async instructions(partnerId: string) {
+    const partner = await this.finance.findPartnerContact(partnerId);
+    if (!partner) throw new ApiError(404, 'Partner not found');
+    // Transfers are made in the agency's settlement currency.
+    return { instructions: process.env.B2B_PAYMENT_INSTRUCTIONS?.trim() || null, currency: partner.currency };
   }
 
   // ── Partner ──────────────────────────────────────────────────────────────
@@ -42,14 +45,23 @@ export class B2BPaymentProofService {
     const partner = await this.finance.findPartnerContact(partnerId);
     if (!partner) throw new ApiError(404, 'Partner not found');
     if (partner.status !== 'ACTIVE') throw new ApiError(403, 'Partner account is not active');
-    assertUsdSettlement({ currency: partner.currency } as Parameters<typeof assertUsdSettlement>[0]);
 
     if (dto.bookingId) {
       const b = await this.repository.findBookingForProof(partnerId, dto.bookingId, owner);
       if (!b) throw new ApiError(404, 'Booking not found');
-      if (!['CONFIRMED', 'AMENDMENT_REQUESTED'].includes(b.b2bStatus ?? '')) throw new ApiError(409, 'This booking does not accept payments');
+      if (!(DUE_STATUSES as readonly string[]).includes(b.b2bStatus ?? '')) throw new ApiError(409, 'This booking does not accept payments');
+      assertSettlesIn(partner, b.currency, 'This booking');
       const outstanding = new Dec((b.netPayable ?? 0).toString()).minus(new Dec(b.amountPaid.toString()));
-      if (dto.amount.gt(outstanding)) throw new ApiError(409, `Only ${outstanding.toString()} is still due on this booking`);
+      if (dto.amount.gt(outstanding)) throw new ApiError(409, `Only ${outstanding.toFixed(2)} ${b.currency ?? partner.currency} is still due on this booking`);
+      // Installments: receipts still awaiting verification already cover part of the balance, so a new one may only
+      // cover what is left after them — otherwise two pending receipts could together overpay the booking.
+      const pending = new Dec(await this.repository.sumPendingForBooking(b.id));
+      const payable = outstanding.minus(pending);
+      if (pending.gt(0) && dto.amount.gt(payable)) {
+        throw new ApiError(409, payable.lte(0)
+          ? `Payments of ${pending.toFixed(2)} ${b.currency ?? partner.currency} already awaiting verification cover the full balance of this booking`
+          : `${pending.toFixed(2)} ${b.currency ?? partner.currency} is already awaiting verification on this booking; you can submit at most ${payable.toFixed(2)} more`);
+      }
     }
     if ((await this.repository.countPending(partnerId)) >= MAX_PENDING_PER_PARTNER) {
       throw new ApiError(429, `You already have ${MAX_PENDING_PER_PARTNER} payments awaiting verification. Please wait for them to be reviewed.`);
@@ -62,7 +74,7 @@ export class B2BPaymentProofService {
     try {
       const proof = await this.repository.create({
         partnerId, bookingId: dto.bookingId ?? null, submittedById: actor.userId, method: dto.method, referenceNo: dto.referenceNo,
-        amount: dto.amount.toString(), currency: 'USD', transferredAt: dto.transferredAt ?? null, note: dto.note ?? null,
+        amount: dto.amount.toString(), currency: partner.currency, transferredAt: dto.transferredAt ?? null, note: dto.note ?? null,
         fileUrl: stored.fileUrl, fileName: stored.fileName,
       });
       await this.finance.writeAudit(buildAuditEntry({
@@ -128,7 +140,7 @@ export class B2BPaymentProofService {
 
       const partner = await tx.lockPartner(proof.partnerId);
       if (!partner) throw new ApiError(404, 'Partner not found');
-      assertUsdSettlement(partner);
+      assertSettlesIn(partner, proof.currency, 'This payment');
 
       const received = dto.receivedAmount ?? proof.amount;
       if (received.gt(proof.amount)) throw new ApiError(400, 'Received amount cannot exceed the amount the agent submitted. Use a ledger adjustment for anything extra.');
@@ -140,12 +152,14 @@ export class B2BPaymentProofService {
         bookingRef = (await this.bookings.recordVerifiedTransfer(tx, { bookingId: proof.bookingId, partnerId: partner.id, proofId: id, amount: received, adminId })).reference;
       } else {
         const posted = await this.ledger.post(tx, partner, {
-          account: 'WALLET', direction: 'CREDIT', entryType: 'WALLET_TOPUP', amount: received,
+          direction: 'CREDIT', entryType: 'WALLET_TOPUP', amount: received,
           referenceType: 'PAYMENT_PROOF', referenceId: proof.id, createdById: adminId,
           description: `Manual payment (${proof.method.replace(/_/g, ' ').toLowerCase()}) ref ${proof.referenceNo}`,
         });
         if (!posted.entryId) throw ApiError.internal('Payment proof was already credited');
         ledgerEntryId = posted.entryId;
+        // A top-up first pays off what the agency still owes on its bookings.
+        await this.ledger.settleDues(tx, posted.partner, adminId);
       }
 
       await tx.decideProof(id, {

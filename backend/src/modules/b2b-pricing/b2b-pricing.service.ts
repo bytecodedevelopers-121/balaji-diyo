@@ -1,8 +1,8 @@
 import { ApiError } from '../../common/exceptions/api-error';
-import { Dec } from '../b2b-common/b2b-money';
 import { B2BPricingRepository } from './b2b-pricing.repository';
 import { B2BInventoryService } from '../b2b-inventory/b2b-inventory.service';
 import { resolveRate } from './pricing.engine';
+import { tryGetUsdRates } from '../../lib/exchange-rate';
 import type { QuoteDtoType } from './dto';
 import type { PolicyIssue } from './pricing.types';
 
@@ -34,21 +34,23 @@ export class B2BPricingService {
       throw new ApiError(400, 'travelDate does not match the selected departure');
     }
 
-    const [priceGroups, contracts] = await Promise.all([
+    const [priceGroups, agentUnitPriceUsd, fx] = await Promise.all([
       this.repository.findPriceGroups(pkg.id),
-      this.repository.findActiveContracts(partnerId, [pkg.id]),
+      this.repository.findAgentUnitPriceUsd(partnerId, pkg.id),
+      tryGetUsdRates(),
     ]);
 
     const now = new Date();
     const rate = resolveRate({
       pkg,
       priceGroups,
-      contracts: contracts.map((c) => c.contract),
       departure,
       travelDate,
       paxCount: dto.paxCount,
-      agentMarkup: dto.agentMarkup ? { amount: dto.agentMarkup, mode: dto.agentMarkupMode } : null,
       now,
+      settlementCurrency: partner.currency,
+      agentUnitPriceUsd,
+      fx,
     });
 
     const reasons: PolicyIssue[] = [...rate.reasons];
@@ -63,9 +65,6 @@ export class B2BPricingService {
         reasons.push({ code: 'INSUFFICIENT_SEATS', message: `Only ${availability.available} seat(s) available` });
       }
     }
-    if (partner.currency !== rate.currency) {
-      warnings.push({ code: 'CURRENCY_NOTE', message: `Prices are in ${rate.currency}; your settlement currency is ${partner.currency}` });
-    }
 
     return {
       packageId: pkg.id,
@@ -77,9 +76,6 @@ export class B2BPricingService {
       reasons,
       warnings,
       availability,
-      // Surfaced so a UI can show how markup was interpreted.
-      agentMarkupMode: dto.agentMarkup ? dto.agentMarkupMode : null,
-      agentMarkupInput: dto.agentMarkup ?? new Dec(0),
     };
   }
 }

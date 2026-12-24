@@ -34,7 +34,7 @@ function Form({ partner }: { partner: AdminPartnerRow }) {
     const n = Number(amount);
     if (!(n > 0)) return setError("Enter an amount greater than zero.");
     if (description.trim().length < 3) return setError("Add a short description.");
-    const body: RecordSettlementInput = { kind: "ADJUSTMENT", amount: n, account: "WALLET", direction, description: description.trim(), ...(ref.trim() ? { settlementRef: ref.trim() } : {}) };
+    const body: RecordSettlementInput = { kind: "ADJUSTMENT", amount: n, direction, description: description.trim(), ...(ref.trim() ? { settlementRef: ref.trim() } : {}) };
     if (await record.run(body)) router.push(BACK);
   };
 

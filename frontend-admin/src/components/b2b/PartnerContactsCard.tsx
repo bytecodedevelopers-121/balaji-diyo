@@ -1,8 +1,6 @@
 import { useState } from "react";
-import { PageCard } from "@/components/layout/PageCard";
+import { AdminButton, AdminCard, Pill } from "@/components/b2b/admin-kit";
 import { Alert } from "@/components/ui/Alert";
-import { Badge } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
 import { PartnerContactsEditor, cleanContacts, validateContacts } from "@/components/b2b/PartnerContactsEditor";
 import { useSavePartnerContacts } from "@/hooks/queries/useB2B";
 import { getDetailedErrorMessage } from "@/lib/apiError";
@@ -23,35 +21,35 @@ export function PartnerContactsCard({ partnerId, contacts, canEdit }: { partnerI
   };
 
   return (
-    <PageCard>
-      <div className="mb-3 flex items-center justify-between">
-        <h2 className="font-semibold text-gray-900">Contact persons ({contacts.length})</h2>
-        {canEdit && !draft && <Button variant="outline" size="sm" onClick={() => { setError(null); setDraft(contacts.map((c) => ({ ...c }))); }}>{contacts.length ? "Edit contacts" : "Add contacts"}</Button>}
+    <AdminCard className="p-6">
+      <div className="mb-4 flex items-center justify-between">
+        <h2 className="text-sm font-semibold text-slate-900">Contact persons <span className="font-normal tabular-nums text-slate-400">{contacts.length}</span></h2>
+        {canEdit && !draft && <AdminButton variant="secondary" size="sm" onClick={() => { setError(null); setDraft(contacts.map((c) => ({ ...c }))); }}>{contacts.length ? "Edit contacts" : "Add contacts"}</AdminButton>}
       </div>
       {error && <div className="mb-3"><Alert variant="error" message={error} /></div>}
       {draft ? (
         <>
           <PartnerContactsEditor value={draft} onChange={setDraft} disabled={save.isPending} />
           <div className="mt-4 flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => { setDraft(null); setError(null); }}>Cancel</Button>
-            <Button onClick={submit} isLoading={save.isPending}>Save contacts</Button>
+            <AdminButton variant="ghost" onClick={() => { setDraft(null); setError(null); }}>Cancel</AdminButton>
+            <AdminButton onClick={submit} isLoading={save.isPending}>Save contacts</AdminButton>
           </div>
         </>
       ) : contacts.length === 0 ? (
-        <p className="text-sm text-gray-500">No contact persons recorded.</p>
+        <p className="text-sm text-slate-500">No contact persons recorded.</p>
       ) : (
-        <ul className="divide-y divide-gray-100 text-sm">
+        <ul className="divide-y divide-slate-100 text-sm">
           {contacts.map((c) => (
-            <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-              <span><span className="font-medium text-gray-900">{c.name}</span> <span className="text-gray-500">· {c.designation}</span></span>
-              <span className="flex items-center gap-3 text-gray-700">
-                {c.phone && <span>{c.phone}</span>}{c.email && <span>{c.email}</span>}
-                {c.isPrimary && <Badge label="Primary" variant="green" size="sm" />}
+            <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+              <span><span className="font-medium text-slate-900">{c.name}</span> <span className="text-slate-500">· {c.designation}</span></span>
+              <span className="flex items-center gap-3 text-[13px] text-slate-600">
+                {c.phone && <span className="tabular-nums">{c.phone}</span>}{c.email && <span>{c.email}</span>}
+                {c.isPrimary && <Pill tone="slate" dot={false}>Primary</Pill>}
               </span>
             </li>
           ))}
         </ul>
       )}
-    </PageCard>
+    </AdminCard>
   );
 }

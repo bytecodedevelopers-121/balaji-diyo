@@ -59,7 +59,7 @@ function Capacity() {
     { key: "status", header: "Status", render: (d) => d.departureStatus ?? "—" },
     { key: "total", header: "Capacity", render: (d) => d.totalSeats == null ? <span className="text-neutral-400">Not tracked</span> : d.totalSeats },
     { key: "used", header: "Booked", render: (d) => `${d.bookedSeats ?? 0}` },
-    { key: "cut", header: "Cut-off", render: (d) => `${d.cutoffHours ?? 24}h` },
+    { key: "cut", header: "Cut-off", render: (d) => `${d.cutoffHours ?? 0}h` },
     ...(canEdit ? [{ key: "act", header: "", render: (d: LookupDeparture) => <Link href={`/b2b/ops/allotments/capacity/${packageId}/${d.id}`} className={linkBtn}>Set capacity</Link> }] : []),
   ];
 

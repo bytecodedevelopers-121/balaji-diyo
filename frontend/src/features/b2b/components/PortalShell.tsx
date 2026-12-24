@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import {
-  BookOpenText, BarChart3, Building2, CalendarClock, Contact, ChevronDown, FileSignature, History, Layers, Plane, BadgeCheck, HandCoins, LayoutDashboard, LogOut, Menu, PanelLeftClose, PanelLeftOpen, ReceiptText, ShieldCheck, UserRound, Users, Wallet, Package, type LucideIcon,
+  BookOpenText, BarChart3, Building2, CalendarClock, Contact, ChevronDown, History, Layers, Plane, BadgeCheck, HandCoins, LayoutDashboard, LogOut, Menu, PanelLeftClose, PanelLeftOpen, ReceiptText, ShieldCheck, UserRound, Users, Wallet, Package, type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { portal } from "../lib/api";
@@ -25,13 +25,13 @@ const NAV: NavGroup[] = [
       { href: "/b2b/ops/bookings", label: "Bookings", icon: BookOpenText, perm: "read:b2b_booking" },
       { href: "/b2b/ops/departures", label: "Departures", icon: Plane, perm: "read:b2b_booking" },
       { href: "/b2b/ops/allotments", label: "Allotments", icon: Layers, perm: "read:b2b_allotment" },
-      { href: "/b2b/ops/contracts", label: "Contracts", icon: FileSignature, perm: "read:b2b_contract" },
     ],
   },
   {
     title: "Finance",
     audience: "staff",
     items: [
+      { href: "/b2b/ops/wallets", label: "Wallets", icon: Wallet, perm: "read:b2b_finance" },
       { href: "/b2b/ops/payment-proofs", label: "Payment proofs", icon: BadgeCheck, perm: "read:b2b_finance" },
       { href: "/b2b/ops/settlements", label: "Settlements", icon: HandCoins, perm: "read:b2b_finance" },
       { href: "/b2b/ops/audit-log", label: "Audit log", icon: History, perm: "read:activity-log" },

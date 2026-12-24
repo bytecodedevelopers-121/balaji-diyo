@@ -35,17 +35,10 @@ export const partnerDetailInclude = {
 export type PartnerDetail = Prisma.B2BPartnerGetPayload<{ include: typeof partnerDetailInclude }>;
 
 export const toPartnerView = (p: PartnerDetail) => {
-  const { walletBalance, creditLimit, creditUsed, creditAlertSentAt, kycDocuments, deletedAt: _deletedAt, ...profile } = p;
+  const { walletBalance, kycDocuments, deletedAt: _deletedAt, ...profile } = p;
   return {
     ...profile,
     kycDocuments,
-    wallet: {
-      currency: p.currency,
-      walletBalance,
-      creditLimit,
-      creditUsed,
-      creditAvailable: creditLimit.minus(creditUsed),
-      creditAlertSentAt,
-    },
+    wallet: { currency: p.currency, walletBalance },
   };
 };

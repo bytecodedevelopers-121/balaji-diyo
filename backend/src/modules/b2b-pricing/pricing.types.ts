@@ -1,23 +1,8 @@
-import type { B2BRateType } from '@prisma/client';
+import type { UsdRates } from '../../lib/exchange-rate';
 import type { Dec } from '../b2b-common/b2b-money';
 
-export type RateSource = 'CONTRACT' | 'TIER_PRICE_GROUP' | 'DEPARTURE_DEFAULT' | 'PACKAGE_DEFAULT' | 'PACKAGE_B2B_NET';
-export type MarkupMode = 'PER_PAX' | 'TOTAL';
-
-export type DateRange = { start: string; end: string }; // YYYY-MM-DD, inclusive
-
-export interface ContractData {
-  id: string;
-  rateType: B2BRateType;
-  netUnitPrice: Dec | null;
-  commissionPct: Dec | null;
-  validFrom: Date;
-  validTo: Date;
-  blackoutDates: DateRange[];
-  minPax: number | null;
-  maxPax: number | null;
-  cutoffHours: number;
-}
+export type RateSource = 'AGENT_PRICE' | 'TIER_PRICE_GROUP' | 'DEPARTURE_DEFAULT' | 'PACKAGE_DEFAULT' | 'PACKAGE_B2B_NET';
+export type BaseRateSource = Exclude<RateSource, 'AGENT_PRICE' | 'PACKAGE_B2B_NET'>;
 
 export interface PriceGroupData {
   minPeople: number;
@@ -35,31 +20,34 @@ export interface PolicyIssue { code: string; message: string }
 export interface RateInput {
   pkg: PackageData;
   priceGroups: PriceGroupData[];
-  contracts: ContractData[]; // candidate (active) contracts for this partner + package
   departure: DepartureData | null;
   travelDate: Date;
   paxCount: number;
-  agentMarkup: { amount: Dec; mode: MarkupMode } | null;
   now: Date;
+  /** The agency's wallet/ledger currency. Every amount in the result is in it. */
+  settlementCurrency: string;
+  /** Per-person USD price the admin assigned to this agency for this package, if any. */
+  agentUnitPriceUsd: Dec | null;
+  /** Live USD→NPR/INR rates; needed only to convert `agentUnitPriceUsd` for an NPR / INR agency. */
+  fx: UsdRates | null;
 }
 
+/** Every price is NET: what the agency pays per person. */
 export interface RateResult {
   eligible: boolean;
   reasons: PolicyIssue[]; // hard blockers
   warnings: PolicyIssue[]; // soft notices
   rateSource: RateSource;
-  baseRateSource: Exclude<RateSource, 'CONTRACT' | 'PACKAGE_B2B_NET'>;
-  contractId: string | null;
-  rateType: B2BRateType;
-  currency: string;
-  unitPrice: Dec; // NET: partner's net unit price; COMMISSIONABLE: gross list unit price
+  baseRateSource: BaseRateSource;
+  currency: string; // currency of every amount below
+  unitPrice: Dec;
   paxCount: number;
-  grossAmount: Dec; // NET: = netPayable; COMMISSIONABLE: list total
-  commissionPct: Dec | null;
-  commissionAmount: Dec;
+  grossAmount: Dec; // = netPayable
   netPayable: Dec;
-  agentMarkup: Dec; // total markup
-  clientDisplayAmount: Dec; // what the partner's end client sees
   cutoffAt: Date | null;
   cutoffHours: number | null;
+  /** AGENT_PRICE only: the agency's USD price per person, before conversion. */
+  agentUnitPriceUsd: Dec | null;
+  /** USD→currency rate applied to the agency's USD price (null = no conversion). */
+  exchangeRate: Dec | null;
 }

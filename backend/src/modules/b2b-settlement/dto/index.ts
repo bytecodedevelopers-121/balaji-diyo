@@ -39,10 +39,9 @@ const ref = z.string().trim().min(1).max(64).regex(/^[A-Za-z0-9._:-]+$/, 'Letter
 
 /** `settlementRef` makes a retried request idempotent: the same ref can only ever post once. */
 export const RecordSettlementDto = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('CREDIT_LINE_REPAYMENT'), amount: positive, description: z.string().trim().max(500).optional(), settlementRef: ref }),
   z.object({ kind: z.literal('COMMISSION_CREDIT'), amount: positive, description: z.string().trim().min(3).max(500), settlementRef: ref }),
   z.object({
-    kind: z.literal('ADJUSTMENT'), account: z.enum(['WALLET', 'CREDIT']), direction: z.enum(['DEBIT', 'CREDIT']),
+    kind: z.literal('ADJUSTMENT'), direction: z.enum(['DEBIT', 'CREDIT']),
     amount: positive, description: z.string().trim().min(3).max(500), settlementRef: ref,
   }),
 ]);

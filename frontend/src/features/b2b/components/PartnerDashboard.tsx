@@ -1,10 +1,10 @@
 "use client";
 
 import { portal, useQuery } from "../lib/api";
-import { formatMoney } from "../lib/format";
 import { PartnerStatusBadge, RoleBadge } from "./badges";
-import { Building2, CreditCard, Gauge, Wallet } from "lucide-react";
-import { Alert, Card, Centered, EntityHeader, Meter, Spinner, StatCard } from "./ui";
+import { Building2 } from "lucide-react";
+import { Alert, Card, Centered, EntityHeader, Spinner } from "./ui";
+import { WalletStats } from "./WalletStats";
 import type { MyPartner } from "../types";
 
 function StatusBanner({ p }: { p: MyPartner }) {
@@ -28,18 +28,13 @@ export function PartnerDashboard() {
         icon={Building2}
         pills={<><PartnerStatusBadge status={p.status} /><RoleBadge role={p.myRole} /></>}
         meta={<span className="font-mono">{p.partnerCode}</span>}
-        meters={p.status === "ACTIVE" && Number(w.creditLimit) > 0 ? <Meter label="Credit used" tone={Number(w.creditUsed) / Number(w.creditLimit) > 0.8 ? "red" : "blue"} value={Number(w.creditUsed)} max={Number(w.creditLimit)} display={`${Math.round((Number(w.creditUsed) / Number(w.creditLimit)) * 100)}%`} /> : undefined}
       />
       <StatusBanner p={p} />
 
       <Card>
         {p.status === "ACTIVE" ? (
-          <div className="grid gap-3 sm:grid-cols-3">
-            <StatCard label="Wallet balance" tone="blue" icon={Wallet} value={formatMoney(w.walletBalance, w.currency)} />
-            <StatCard label="Credit available" tone="green" icon={CreditCard} value={formatMoney(w.creditAvailable, w.currency)} />
-            <StatCard label="Credit used / limit" tone="amber" icon={Gauge} value={`${formatMoney(w.creditUsed, w.currency)} / ${formatMoney(w.creditLimit, w.currency)}`} />
-          </div>
-        ) : <p className="text-sm text-neutral-500">Wallet and credit details appear here once your agency is active.</p>}
+          <WalletStats w={w} />
+        ) : <p className="text-sm text-neutral-500">Wallet details appear here once your agency is active.</p>}
       </Card>
     </div>
   );

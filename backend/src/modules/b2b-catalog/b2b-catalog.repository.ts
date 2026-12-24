@@ -11,12 +11,11 @@ const summarySelect = { id: true, title: true, abstract: true, duration: true, d
 export class B2BCatalogRepository {
   constructor(private prisma: PrismaClient) {}
 
-  /** This partner's own multi-currency prices only — always filtered by partnerId. */
+  /** This partner's own USD prices only — always filtered by partnerId. */
   findAgentPrices(partnerId: string, packageIds: string[]) {
     return this.prisma.b2BPartnerPackagePrice.findMany({
       where: { partnerId, packageId: { in: packageIds } },
-      select: { packageId: true, currency: true, price: true },
-      orderBy: { currency: 'asc' },
+      select: { packageId: true, priceUsd: true },
     });
   }
 
@@ -49,7 +48,23 @@ export class B2BCatalogRepository {
       where: { id, isActive: true, deletedAt: null },
       select: {
         ...summarySelect,
-        details: true, highlights: true, costIncludesText: true, costExcludesText: true,
+        details: true, highlights: true, costIncludesText: true, costExcludesText: true, maxAltitude: true,
+        destination: { select: { title: true } },
+        grade: { select: { title: true } },
+        style: { select: { title: true } },
+        meals: { select: { title: true } },
+        accommodation: { select: { title: true } },
+        transportation: { select: { title: true } },
+        itinerary: {
+          select: {
+            deletedAt: true,
+            details: {
+              where: { isActive: true },
+              orderBy: { sortOrder: 'asc' },
+              select: { id: true, itineraryDay: true, itineraryTitle: true, itineraryShortDescription: true, accommodation: true, meals: true, destinationElevation: true },
+            },
+          },
+        },
         priceGroups: { select: { packageTier: true, minPeople: true, maxPeople: true, unitPrice: true, offerUnitPrice: true, isDefault: true }, orderBy: { minPeople: 'asc' } },
       },
     });

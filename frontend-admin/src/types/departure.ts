@@ -24,6 +24,7 @@ export interface CreateDepartureDto {
   departureNote?: string;
   departureStatus: string;
   isLastMinute?: boolean;
+  totalSeats?: number | null;
 }
 
 export interface DepartureRowInput {
@@ -32,6 +33,7 @@ export interface DepartureRowInput {
   departureNote?: string;
   departureStatus: string;
   isLastMinute?: boolean;
+  totalSeats?: number | null;
 }
 
 export interface CreateDeparturesBulkDto {

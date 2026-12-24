@@ -3,6 +3,7 @@ import bcrypt from 'bcrypt';
 import { PrismaClient } from '@prisma/client';
 import { ApiError } from '../../common/exceptions/api-error';
 import { sendMail } from '../../lib/mail';
+import { b2bPortalLink } from '../../config/portal';
 import { buildAuditEntry } from '../b2b-common/b2b-audit';
 
 const TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
@@ -37,8 +38,7 @@ export class B2BAccountService {
         }),
       });
     });
-    const base = (process.env.B2B_PORTAL_URL || 'http://localhost:3000').replace(/\/$/, '');
-    const setupLink = `${base}/b2b/reset-password?token=${encodeURIComponent(token)}`;
+    const setupLink = b2bPortalLink(`/b2b/reset-password?token=${encodeURIComponent(token)}`);
     void sendMail({
       to: user.email,
       subject: 'Reset your partner portal password',
@@ -55,7 +55,7 @@ export class B2BAccountService {
       // Compare-and-set: of two concurrent uses only one flips usedAt.
       const claimed = await tx.b2BPasswordResetToken.updateMany({ where: { id: row.id, usedAt: null }, data: { usedAt: new Date() } });
       if (claimed.count !== 1) throw new ApiError(400, 'This reset link is invalid or has expired. Ask our team to issue a new one.');
-      await tx.user.update({ where: { id: row.userId }, data: { password: passwordHash } });
+      await tx.user.update({ where: { id: row.userId }, data: { password: passwordHash, mustChangePassword: false, tempPasswordExpiresAt: null, passwordChangedAt: new Date() } });
       // Any other outstanding links for this user are void now.
       await tx.b2BPasswordResetToken.updateMany({ where: { userId: row.userId, usedAt: null }, data: { usedAt: new Date() } });
     });

@@ -57,6 +57,12 @@ model User {
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
+  // Temporary-password onboarding: an account given a system-generated password must choose its own before it can
+  // use anything else, and the temporary one stops working at tempPasswordExpiresAt.
+  mustChangePassword    Boolean   @default(false)
+  tempPasswordExpiresAt DateTime?
+  passwordChangedAt     DateTime?
+
   @@index([b2bPartnerId])
   @@map("users")
 }
@@ -785,8 +791,8 @@ model Package {
   durationType     String
   groupSize        String?
   discount         Decimal? @db.Decimal(12, 2)
-  // B2B default NET price per person, applied to every active agent that has no
-  // own B2BPartnerContract for this package. null = no default agent price.
+  // B2B all-agents NET price per person (USD), for USD agencies with no own
+  // agency price for this package. null = no default agent price.
   b2bNetPrice      Decimal? @db.Decimal(12, 2)
   maxAltitude      String?
   geoLongitude     String?
@@ -852,7 +858,6 @@ model Package {
 
   costDetails      CostDetail[]
   priceGroups      PriceGroup[]
-  b2bContracts     B2BPartnerContract[]
   b2bPartnerPrices B2BPartnerPackagePrice[]
   facts            PackageFact[]
   addOns           AddOn[]
@@ -1047,7 +1052,7 @@ model Departure {
   // Seat inventory (B2B). totalSeats null = uncapped / not tracked.
   totalSeats  Int?
   bookedSeats Int  @default(0)
-  cutoffHours Int  @default(24)
+  cutoffHours Int  @default(0) // 0 = bookable through the day before departure
 
   allotments B2BInventoryAllotment[]
   bookings   Booking[]
@@ -1245,6 +1250,10 @@ model Booking {
   agentMarkup      Decimal?              @db.Decimal(12, 2)
   commissionAmount Decimal?              @db.Decimal(12, 2)
   netPayable       Decimal?              @db.Decimal(12, 2)
+  // B2B: currency of totalPrice / netPayable / agentMarkup / commission — the agency's settlement currency at booking time.
+  currency         String?               @db.VarChar(3)
+  // B2B: USD→currency rate applied when the price was converted from a USD price (NRB, 4 dp). Null = no conversion.
+  exchangeRate     Decimal?              @db.Decimal(12, 4)
   // Payment tracking (B2B only; null for B2C). amountPaid = verified money currently held for this booking.
   paymentStatus    B2BPaymentStatus?
   amountPaid       Decimal               @default(0) @db.Decimal(12, 2)
@@ -1619,11 +1628,6 @@ enum B2BUserRole {
   TOUR_OPERATOR
 }
 
-enum B2BRateType {
-  NET
-  COMMISSIONABLE
-}
-
 enum B2BBookingChannel {
   B2C
   B2B
@@ -1667,18 +1671,14 @@ model B2BPartner {
   kycVerifiedById String?
   rejectionReason String?   @db.Text
 
-  currency          String    @default("USD") @db.VarChar(3)
-  walletBalance     Decimal   @default(0) @db.Decimal(12, 2)
-  creditLimit       Decimal   @default(0) @db.Decimal(12, 2)
-  creditUsed        Decimal   @default(0) @db.Decimal(12, 2)
-  creditAlertSentAt DateTime?
+  currency      String  @default("USD") @db.VarChar(3)
+  walletBalance Decimal @default(0) @db.Decimal(12, 2)
 
   users          User[]
   roles          Role[]
   kycDocuments   B2BKycDocument[]
   bookings       Booking[]
   customBookings CustomBooking[]
-  contracts      B2BPartnerContract[]
   packagePrices  B2BPartnerPackagePrice[]
   contacts       B2BPartnerContact[]
   allotments     B2BInventoryAllotment[]
@@ -1733,57 +1733,24 @@ model B2BKycDocument {
   @@map("b2b_kyc_documents")
 }
 
-// ==================== B2B CONTRACTS & ALLOTMENTS (Phase 2) ====================
-// Date semantics: validFrom/validTo and blackoutDates are UTC calendar days
-// (stored at 00:00Z, compared as YYYY-MM-DD). Seat-invariant CHECK constraints
-// live in the migration SQL (Prisma can't model them).
+// ==================== B2B ALLOTMENTS (Phase 2) ====================
+// Seat-invariant CHECK constraints live in the migration SQL (Prisma can't model them).
 
-model B2BPartnerContract {
+// NET per-person price a Super Admin assigns to ONE agency for ONE package, always in USD.
+// NPR / INR agencies are charged the live NRB conversion of it (see lib/exchange-rate.ts); the rate used is
+// frozen on the booking (Booking.exchangeRate). Shown only in that agency's portal; never public.
+model B2BPartnerPackagePrice {
   id        String     @id @default(cuid())
   partnerId String
   partner   B2BPartner @relation(fields: [partnerId], references: [id], onDelete: Cascade)
   packageId String
   package   Package    @relation(fields: [packageId], references: [id], onDelete: Cascade)
-
-  rateType      B2BRateType @default(NET)
-  netUnitPrice  Decimal?    @db.Decimal(12, 2) // required when NET
-  commissionPct Decimal?    @db.Decimal(5, 2) // COMMISSIONABLE (legacy) override; null = no commission
-  validFrom     DateTime
-  validTo       DateTime
-  blackoutDates Json? // [{ start: "YYYY-MM-DD", end: "YYYY-MM-DD" }]
-  minPax        Int?
-  maxPax        Int?
-  cutoffHours   Int         @default(48)
-  isActive      Boolean     @default(true)
+  priceUsd  Decimal    @db.Decimal(12, 2)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@index([partnerId, packageId, isActive])
-  @@map("b2b_partner_contracts")
-}
-
-// Display price a Super Admin assigns to ONE agency for ONE package in ONE currency.
-// Shown only in that agency's logged-in portal; never exposed publicly or to other agencies.
-enum B2BPriceCurrency {
-  NPR
-  INR
-  USD
-}
-
-model B2BPartnerPackagePrice {
-  id        String           @id @default(cuid())
-  partnerId String
-  partner   B2BPartner       @relation(fields: [partnerId], references: [id], onDelete: Cascade)
-  packageId String
-  package   Package          @relation(fields: [packageId], references: [id], onDelete: Cascade)
-  currency  B2BPriceCurrency
-  price     Decimal          @db.Decimal(12, 2)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@unique([partnerId, packageId, currency])
+  @@unique([partnerId, packageId])
   @@index([partnerId])
   @@map("b2b_partner_package_prices")
 }
@@ -1808,7 +1775,7 @@ model B2BInventoryAllotment {
   @@map("b2b_inventory_allotments")
 }
 
-// ==================== B2B LEDGER, WALLET & CREDIT (Phase 3) ====================
+// ==================== B2B LEDGER & WALLET (Phase 3) ====================
 
 enum LedgerDirection {
   DEBIT
@@ -1818,38 +1785,28 @@ enum LedgerDirection {
 enum LedgerEntryType {
   WALLET_TOPUP
   BOOKING_DEBIT
-  CREDIT_LINE_DRAW
-  CREDIT_LINE_REPAYMENT
   REFUND_CREDIT
   COMMISSION_CREDIT
   ADJUSTMENT
 }
 
-// Which balance an entry moves. WALLET: DEBIT lowers walletBalance, CREDIT raises it.
-// CREDIT: DEBIT raises creditUsed (a draw), CREDIT lowers it (repayment/refund).
-// Invariant: walletBalance = Σ wallet(CREDIT − DEBIT), creditUsed = Σ credit(DEBIT − CREDIT).
-enum LedgerAccount {
-  WALLET
-  CREDIT
-}
-
+// Every entry moves the wallet: DEBIT lowers walletBalance, CREDIT raises it.
+// Invariant: walletBalance = Σ (CREDIT − DEBIT).
 // Append-only: a database trigger rejects UPDATE and DELETE (see migration).
 model B2BLedgerEntry {
   id        String     @id @default(cuid())
   partnerId String
   partner   B2BPartner @relation(fields: [partnerId], references: [id], onDelete: Restrict)
 
-  account         LedgerAccount   @default(WALLET)
-  direction       LedgerDirection
-  entryType       LedgerEntryType
-  amount          Decimal         @db.Decimal(12, 2)
-  currency        String          @default("USD") @db.VarChar(3)
-  balanceAfter    Decimal         @db.Decimal(12, 2) // walletBalance after this entry
-  creditUsedAfter Decimal         @db.Decimal(12, 2)
-  referenceType   String? // BOOKING | PAYMENT | CUSTOM_BOOKING | INVOICE | AMENDMENT
-  referenceId     String?
-  description     String?
-  createdById     String?
+  direction     LedgerDirection
+  entryType     LedgerEntryType
+  amount        Decimal         @db.Decimal(12, 2)
+  currency      String          @default("USD") @db.VarChar(3)
+  balanceAfter  Decimal         @db.Decimal(12, 2) // walletBalance after this entry
+  referenceType String? // BOOKING | PAYMENT | CUSTOM_BOOKING | INVOICE | AMENDMENT
+  referenceId   String?
+  description   String?
+  createdById   String?
 
   createdAt DateTime @default(now())
 
@@ -2007,12 +1964,11 @@ enum B2BPaymentDirection {
 
 enum B2BBookingPaymentSource {
   WALLET
-  CREDIT
   MANUAL // verified transfer receipt (B2BPaymentProof)
 }
 
 // One row per verified movement of money for a booking.
-// Receipts are generated from IN rows. Wallet/credit rows point at their ledger entries.
+// Receipts are generated from IN rows. Wallet rows point at their ledger entries.
 model B2BBookingPayment {
   id            String                  @id @default(cuid())
   bookingId     String

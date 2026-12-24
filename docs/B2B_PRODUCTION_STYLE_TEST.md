@@ -55,7 +55,7 @@ Create the real trips. The document centres on **Muktinath Darshan** and **Kaila
 - [ ] Agency A reloads: Catalog, Bookings, Wallet and the other sections appear.
 
 **Agency B is created by staff**
-- [ ] Super Admin → **Create agency**: a credit limit and an admin email you control.
+- [ ] Super Admin → **Create agency** with an admin email you control.
 - [ ] Open the one-time setup link (on screen or by email), set the password and sign in.
 
 **Lifecycle**
@@ -102,7 +102,7 @@ Reproduce the document's example on the Kailash group booking, using real transf
 - [ ] Pay the rest → payment is *Paid* and the travel voucher appears.
 - [ ] Booking → **Documents**: print the confirmation, invoice, a receipt for each payment, and the voucher (§4.2).
 - [ ] The activity log shows which finance user verified each payment (§7.3).
-- [ ] **Agency B**: book with the **credit line** until the limit warning shows, then pay it back by transfer (Wallet → **I paid by transfer**) and let Finance approve it.
+- [ ] **Agency B**: top up the wallet by transfer (Wallet → **I paid by transfer**), let Finance approve it, then book from the wallet.
 
 ## Phase 8: Reports (§10), signed in as Super Admin and Finance staff
 

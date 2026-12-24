@@ -25,6 +25,8 @@ export interface AuthUserPayload {
   b2bPartnerId: string | null;
   b2bRole: B2BUserRole | null;
   b2bPartnerStatus: B2BPartnerStatus | null;
+  /** Signed in with a system-generated temporary password: everything except changing it is refused. */
+  mustChangePassword: boolean;
   /** True when this agency user may only see bookings they created (booking-agent default; per-user override). */
 }
 
@@ -34,6 +36,11 @@ export interface AuthUserPayload {
 // alone, so partner users are fail-closed out of them here, centrally,
 // instead of relying on each route remembering to opt out.
 const PARTNER_ALLOWED_PATHS = /^\/api\/(b2b|auth)(\/|$)|^\/api\/users\/me\//;
+
+// While an account still holds a temporary password, only identity (/auth/*) and the password change itself are reachable.
+const PASSWORD_CHANGE_ALLOWED_PATHS = /^\/api\/auth(\/|$)|^\/api\/users\/me\/password$/;
+export const PASSWORD_CHANGE_REQUIRED_MESSAGE = 'Choose a new password to continue';
+export const TEMP_PASSWORD_EXPIRED_MESSAGE = 'Your temporary password has expired. Please contact us for new login details.';
 
 export const authenticate = async (
   req: Request,
@@ -88,6 +95,14 @@ export const authenticate = async (
       }
     }
 
+    if (userWithPermissions.mustChangePassword) {
+      if (userWithPermissions.tempPasswordExpiresAt && userWithPermissions.tempPasswordExpiresAt.getTime() <= Date.now()) {
+        throw new ApiError(401, TEMP_PASSWORD_EXPIRED_MESSAGE);
+      }
+      const path = req.originalUrl.split('?')[0] ?? '';
+      if (!PASSWORD_CHANGE_ALLOWED_PATHS.test(path)) throw new ApiError(403, PASSWORD_CHANGE_REQUIRED_MESSAGE);
+    }
+
     // Build clean user object
     const userPermissions = userWithPermissions.role.permissions.map(
       (p) => `${p.action}:${p.subject}`
@@ -102,6 +117,7 @@ export const authenticate = async (
       b2bPartnerId: userWithPermissions.b2bPartnerId,
       b2bRole: userWithPermissions.b2bRole,
       b2bPartnerStatus: userWithPermissions.b2bPartner?.status ?? null,
+      mustChangePassword: userWithPermissions.mustChangePassword,
     };
 
     next();

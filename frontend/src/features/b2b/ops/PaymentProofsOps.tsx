@@ -5,7 +5,9 @@ import { staff, useAction, useQuery, errorMessage, type Page } from "../lib/api"
 import { formatDate, formatMoney, PROOF_STATUS } from "../lib/format";
 import { Alert, Badge, Btn, DataTable, Input, Modal, PageHeader, Pager, SearchInput, Select, Textarea, type Column } from "../components/ui";
 import { useCan } from "../components/session";
-import { PAYMENT_METHODS, type PaymentProof, type ProofStatus } from "../types";
+import Link from "next/link";
+import { BalanceSummary, PaymentHistory, bookingBalance, fromCents, toCents } from "../components/PaymentProofs";
+import { PAYMENT_METHODS, type AnyB2BBooking, type B2BBooking, type PaymentProof, type ProofStatus } from "../types";
 import { Needs, qkey, usePage } from "./common";
 
 const METHOD = Object.fromEntries(PAYMENT_METHODS.map((m) => [m.value, m.label])) as Record<string, string>;
@@ -28,7 +30,7 @@ function Inner() {
     { key: "date", header: "Submitted", render: (p) => <span className="whitespace-nowrap">{formatDate(p.createdAt)}</span> },
     { key: "agency", header: "Agency", render: (p) => <div><p className="font-medium">{agency(p)}</p><p className="text-xs text-neutral-500">{p.partner?.partnerCode}</p></div> },
     { key: "method", header: "Method", render: (p) => METHOD[p.method] ?? p.method },
-    { key: "ref", header: "Reference", render: (p) => <div><span className="font-mono text-xs">{p.referenceNo}</span><p className="text-xs text-neutral-500">{p.bookingRef ? `pays ${p.bookingRef}` : "wallet top-up"}</p></div> },
+    { key: "ref", header: "Reference", render: (p) => <div><span className="font-mono text-xs">{p.referenceNo}</span><p className="text-xs text-neutral-500">{p.bookingRef && p.bookingId ? <>pays <Link href={`/b2b/ops/bookings/${p.bookingId}`} onClick={(e) => e.stopPropagation()} className="font-medium text-(--b2b-accent) hover:underline">{p.bookingRef}</Link></> : "wallet top-up"}</p></div> },
     { key: "amt", header: "Submitted", render: (p) => formatMoney(p.amount, p.currency) },
     { key: "recv", header: "Verified", render: (p) => p.receivedAmount ? formatMoney(p.receivedAmount, p.currency) : "—" },
     { key: "status", header: "Status", render: (p) => <Badge label={PROOF_STATUS[p.status].label} color={PROOF_STATUS[p.status].color} /> },
@@ -50,7 +52,18 @@ function Inner() {
   );
 }
 
-function ReviewDialog({ proof, onClose, onDone }: { proof: PaymentProof; onClose: () => void; onDone: () => void }) {
+/** Opens the review dialog for one receipt by id — used from the booking page, where only a summary is loaded. */
+export function ReviewProofById({ id, onClose, onDone }: { id: string; onClose: () => void; onDone: () => void }) {
+  const q = useQuery<PaymentProof>(`ops-proof:${id}`, () => staff.get<PaymentProof>(`payment-proofs/${id}`));
+  if (q.data) return <ReviewDialog proof={q.data} onClose={onClose} onDone={onDone} />;
+  return (
+    <Modal open onClose={onClose} title="Payment receipt">
+      {q.error ? <Alert variant="error">{q.error}</Alert> : <div className="h-40 animate-pulse rounded-xl bg-neutral-100" aria-label="Loading receipt" />}
+    </Modal>
+  );
+}
+
+export function ReviewDialog({ proof, onClose, onDone }: { proof: PaymentProof; onClose: () => void; onDone: () => void }) {
   const canEdit = useCan("update:b2b_finance");
   const approve = useAction((body: unknown) => staff.send("POST", `payment-proofs/${proof.id}/approve`, body).then(() => true as const));
   const reject = useAction((reason: string) => staff.send("POST", `payment-proofs/${proof.id}/reject`, { reason }).then(() => true as const));
@@ -60,6 +73,14 @@ function ReviewDialog({ proof, onClose, onDone }: { proof: PaymentProof; onClose
   const [rejecting, setRejecting] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
   const pending = proof.status === "PENDING";
+  // Receipts that pay a booking (often one installment of several): show where the booking stands.
+  const bookingQ = useQuery<AnyB2BBooking>(proof.bookingId ? `ops-proof-booking:${proof.bookingId}` : null, () => staff.get<AnyB2BBooking>(`bookings/${proof.bookingId}`));
+  const booking = bookingQ.data?.kind === "BOOKING" ? (bookingQ.data as B2BBooking) : undefined;
+  const balance = booking ? bookingBalance(booking, booking.outstanding, proof.id) : null;
+  const receivedCents = Number(received) > 0 ? toCents(received) : 0;
+  // What approving will apply: the received amount, for a pending receipt; nothing more for a decided one.
+  const applyCents = pending ? receivedCents : 0;
+  const remainingAfter = balance ? balance.outstanding - applyCents : 0;
   const busy = approve.pending || reject.pending;
 
   const doApprove = async () => {
@@ -67,6 +88,7 @@ function ReviewDialog({ proof, onClose, onDone }: { proof: PaymentProof; onClose
     const n = Number(received);
     if (!(n > 0)) return setLocalError("Enter the amount you actually received.");
     if (n > Number(proof.amount)) return setLocalError("Received cannot be more than the agent submitted. Use a ledger adjustment for extra money.");
+    if (balance && toCents(n) > balance.outstanding) return setLocalError(`Only ${formatMoney(fromCents(balance.outstanding), proof.currency)} is still due on ${proof.bookingRef}. Approve that amount, or reject and ask the agent to resubmit the rest as a wallet top-up.`);
     if (await approve.run({ ...(n !== Number(proof.amount) ? { receivedAmount: n } : {}), ...(note.trim() ? { note: note.trim() } : {}) })) onDone();
   };
   const doReject = async () => {
@@ -77,7 +99,7 @@ function ReviewDialog({ proof, onClose, onDone }: { proof: PaymentProof; onClose
   const error = localError ?? approve.error ?? reject.error;
 
   return (
-    <Modal open onClose={onClose} title={`Payment · ${agency(proof)}`}
+    <Modal open onClose={onClose} wide title={`Payment · ${agency(proof)}`}
       footer={
         <div className="flex flex-wrap justify-end gap-2">
           <Btn variant="secondary" onClick={onClose}>Close</Btn>
@@ -87,8 +109,30 @@ function ReviewDialog({ proof, onClose, onDone }: { proof: PaymentProof; onClose
           {pending && canEdit && rejecting && <Btn variant="danger" onClick={doReject} loading={reject.pending}>Confirm rejection</Btn>}
         </div>
       }>
-      <div className="space-y-3 text-sm">
+      <div className="space-y-4 text-sm">
         {error && <Alert variant="error">{error}</Alert>}
+        {proof.bookingId && (
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-neutral-900">Booking {proof.bookingRef} balance</h3>
+              <Link href={`/b2b/ops/bookings/${proof.bookingId}`} className="text-xs text-(--b2b-accent) hover:underline">Open booking</Link>
+            </div>
+            {balance && booking ? (
+              <BalanceSummary b={balance} cur={proof.currency} detail={booking} amountCents={applyCents} amountLabel="This receipt" pendingLabel={pending ? "Other receipts pending" : "Receipts pending"} />
+            ) : bookingQ.loading ? (
+              <div className="h-36 animate-pulse rounded-xl bg-neutral-100" aria-label="Loading booking balance" />
+            ) : (
+              <Alert variant="warning">Could not load booking {proof.bookingRef}{bookingQ.error ? `: ${bookingQ.error}` : ""}.</Alert>
+            )}
+            {balance && pending && receivedCents > 0 && (
+              remainingAfter < 0
+                ? <Alert variant="error">This is {formatMoney(fromCents(-remainingAfter), proof.currency)} more than the {formatMoney(fromCents(balance.outstanding), proof.currency)} still due. Approve at most the balance due.</Alert>
+                : remainingAfter === 0
+                  ? <Alert variant="success">Approving {formatMoney(fromCents(receivedCents), proof.currency)} settles this booking in full.</Alert>
+                  : <Alert variant="info">Partial payment{balance.installments > 0 ? ` (installment ${balance.installments + 1})` : ""}: after approving, <strong>{formatMoney(fromCents(remainingAfter), proof.currency)}</strong> will remain due{balance.pending > 0 ? `, of which ${formatMoney(fromCents(Math.min(balance.pending, remainingAfter)), proof.currency)} is covered by other receipts awaiting verification` : ""}.</Alert>
+            )}
+          </div>
+        )}
         <dl className="grid grid-cols-[9rem_1fr] gap-y-1.5">
           <dt className="text-neutral-500">Agency</dt><dd>{agency(proof)} <span className="text-neutral-400">({proof.partner?.partnerCode})</span></dd>
           <dt className="text-neutral-500">Applies to</dt><dd>{proof.bookingRef ? `Booking ${proof.bookingRef} (no wallet credit)` : "Wallet top-up"}</dd>
@@ -110,6 +154,7 @@ function ReviewDialog({ proof, onClose, onDone }: { proof: PaymentProof; onClose
           </div>
         )}
         {pending && canEdit && rejecting && <Textarea label="Reason (shown to the agent)" value={reason} onChange={(e) => setReason(e.target.value)} />}
+        {booking && <PaymentHistory detail={booking} cur={proof.currency} highlightProofId={proof.id} />}
       </div>
     </Modal>
   );

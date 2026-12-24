@@ -1,11 +1,12 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Building2, CreditCard, Gauge, Wallet } from "lucide-react";
+import { Building2 } from "lucide-react";
 import { errorMessage, portal, useQuery } from "../lib/api";
-import { docTypeLabel, formatDate, formatMoney } from "../lib/format";
+import { docTypeLabel, formatDate } from "../lib/format";
 import { PartnerStatusBadge, RoleBadge } from "./badges";
-import { Alert, Badge, Btn, Card, Centered, EntityHeader, PageHeader, Spinner, StatCard } from "./ui";
+import { Alert, Badge, Btn, Card, Centered, EntityHeader, PageHeader, Spinner } from "./ui";
+import { WalletStats } from "./WalletStats";
 import { useIsPartnerAdmin } from "./session";
 import type { MyPartner } from "../types";
 
@@ -55,7 +56,6 @@ export function ProfileView() {
           <Item label="Address" value={p.address} />
           <Item label="Tax / registration no." value={p.taxOrRegNumber} />
           <Item label="Settlement currency" value={p.currency} />
-          <Item label="KYC verified" value={p.kycVerifiedAt ? formatDate(p.kycVerifiedAt) : null} />
           <Item label="Member since" value={formatDate(p.createdAt)} />
         </dl>
       </Card>
@@ -63,11 +63,7 @@ export function ProfileView() {
       {p.status === "ACTIVE" && (
         <Card>
           <h2 className="mb-4 font-semibold text-neutral-900">Account</h2>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <StatCard label="Wallet balance" tone="blue" icon={Wallet} value={formatMoney(w.walletBalance, w.currency)} />
-            <StatCard label="Credit available" tone="green" icon={CreditCard} value={formatMoney(w.creditAvailable, w.currency)} />
-            <StatCard label="Credit used / limit" tone="amber" icon={Gauge} value={`${formatMoney(w.creditUsed, w.currency)} / ${formatMoney(w.creditLimit, w.currency)}`} />
-          </div>
+          <WalletStats w={w} />
         </Card>
       )}
 

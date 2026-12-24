@@ -11,6 +11,7 @@ import {
   ResetPasswordDtoType,
 } from './dto';
 import { ApiError } from '../../common/exceptions/api-error';
+import { partnerPasswordProblem } from '../../common/utils/temporary-password';
 import { AuthUserPayload } from '../../common/guards/jwt.guard';
 import { PaginationDto, PaginationQueryDto } from '../../common/dto/pagination.dto';
 import { UserListQuery, UserResponse } from './types';
@@ -125,8 +126,14 @@ export class UserService {
 
     const isValid = await bcrypt.compare(dto.currentPassword, target.password);
     if (!isValid) throw new ApiError(400, 'Current password is incorrect');
+    if (dto.newPassword === dto.currentPassword) throw new ApiError(400, 'Choose a password different from the current one');
+    // Agency users follow the partner portal policy (bcrypt also ignores anything past 72 bytes).
+    if (target.b2bPartnerId) {
+      const problem = partnerPasswordProblem(dto.newPassword);
+      if (problem) throw new ApiError(400, problem);
+    }
 
     const hashedPassword = await bcrypt.hash(dto.newPassword, 12);
-    await this.repository.updatePassword(userId, hashedPassword);
+    await this.repository.completePasswordChange(userId, hashedPassword);
   }
 }

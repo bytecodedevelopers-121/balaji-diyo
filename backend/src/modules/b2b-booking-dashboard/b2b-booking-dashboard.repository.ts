@@ -1,7 +1,7 @@
 import { Prisma, PrismaClient } from '@prisma/client';
 
 const pkgSelect = { select: { id: true, title: true, destination: { select: { id: true, title: true } } } } as const;
-const partnerSelect = { id: true, partnerCode: true, legalName: true, tradeName: true, country: true, city: true } as const;
+const partnerSelect = { id: true, partnerCode: true, legalName: true, tradeName: true, country: true, city: true, currency: true } as const;
 const FETCH_CAP = 1000;
 
 export type DashboardWhere = Prisma.BookingWhereInput & Prisma.CustomBookingWhereInput;
@@ -28,7 +28,7 @@ export class B2BBookingDashboardRepository {
   findBookings(where: DashboardWhere) {
     return this.prisma.booking.findMany({
       where, orderBy: { startDate: 'asc' }, take: FETCH_CAP,
-      select: { id: true, bookingNumber: true, startDate: true, endDate: true, numberOfTraveller: true, b2bStatus: true, paymentStatus: true, netPayable: true, package: pkgSelect, travellers: { where: { isLead: true }, take: 1, select: { fullName: true } } },
+      select: { id: true, bookingNumber: true, startDate: true, endDate: true, numberOfTraveller: true, b2bStatus: true, paymentStatus: true, netPayable: true, currency: true, package: pkgSelect, travellers: { where: { isLead: true }, take: 1, select: { fullName: true } } },
     });
   }
 

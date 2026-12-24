@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { errorMessage, portal } from "../lib/api";
+import { CHANGE_PASSWORD_PATH, errorMessage, portal } from "../lib/api";
 import { safeNext } from "../lib/safe-next";
 import { Alert, Btn, Card, Input } from "./ui";
 
@@ -19,8 +19,10 @@ export function LoginForm() {
     e.preventDefault();
     setError(null); setLoading(true);
     try {
-      await portal.login(email.trim(), password);
-      router.replace(safeNext(params.get("next")));
+      const { data } = await portal.login(email.trim(), password);
+      const next = safeNext(params.get("next"));
+      // First sign-in with a temporary password: choose a real one before anything else.
+      router.replace(data.user.mustChangePassword ? `${CHANGE_PASSWORD_PATH}?next=${encodeURIComponent(next)}` : next);
       router.refresh();
     } catch (err) {
       setError(errorMessage(err));
@@ -40,7 +42,7 @@ export function LoginForm() {
         <Input id="email" type="email" label="Email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
         <Input id="password" type="password" label="Password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
         <Btn type="submit" loading={loading} disabled={!email || !password} className="w-full">Sign in</Btn>
-        <p className="text-center text-xs text-neutral-500">Forgot your password? Ask your agency admin or our team to send you a reset link.</p>
+        <p className="text-center text-xs text-neutral-500">New agency admin? Use the login email and temporary password from your welcome email. Forgot your password? Ask your agency admin or our team for a reset link.</p>
       </form>
     </Card>
   );

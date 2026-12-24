@@ -28,10 +28,25 @@ export const docTypeLabel = (value: string): string =>
 
 export const LEDGER_TYPE_LABEL: Record<LedgerEntryType, string> = {
   WALLET_TOPUP: "Top-up",
-  BOOKING_DEBIT: "Booking (wallet)",
-  CREDIT_LINE_DRAW: "Booking (credit)",
-  CREDIT_LINE_REPAYMENT: "Credit repayment",
+  BOOKING_DEBIT: "Booking",
   REFUND_CREDIT: "Refund",
   COMMISSION_CREDIT: "Commission",
   ADJUSTMENT: "Adjustment",
 };
+
+/**
+ * Two-letter initials for an agency name. Parenthetical notes such as "(demo)" and anything that
+ * isn't a letter are dropped first, then the first letter of each of the first two words is used:
+ * "Himalaya Travels Pvt. Ltd. (demo)" → "HT", "Everest New Agency (demo)" → "EN". A single word
+ * gives its first two letters ("Acme" → "AC").
+ */
+export function agencyInitials(name: string): string {
+  const words = name
+    .replace(/\([^)]*\)?/g, " ")
+    .split(/\s+/)
+    .map((w) => w.replace(/[^\p{L}]/gu, ""))
+    .filter(Boolean);
+  if (words.length === 0) return "";
+  const initials = words.length === 1 ? [...words[0]].slice(0, 2).join("") : [...words[0]][0] + [...words[1]][0];
+  return initials.toLocaleUpperCase();
+}

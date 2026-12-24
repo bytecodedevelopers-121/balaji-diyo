@@ -23,8 +23,14 @@ export class B2BPaymentProofRepository {
   findBookingForProof(partnerId: string, bookingId: string, owner?: string) {
     return this.prisma.booking.findFirst({
       where: { id: bookingId, channel: 'B2B', b2bPartnerId: partnerId, ...(owner ? { b2bCreatedById: owner } : {}) },
-      select: { id: true, bookingNumber: true, b2bStatus: true, netPayable: true, amountPaid: true },
+      select: { id: true, bookingNumber: true, b2bStatus: true, netPayable: true, amountPaid: true, currency: true },
     });
+  }
+
+  /** Receipts already submitted against this booking and still waiting for finance — they reserve part of what is due. */
+  async sumPendingForBooking(bookingId: string): Promise<string> {
+    const r = await this.prisma.b2BPaymentProof.aggregate({ where: { bookingId, status: 'PENDING' }, _sum: { amount: true } });
+    return (r._sum.amount ?? 0).toString();
   }
 
   countPending(partnerId: string) {

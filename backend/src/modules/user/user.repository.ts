@@ -115,6 +115,15 @@ export class UserRepository {
     });
   }
 
+  /** The user chose their own password: any temporary-password requirement ends here. */
+  async completePasswordChange(id: string, hashedPassword: string) {
+    return this.prisma.user.update({
+      where: { id },
+      data: { password: hashedPassword, mustChangePassword: false, tempPasswordExpiresAt: null, passwordChangedAt: new Date() },
+      select: userSelect,
+    });
+  }
+
   async delete(id: string) {
     return this.prisma.user.update({ where: { id }, data: { deletedAt: new Date() }, select: userSelect });
   }

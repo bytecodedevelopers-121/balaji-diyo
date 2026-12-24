@@ -2,7 +2,7 @@ import { ApiError } from '../../common/exceptions/api-error';
 import { PaymentService } from '../payment/payment.service';
 import { buildAuditEntry } from '../b2b-common/b2b-audit';
 import { B2BFinanceRepository } from '../b2b-finance/b2b-finance.repository';
-import { B2BLedgerService, assertUsdSettlement } from './b2b-ledger.service';
+import { B2BLedgerService, assertCardTopUpCurrency } from './b2b-ledger.service';
 import type { LedgerQueryDtoType, TopUpInitiateDtoType } from './dto';
 
 export class B2BWalletService {
@@ -27,13 +27,13 @@ export class B2BWalletService {
 
   /**
    * Starts a gateway checkout for a wallet top-up. Nothing is credited here — only when the gateway
-   * later confirms the payment. `amount` is USD (the wallet currency); PACO may charge it in NPR.
+   * later confirms the payment. Card top-ups are for USD agencies only (the gateway credits USD; PACO may charge it in NPR).
    */
   async initiateTopUp(partnerId: string, actor: { userId: string; email: string }, dto: TopUpInitiateDtoType, backendUrl: string) {
     const partner = await this.repository.findPartnerContact(partnerId);
     if (!partner) throw new ApiError(404, 'Partner not found');
     if (partner.status !== 'ACTIVE') throw new ApiError(403, 'Partner account is not active');
-    assertUsdSettlement({ currency: partner.currency } as Parameters<typeof assertUsdSettlement>[0]);
+    assertCardTopUpCurrency(partner);
 
     const result = await this.payments.initiatePacoPayment(
       {

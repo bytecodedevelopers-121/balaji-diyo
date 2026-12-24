@@ -253,6 +253,11 @@ export const NAV_ITEMS: NavItem[] = [
         path: PATHS.B2B_PARTNERS,
         permission: "read:b2b_partner",
       },
+      {
+        label: "Wallets",
+        path: PATHS.B2B_WALLETS,
+        permission: "read:b2b_finance",
+      },
     ],
   },
   {

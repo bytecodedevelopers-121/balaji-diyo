@@ -14,7 +14,7 @@ export class B2BSettlementRepository {
 
   groupLedger(partnerId: string, from: Date, to: Date) {
     return this.prisma.b2BLedgerEntry.groupBy({
-      by: ['entryType', 'account', 'direction'],
+      by: ['entryType', 'direction'],
       where: { partnerId, createdAt: { gte: from, lte: to } },
       _count: { _all: true },
       _sum: { amount: true },
@@ -26,7 +26,7 @@ export class B2BSettlementRepository {
     return this.prisma.b2BLedgerEntry.findFirst({
       where: { partnerId, createdAt: 'before' in bound ? { lt: bound.before } : { lte: bound.atOrBefore } },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      select: { balanceAfter: true, creditUsedAfter: true },
+      select: { balanceAfter: true },
     });
   }
 
@@ -61,12 +61,12 @@ export class B2BSettlementRepository {
     const [partners, total] = await Promise.all([
       this.prisma.b2BPartner.findMany({
         where, orderBy: { legalName: 'asc' }, skip, take,
-        select: { id: true, partnerCode: true, legalName: true, status: true, currency: true, walletBalance: true, creditLimit: true, creditUsed: true },
+        select: { id: true, partnerCode: true, legalName: true, status: true, currency: true, walletBalance: true },
       }),
       this.prisma.b2BPartner.count({ where }),
     ]);
     const grouped = partners.length === 0 ? [] : await this.prisma.b2BLedgerEntry.groupBy({
-      by: ['partnerId', 'entryType', 'account', 'direction'],
+      by: ['partnerId', 'entryType', 'direction'],
       where: { partnerId: { in: partners.map((p) => p.id) }, createdAt: { gte: from, lte: to } },
       _sum: { amount: true },
     });

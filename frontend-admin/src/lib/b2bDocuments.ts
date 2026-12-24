@@ -3,7 +3,7 @@ import { formatDate } from "@/lib/formatDate";
 
 const esc = (v: unknown): string => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string);
 const money = (v: string | number, cur = "USD"): string => new Intl.NumberFormat("en-US", { style: "currency", currency: cur }).format(Number(v));
-const SOURCE: Record<string, string> = { WALLET: "Wallet", CREDIT: "Credit line", MANUAL: "Bank transfer" };
+const SOURCE: Record<string, string> = { WALLET: "Wallet", MANUAL: "Bank transfer" };
 
 const CSS = `body{font:14px/1.5 system-ui,sans-serif;color:#111;margin:32px auto;max-width:760px;padding:0 16px}h1{font-size:20px;margin:0}table{width:100%;border-collapse:collapse;margin:8px 0}
 td,th{padding:6px 4px;border-bottom:1px solid #e5e5e5;text-align:left}td.r,th.r{text-align:right}.muted{color:#666}.row{display:flex;justify-content:space-between;gap:16px;border-bottom:1px solid #eee;padding:5px 0}

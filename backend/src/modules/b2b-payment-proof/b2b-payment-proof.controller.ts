@@ -20,7 +20,8 @@ export class B2BPaymentProofController {
 
   // ── partner ──
   instructions = async (req: Request, res: Response) => {
-    SuccessResponseDto.send(res, { message: 'Payment instructions retrieved', data: this.service.instructions(), req });
+    const { partnerId } = partnerScope(req.user);
+    SuccessResponseDto.send(res, { message: 'Payment instructions retrieved', data: await this.service.instructions(partnerId), req });
   };
 
   submit = async (req: Request, res: Response) => {

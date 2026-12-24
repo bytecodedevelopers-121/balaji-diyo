@@ -6,6 +6,11 @@ import { ApiError } from '../../common/exceptions/api-error';
 import { RegisterDtoType } from './dto/register.dto';
 import { LoginDtoType } from './dto/login.dto';
 import { verifyRefreshToken } from '../../common/utils/jwt';
+import { TEMP_PASSWORD_EXPIRED_MESSAGE } from '../../common/guards/jwt.guard';
+
+/** A temporary password that was never replaced stops working at its expiry. */
+const tempPasswordExpired = (u: { mustChangePassword: boolean; tempPasswordExpiresAt: Date | null }) =>
+  u.mustChangePassword && !!u.tempPasswordExpiresAt && u.tempPasswordExpiresAt.getTime() <= Date.now();
 
 export class AuthService {
   constructor(private repository: AuthRepository) {}
@@ -32,6 +37,11 @@ export class AuthService {
     if (!user.isActive) {
       await this.recordLogin(user, false, ip);
       throw new ApiError(403, 'Account is inactive');
+    }
+
+    if (tempPasswordExpired(user)) {
+      await this.recordLogin(user, false, ip);
+      throw new ApiError(401, TEMP_PASSWORD_EXPIRED_MESSAGE);
     }
 
     await this.repository.updateLastLogin(user.id);
@@ -67,6 +77,7 @@ export class AuthService {
     });
     if (!user) throw new ApiError(401, 'User not found');
     if (!user.isActive) throw new ApiError(403, 'Account is inactive');
+    if (tempPasswordExpired(user)) throw new ApiError(401, TEMP_PASSWORD_EXPIRED_MESSAGE);
 
     const freshPayload = this.buildPayload(user);
 
