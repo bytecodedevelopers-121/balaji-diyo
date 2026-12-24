@@ -18,5 +18,7 @@ export const corsOptions: CorsOptions = {
   credentials: true,
   methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
   allowedHeaders: ["Content-Type", "Authorization", "X-Request-ID"],
+  // The admin app runs on another origin and shows a notice when an export was cut short.
+  exposedHeaders: ["X-Export-Truncated"],
   optionsSuccessStatus: 200,
 };

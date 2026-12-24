@@ -1,4 +1,5 @@
 import api from "@/lib/axios";
+import { openPrivateFile } from "@/lib/openFile";
 import type { ApiResponse, PaginatedResponse } from "@/types/api.types";
 import type {
   AdminPartnerDetail,
@@ -8,10 +9,7 @@ import type {
   AdminWalletTotals,
   LedgerEntryType,
   B2BPartnerStatus,
-  BookingStatus,
-  AnyB2BBooking,
   KycDocument,
-  LedgerEntry,
   PartnerContact,
   PartnerDecisionInput,
   WalletSummary,
@@ -67,13 +65,8 @@ export const b2bAdminService = {
     api.patch<ApiResponse<AdminPartnerDetail>>(`/admin/b2b/partners/${partnerId}/decision`, data).then((r) => r.data),
 };
 
-/** Fetches a KYC file with the bearer token (an <a href> can't send it) and opens it in a new tab. */
-export async function openKycFile(url: string): Promise<void> {
-  const res = await api.get<Blob>(url, { responseType: "blob" });
-  const objectUrl = URL.createObjectURL(res.data);
-  window.open(objectUrl, "_blank", "noopener");
-  setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
-}
+/** Opens a KYC file in a new tab. */
+export const openKycFile = openPrivateFile;
 
 export type WalletSort = "balance_desc" | "balance_asc" | "name" | "recent";
 export type WalletBalanceFilter = "positive" | "zero" | "negative";
@@ -95,8 +88,6 @@ export const b2bWalletAdminService = {
 
 export const b2bPartnerFinanceService = {
   wallet: (partnerId: string) => api.get<ApiResponse<WalletSummary>>(`/admin/b2b/partners/${partnerId}/wallet`).then((r) => r.data),
-  ledger: (partnerId: string, params?: { page?: number; perPage?: number }) =>
-    api.get<ApiResponse<PaginatedResponse<LedgerEntry>>>(`/admin/b2b/partners/${partnerId}/ledger`, { params }).then((r) => r.data),
 };
 
 const multipart = { headers: { "Content-Type": "multipart/form-data" } };
@@ -155,9 +146,3 @@ export interface PackageAgentPriceRow {
   partner: { partnerCode: string; legalName: string; currency: string };
 }
 export interface PackageAgentPriceInput { partnerId: string; priceUsd: string | null }
-
-/** Staff-side list of B2B bookings (GET /admin/b2b/bookings) — used by the dashboard's "to approve" count. */
-export const b2bAdminBookingService = {
-  list: (params?: { page?: number; perPage?: number; status?: BookingStatus }) =>
-    api.get<ApiResponse<PaginatedResponse<AnyB2BBooking>>>("/admin/b2b/bookings", { params }).then((r) => r.data),
-};

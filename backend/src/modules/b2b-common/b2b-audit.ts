@@ -64,10 +64,19 @@ interface AuditInput {
   actorId: string;
   action: B2BAuditAction;
   title: string;
-  categoryId: string; // partner id the entry is about
+  categoryId: string; // id of the record the entry is about, of the kind `category` names
   category: 'b2b_partner' | 'b2b_contract' | 'b2b_allotment' | 'b2b_departure' | 'b2b_booking' | 'b2b_ledger' | 'b2b_payment' | 'b2b_integration' | 'b2b_client';
   data?: Prisma.InputJsonValue;
 }
+
+const ABOUT_THE_AGENCY: AuditInput['category'][] = ['b2b_partner', 'b2b_payment', 'b2b_ledger', 'b2b_integration'];
+
+/** The agency an entry belongs to: named in its data, or the category id when the entry is about the agency itself. */
+const agencyOf = (a: AuditInput): string | null => {
+  const named = a.data && typeof a.data === 'object' && 'partnerId' in a.data ? a.data.partnerId : null;
+  if (typeof named === 'string') return named;
+  return ABOUT_THE_AGENCY.includes(a.category) ? a.categoryId : null;
+};
 
 /** Builds an ActivityLog row; repositories write it inside the same transaction as the change it records. */
 export const buildAuditEntry = (a: AuditInput): Prisma.ActivityLogUncheckedCreateInput => ({
@@ -79,6 +88,6 @@ export const buildAuditEntry = (a: AuditInput): Prisma.ActivityLogUncheckedCreat
   actionCategory: a.category,
   actionCategoryKey: a.category,
   actionCategoryId: a.categoryId,
-  partnerId: a.categoryId,
+  partnerId: agencyOf(a),
   ...(a.data !== undefined ? { actionData: a.data } : {}),
 });

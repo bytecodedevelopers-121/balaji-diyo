@@ -10,7 +10,7 @@ import { B2BSettlementRepository } from './b2b-settlement.repository';
 import type { Period, RecordSettlementDtoType } from './dto';
 
 const EXPORT_LIMIT = 10_000;
-const STATUSES: B2BBookingStatus[] = ['CONFIRMED', 'AMENDMENT_REQUESTED', 'PENDING_APPROVAL', 'CANCELLED'];
+const STATUSES: B2BBookingStatus[] = ['PENDING_APPROVAL', 'CHANGES_REQUESTED', 'CONFIRMED', 'AMENDMENT_REQUESTED', 'COMPLETED', 'CANCELLED'];
 const dec = (v: Prisma.Decimal | null | undefined): Dec => (v ? new Dec(v.toString()) : ZERO);
 
 export class B2BSettlementService {
@@ -55,7 +55,7 @@ export class B2BSettlementService {
       commissionReversed = commissionReversed.plus(round2(dec(c.commissionAmount).times(Dec.min(refunded.dividedBy(paid), new Dec(1)))));
       penaltiesRetained = penaltiesRetained.plus(Dec.max(paid.minus(refunded), ZERO));
     }
-    const activeStatuses = ['CONFIRMED', 'AMENDMENT_REQUESTED'] as const;
+    const activeStatuses = ['CONFIRMED', 'AMENDMENT_REQUESTED', 'COMPLETED'] as const;
     const commissionEarned = activeStatuses.reduce((a, s) => a.plus((byStatus[s] as { commission: Dec }).commission), ZERO).plus(commissionOfCancelledPaid);
     const markupTotal = activeStatuses.reduce((a, s) => a.plus((byStatus[s] as { agentMarkup: Dec }).agentMarkup), ZERO);
 

@@ -89,5 +89,13 @@ export const PATHS = {
   B2B_PARTNER_CREATE: "/b2b/partners/new",
   B2B_PARTNER_DETAIL: (id: string) => `/b2b/partners/${id}`,
   B2B_WALLETS: "/b2b/wallets",
+  B2B_OVERVIEW: "/b2b/overview",
+  B2B_BOOKINGS: "/b2b/bookings",
+  B2B_BOOKING_DETAIL: (id: string) => `/b2b/bookings/${id}`,
+  B2B_DEPARTURES: "/b2b/departures",
+  B2B_ALLOTMENTS: "/b2b/allotments",
+  B2B_PAYMENT_PROOFS: "/b2b/payment-proofs",
+  B2B_SETTLEMENTS: "/b2b/settlements",
+  B2B_AUDIT_LOG: "/b2b/audit-log",
 
 } as const;

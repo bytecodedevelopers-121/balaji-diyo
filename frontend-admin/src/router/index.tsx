@@ -76,6 +76,14 @@ const B2BPartnersPage = lazy(() => import("@/pages/admin/b2b/B2BPartnersPage"));
 const B2BPartnerCreatePage = lazy(() => import("@/pages/admin/b2b/B2BPartnerCreatePage"));
 const B2BPartnerDetailPage = lazy(() => import("@/pages/admin/b2b/B2BPartnerDetailPage"));
 const B2BWalletsPage = lazy(() => import("@/pages/admin/b2b/B2BWalletsPage"));
+const B2BOverviewPage = lazy(() => import("@/pages/admin/b2b/B2BOverviewPage"));
+const B2BBookingsPage = lazy(() => import("@/pages/admin/b2b/B2BBookingsPage"));
+const B2BBookingDetailPage = lazy(() => import("@/pages/admin/b2b/B2BBookingDetailPage"));
+const B2BDeparturesPage = lazy(() => import("@/pages/admin/b2b/B2BDeparturesPage"));
+const B2BAllotmentsPage = lazy(() => import("@/pages/admin/b2b/B2BAllotmentsPage"));
+const B2BPaymentProofsPage = lazy(() => import("@/pages/admin/b2b/B2BPaymentProofsPage"));
+const B2BSettlementsPage = lazy(() => import("@/pages/admin/b2b/B2BSettlementsPage"));
+const B2BAuditLogPage = lazy(() => import("@/pages/admin/b2b/B2BAuditLogPage"));
 const ActivityLogsPage = lazy(() => import("@/pages/content/activity-logs/ActivityLogsPage"));
 
 // add more as you build them
@@ -307,7 +315,10 @@ export const router = createBrowserRouter([
               },
               {
                 element: <PermissionRoute permission="read:activity-log" />,
-                children: [{ path: "activity-log", element: withSuspense(<ActivityLogsPage />) }],
+                children: [
+                  { path: "activity-log", element: withSuspense(<ActivityLogsPage />) },
+                  { path: "b2b/audit-log", element: withSuspense(<B2BAuditLogPage />) },
+                ],
               },
               {
                 element: <PermissionRoute permission="read:b2b_partner" />,
@@ -319,7 +330,24 @@ export const router = createBrowserRouter([
               },
               {
                 element: <PermissionRoute permission="read:b2b_finance" />,
-                children: [{ path: "b2b/wallets", element: withSuspense(<B2BWalletsPage />) }],
+                children: [
+                  { path: "b2b/overview", element: withSuspense(<B2BOverviewPage />) },
+                  { path: "b2b/wallets", element: withSuspense(<B2BWalletsPage />) },
+                  { path: "b2b/payment-proofs", element: withSuspense(<B2BPaymentProofsPage />) },
+                  { path: "b2b/settlements", element: withSuspense(<B2BSettlementsPage />) },
+                ],
+              },
+              {
+                element: <PermissionRoute permission="read:b2b_booking" />,
+                children: [
+                  { path: "b2b/bookings", element: withSuspense(<B2BBookingsPage />) },
+                  { path: "b2b/bookings/:id", element: withSuspense(<B2BBookingDetailPage />) },
+                  { path: "b2b/departures", element: withSuspense(<B2BDeparturesPage />) },
+                ],
+              },
+              {
+                element: <PermissionRoute permission="read:b2b_allotment" />,
+                children: [{ path: "b2b/allotments", element: withSuspense(<B2BAllotmentsPage />) }],
               },
             ],
           },

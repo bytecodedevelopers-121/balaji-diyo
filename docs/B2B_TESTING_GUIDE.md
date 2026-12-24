@@ -5,11 +5,12 @@ lives in `backend/` (Express + Prisma) and two front ends:
 
 | Audience | App | URL (dev) |
 |---|---|---|
-| **Staff** (KYC, agent prices, approvals, ledger, SLA) | `frontend-admin/` (Vite) | http://localhost:5173 |
+| **Staff** (KYC, agent prices, bookings, wallets, receipts, reports) | `frontend-admin/` (Vite) | http://localhost:5173 |
 | **Partner agencies** (register, catalog, quote/hold, bookings, wallet, team, developer) | `frontend/` (Next.js), under `/b2b` | http://localhost:3000/b2b |
 
 The partner portal signs in through Next.js route handlers that keep tokens in httpOnly cookies (scoped to `/b2b`); the browser never sees them.
 An agency account that opens the staff admin panel is shown a pointer to the partner portal.
+Staff work only in the admin app: `/b2b/login` refuses staff accounts, and old `/b2b/ops/*` links redirect to the matching admin page (set `ADMIN_URL` in `frontend/`).
 
 ---
 
@@ -40,7 +41,7 @@ Partner portal (Next.js public site):
 
 ```bash
 cd frontend
-cp .env.example .env.local  # API_URL=http://localhost:5000/api (server-side) is what the portal uses
+cp .env.example .env.local  # API_URL=http://localhost:5000/api (server-side) is what the portal uses; ADMIN_URL=http://localhost:5173 receives old staff links
 npm ci && npm run dev       # http://localhost:3000  →  portal at /b2b
 ```
 
@@ -72,11 +73,26 @@ npm ci && npm run dev       # http://localhost:3000  →  portal at /b2b
 
 ## 3. Walkthrough in the UI
 
-Staff screens are in the admin app, under the sidebar group **B2B Partners** (for now the sidebar shows only *Travel* (packages) and *B2B Partners*; other sections are hidden but still reachable by URL — see `VISIBLE_LABELS` in `frontend-admin/src/components/common/layout/sidebar/navConfig.ts`). The public home page (`/`) temporarily redirects to `/b2b`. Partner screens are in the Next.js portal at `/b2b`. Sign out between roles (top right).
+Staff screens are in the admin app, under the sidebar group **B2B**. Each person sees only the pages their role allows:
+
+| Page | What it is for | Permission |
+|---|---|---|
+| **Overview** | Waiting work, money collected and owed, top agencies, seats | `read:b2b_finance` |
+| **Partners** | Every agency; open one for everything about it (below) | `read:b2b_partner` |
+| **Bookings** | Approvals, change requests, amendments, all bookings; *By travel date* shows who travels next | `read:b2b_booking` |
+| **Departures** | Seats, traveller readiness, manifest CSV | `read:b2b_booking` (editing seats: `update:travel`) |
+| **Allotments** (not in the sidebar; open `/b2b/allotments`) | Seats held for one agency | `read:b2b_allotment` |
+| **Wallets** | Balance and dues of every agency, all wallet movements | `read:b2b_finance` |
+| **Payment receipts** | Transfers waiting to be verified | `read:b2b_finance` |
+| **Settlements** | Wallet movement per agency for a period | `read:b2b_finance` |
+| **Audit log** | Who did what | `read:activity-log` |
+
+An agency's page has the tabs **Overview, Bookings, Amount due, Wallet, Payments, Statement, Pricing, Documents, Users, Activity**, limited to that agency.
+"Overdue" means the trip has started and the booking is still not fully paid. Partner screens are in the Next.js portal at `/b2b`. Sign out between roles (top right).
 
 ### A. Partner onboarding & KYC
 1. Open `http://localhost:3000/b2b/register` and fill the 3 steps. Validation runs per field (email/phone/website format, country dropdown, password 8–72 chars with a letter and a digit + confirm password); *Continue* is blocked until the step is valid. Step 3: optionally attach KYC files (≤ 10 MB each), tick the declaration, submit. You land on `/b2b` with a *Pending KYC* banner.
-2. In the admin app, sign in as **superadmin** → **B2B Partners → Partners & KYC**. The new agency (and `Everest New Agency`) is in the queue.
+2. In the admin app, sign in as **superadmin** → **B2B → Partners**. The new agency (and `Everest New Agency`) is in the queue.
 3. Open it → **Verify** its document → **Approve & Activate**.
 4. Sign back in as that agency: the dashboard now shows the wallet, and the **Catalog / Seat holds / Bookings / Wallet / Users / Roles / Requests / Developer** tabs appear.
 5. Try **Reject** (reason required) and **Suspend** on a partner, then confirm its user gets clear `403`s.
@@ -92,29 +108,29 @@ Staff screens are in the admin app, under the sidebar group **B2B Partners** (fo
 1. On the booking: **Cancel booking** → refund goes back to the wallet. Penalty depends on days to departure
    (30+ days 0 %, 15–29 days 25 %, 7–14 days 50 %, under 7 days 100 %). The departures here are 40+ days out, so refunds are in full.
 2. Make another booking, then **Request amendment** (change pax or traveller details). Status becomes *Amendment requested*.
-3. Staff: **B2B Partners → Bookings & approvals → Amendments → Review amendment → Approve**. The price difference is charged/refunded automatically.
+3. Staff: **B2B → Bookings → Amendments → Review → Approve amendment**. The price difference is charged/refunded automatically.
 
 ### D. On-request booking & approval
 1. As the agency, on checkout tick **Submit as on-request**, or choose a departure with too few seats (`demo-dep-small`, 4+ pax). Status: *Pending approval*, nothing charged.
-2. Staff: **B2B Partners → Bookings & approvals → Pending approval → Approve & charge** (or **Reject** with a reason). Wallet is debited on approval; rejecting releases any held seats.
+2. Staff: **B2B → Bookings → Needs approval → Approve** (or **Reject** with a reason). Wallet is debited on approval; rejecting releases any held seats.
 3. A **SLA ticket** was opened automatically: partner sees it under **Requests**, staff under **SLA tickets**.
 
 ### E. Wallet top-up
 - **Pay by transfer (no gateway needed):** as `finance@himalaya-travels.example` (or an agency admin) → **Wallet → Top up wallet**.
   Pick the method, enter the reference (UTR / control number) and the amount, attach a receipt (PDF/JPG/PNG/WebP, ≤ 10 MB) → **Submit for verification**.
   It appears under *Submitted payments* as **Awaiting verification**; the wallet does **not** change yet.
-  Then staff (Vite admin) → **B2B Partners → Payment verification** → **Review** → check the receipt, set *Amount actually received*
-  (less than submitted = part received) → **Approve & credit wallet** — or **Reject…** with a reason the agent will see.
+  Then staff (Vite admin) → **B2B → Payment receipts** → **Review** → check the receipt, set *Amount received*
+  (less than submitted = part received) → **Approve and credit wallet** — or **Reject** with a reason the agent will see.
   Approval posts one immutable `WALLET_TOPUP` ledger entry keyed on the proof, so it can only credit once.
   The same method + reference can't be submitted twice (a rejected one can be resubmitted). Max 10 proofs waiting per agency.
   Set `B2B_PAYMENT_INSTRUCTIONS` (bank details etc.) to show them on the submit form.
 - **Real gateway:** Wallet → **Top up wallet** needs PACO configured (otherwise it says *"PACO payment gateway is not configured"* — expected).
-- **Also without a gateway:** staff open the partner → **Adjust balance** (immutable ledger entry), or simulate a confirmed payment:
+- **Also without a gateway:** staff open the agency → **Wallet → Adjust wallet** (immutable ledger entry), or simulate a confirmed payment:
   insert a payment row for the partner, then `PATCH /api/payments/:id/status {"status":"SUCCESS"}` as staff (credits once, however often you repeat it — see §5).
 
 ### F. Settlements & statement
 - Agency admin / finance: **Settlements** → pick a date range → summary cards, *Reconciled* badge, **Export CSV**.
-- Staff: **B2B Partners → Settlements** → **Reconcile** (any partner) and **Record** (repayment, commission payout, adjustment; a *settlement reference* makes a retry idempotent).
+- Staff: **B2B → Settlements** → **Statement** (any agency; also the agency's *Statement* tab). Commission payouts and adjustments: agency → **Wallet → Adjust wallet** (the same reference can only be posted once).
 
 ### G. Developer portal (agency admin only)
 1. **Developer → Create key** — copy the key from the one-time dialog (it can never be shown again).
@@ -139,17 +155,17 @@ The per-minute sweep moves it to **Escalated**, and later **Breached** once over
 - Booking → **Travellers**: *Edit details* (DOB, passport/ID no., expiry, emergency contact, dietary) and *Upload* (passport front/back, photo, ID proof, medical certificate). Details can be completed after booking, up to departure.
 - Rules: a passport must be valid **6 months after the trip ends** (blocked); Kailash-type trips need passport front + back + photo and warn at age 70+; Indian nationals can use an ID proof on other trips. "Strict" trips are those whose title contains a word from `B2B_STRICT_PACKAGE_KEYWORDS` (default `kailash`).
 - **Clients** (sidebar) lists pilgrims already booked (IDs masked); on checkout use *Fill from saved client*.
-- Staff see the same checklist in **Bookings → View**; **Departures & manifests** shows *pilgrims ready* per departure and downloads the manifest CSV.
+- Staff see the same checklist on the booking's page; **Departures** shows *travellers ready* per departure and downloads the manifest CSV.
 
 ### K. Documents
 Booking → **Documents** (opens a print page — use *Print / save as PDF*): **Confirmation** (client-facing, agent letterhead, client price only), **Invoice** (company → agency, net price + payments + balance), **Travel voucher** (only once paid in full), and a **receipt** per payment.
 
 ### L. Staff reports
-- **B2B Partners → Overview**: collected, receivable, overdue, payments awaiting verification, top agencies, departure fill.
-- **Bookings → Export CSV**, **Departures & manifests → Manifest CSV**.
+- **B2B → Overview**: receipts and bookings waiting, collected, owed, top agencies, seats on the next departures.
+- **Bookings → Export CSV**, **Departures → Manifest**, agency → **Statement → Download CSV**, **Audit log → Export CSV**.
 
 ### M. Password reset (staff-issued — agencies cannot reset their own)
-Agency users have **no self-service "forgot password"**. They ask their agency admin or our team; **staff** open **B2B Partners → the agency → Agency users → Reset password**, copy the one-time link (valid 24 hours, shown once; also emailed if SMTP is set; a new link voids any earlier one) and pass it on. The user opens it (`B2B_PORTAL_URL/b2b/reset-password?token=…`), chooses a password, and signs in. Every password field in the portal has a show/hide eye.
+Agency users have **no self-service "forgot password"**. They ask their agency admin or our team; **staff** open **B2B → Partners → the agency → Users → Reset password**, copy the one-time link (valid 24 hours, shown once; also emailed if SMTP is set; a new link voids any earlier one) and pass it on. The user opens it (`B2B_PORTAL_URL/b2b/reset-password?token=…`), chooses a password, and signs in. Every password field in the portal has a show/hide eye.
 (Creating an agency from the admin panel uses the same link mechanism, valid 3 days.)
 
 ### N. Who sees which bookings
@@ -157,9 +173,9 @@ Agency users have **no self-service "forgot password"**. They ask their agency a
 - Roles still decide what a user can *do* (e.g. only admin/finance pay; only admin/booking agent book).
 
 ### O. Staff create an agency · request changes · staff filters
-- **B2B Partners → Create agency** (permission `create:b2b_partner`; the Super Admin has it after `npm run seed`): the agency starts **Active** (no KYC wait); its first admin gets a **one-time setup link** (3 days) shown once in the dialog and emailed if SMTP is set. No one ever sees a password.
-- **Request changes** (B2B Partners → Bookings & approvals → Pending approval → *Request changes*): the booking becomes **Changes requested**, the agency sees your note, edits pilgrim details, and clicks **Resubmit for approval** (back to *Pending approval* with a new response clock). You can't approve while it waits; you can still reject it, and the agency can cancel it. Tab **Waiting for agency** lists them.
-- **Bookings → All bookings** filters: agency, package, payment status, created from/to (plus status, search). **View → Print invoice** and a receipt number (click it) print the agency invoice/receipt for staff.
+- **B2B → Partners → Create agency** (permission `create:b2b_partner`; the Super Admin has it after `npm run seed`): the agency starts **Active** (no KYC wait); its first admin gets a **one-time setup link** (3 days) shown once in the dialog and emailed if SMTP is set. No one ever sees a password.
+- **Request changes** (open the booking → *Request changes*): the booking becomes **Changes requested**, the agency sees your note, edits pilgrim details, and clicks **Resubmit for approval** (back to *Pending approval* with a new response clock). You can't approve while it waits; you can still reject it, and the agency can cancel it. Tab **Waiting on agency** lists them.
+- **Bookings → All bookings** filters: agency, package, payment status, created from/to (plus status, search). A booking's page has **Print**.
 
 ## 4. Same flow with curl
 
@@ -262,12 +278,12 @@ npm run seed:b2b-roles && npm run seed:b2b-demo
 
 ## 9. Troubleshooting
 
-- **Partner login on the admin app shows "Partner accounts use the partner portal"** — expected; agencies sign in at `/b2b`. Staff accounts signing in at `/b2b/login` are refused the same way.
+- **Partner login on the admin app shows "Partner accounts use the partner portal"** — expected; agencies sign in at `/b2b`. Staff accounts signing in at `/b2b/login` are refused and told to use the admin app.
 - **Portal shows "Please sign in" repeatedly** — cookies are scoped to `/b2b`; check the Next app can reach the API (`API_URL`) and that the API is running.
-- **"Partner account is not active"** — the agency is pending/suspended; approve it from **Partners & KYC**.
+- **"Partner account is not active"** — the agency is pending/suspended; approve it from **B2B → Partners**.
 - **Admin sidebar looks short / Users & Roles missing** — intentional for now (`VISIBLE_LABELS` in `navConfig.ts`; set it to `null` to restore the full menu).
 - **Public site `/` jumps to `/b2b`** — intentional temporary redirect in `frontend/next.config.ts`.
 - **Catalog is empty** — run `npm run seed:b2b-demo`; the package must be active and have a future departure.
-- **Wallet top-up says gateway not configured** — expected without PACO keys; use *Adjust balance* as staff.
+- **Wallet top-up says gateway not configured** — expected without PACO keys; use *Adjust wallet* as staff.
 - **429 on registration** — the public register endpoint allows 10 attempts/hour per IP; restart the API in dev to clear it.
 - **Webhook "private address" error** — the URL isn't public https; use `B2B_WEBHOOK_ALLOW_PRIVATE=true` locally.

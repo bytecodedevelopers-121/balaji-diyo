@@ -1,11 +1,12 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ChevronRight, Receipt, RefreshCw, SearchX, Users, WalletMinimal } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Alert } from "@/components/ui/Alert";
 import { SearchInput } from "@/components/table/SearchInput";
 import { AdminButton, AdminCanvas, AdminCard, TablePager, UnderlineTabs } from "@/components/b2b/admin-kit";
-import { TH_CLASS, adminButtonClass } from "@/components/b2b/admin-kit-styles";
+import { SEARCH_CLASS, adminButtonClass } from "@/components/b2b/admin-kit-styles";
+import { EmptyRow, SkeletonRows, TableHead, type TableColumn } from "@/components/b2b/data-table";
 import { AgencyMark, PartnerStatusBadge } from "@/components/b2b/b2b-ui";
 import { LEDGER_TYPE_LABEL, formatMoney } from "@/components/b2b/b2b-helpers";
 import { BalanceAmount, DirectionIcon, EntryTypePill, FilterSelect, SignedAmount, WalletTotalsCards } from "@/components/b2b/wallet-console";
@@ -49,64 +50,9 @@ const oneOf = <T extends string>(value: string | null, options: readonly { value
 
 const financeHref = (partnerId: string) => `${PATHS.B2B_PARTNER_DETAIL(partnerId)}?tab=finance`;
 
-// ── Shared table chrome ──────────────────────────────────────────────────────
-
-interface Column { key: string; label: string; align?: "right"; className?: string }
-
-function TableHead({ columns }: { columns: Column[] }) {
-  return (
-    <thead className="border-b border-slate-200 bg-slate-50/80">
-      <tr>
-        {columns.map((c) => (
-          <th key={c.key} scope="col" className={cn(TH_CLASS, c.align === "right" && "text-right", c.className)}>
-            {c.label || <span className="sr-only">Open</span>}
-          </th>
-        ))}
-      </tr>
-    </thead>
-  );
-}
-
-function SkeletonRows({ columns, rows = 8 }: { columns: Column[]; rows?: number }) {
-  return (
-    <>
-      {Array.from({ length: rows }).map((_, i) => (
-        <tr key={i} aria-hidden>
-          {columns.map((c, j) => (
-            <td key={c.key} className="px-4 py-3.5">
-              {j === 0 ? (
-                <div className="flex items-center gap-3"><div className="h-8 w-8 animate-pulse rounded-lg bg-slate-100" /><div className="space-y-1.5"><div className="h-3.5 w-36 animate-pulse rounded bg-slate-100" /><div className="h-3 w-20 animate-pulse rounded bg-slate-100" /></div></div>
-              ) : c.label ? (
-                <div className={cn("h-3.5 w-20 animate-pulse rounded bg-slate-100", c.align === "right" && "ml-auto")} />
-              ) : null}
-            </td>
-          ))}
-        </tr>
-      ))}
-    </>
-  );
-}
-
-function EmptyRow({ colSpan, icon, title, body, action }: { colSpan: number; icon: ReactNode; title: string; body: ReactNode; action?: ReactNode }) {
-  return (
-    <tr>
-      <td colSpan={colSpan} className="px-4 py-16">
-        <div className="mx-auto flex max-w-sm flex-col items-center text-center">
-          <span className="mb-3 inline-flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-500">{icon}</span>
-          <p className="text-sm font-medium text-slate-900">{title}</p>
-          <p className="mt-1 text-[13px] text-slate-500">{body}</p>
-          {action && <div className="mt-4">{action}</div>}
-        </div>
-      </td>
-    </tr>
-  );
-}
-
-const searchClass = "h-9 border-slate-200 bg-white text-slate-900 shadow-xs placeholder:text-slate-400 focus:border-slate-400 focus:ring-4 focus:ring-slate-900/5";
-
 // ── Page ─────────────────────────────────────────────────────────────────────
 
-/** Every agency's wallet in one place: totals per currency, balances, and the combined ledger. Read-only. */
+/** Every agency's wallet in one place: totals per currency, balances, and the combined ledger. */
 export default function B2BWalletsPage() {
   const qc = useQueryClient();
   const [params, setParams] = useSearchParams();
@@ -135,7 +81,7 @@ export default function B2BWalletsPage() {
         <div className="min-w-0">
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900">B2B Wallets</h1>
           <p className="mt-1 max-w-4xl text-pretty text-sm text-slate-500">
-            Prepaid balances held for each agency, what they still owe on bookings, and every wallet movement. Read-only here; open an agency to see its full ledger.
+            Prepaid balances held for each agency, what they still owe on bookings, and every wallet movement. Open an agency to see its full ledger or adjust its wallet.
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
@@ -179,7 +125,7 @@ interface ViewProps {
 
 // ── Balances ─────────────────────────────────────────────────────────────────
 
-const BALANCE_COLUMNS: Column[] = [
+const BALANCE_COLUMNS: TableColumn[] = [
   { key: "agency", label: "Agency", className: "min-w-[260px]" },
   { key: "status", label: "Status" },
   { key: "balance", label: "Wallet balance", align: "right" },
@@ -225,7 +171,7 @@ function BalancesView({ params, update, currencies }: ViewProps) {
           {filtered && <AdminButton variant="ghost" size="sm" onClick={clear}>Clear</AdminButton>}
         </div>
         <div className="w-full lg:w-72">
-          <SearchInput value={q} onChange={(v) => update({ q: v, page: 1 })} placeholder="Search agency, code, email…" inputClassName={searchClass} />
+          <SearchInput value={q} onChange={(v) => update({ q: v, page: 1 })} placeholder="Search agency, code, email…" inputClassName={SEARCH_CLASS} />
         </div>
       </div>
 
@@ -277,9 +223,10 @@ function BalancesView({ params, update, currencies }: ViewProps) {
                           <p className={cn("font-medium tabular-nums", short ? "text-amber-700" : "text-slate-700")}>{formatMoney(w.amountDue, w.currency)}</p>
                           <p className="mt-0.5 text-xs text-slate-500">{w.dueBookings} {w.dueBookings === 1 ? "booking" : "bookings"}{short && " · short"}</p>
                         </>
-                      ) : (
+                      ) : w.otherDues.length === 0 ? (
                         <span className="text-slate-400">—</span>
-                      )}
+                      ) : null}
+                      {w.otherDues.map((o) => <p key={o.currency} className="mt-0.5 text-xs tabular-nums text-amber-700">{formatMoney(o.amount, o.currency)} · {o.count} in {o.currency}</p>)}
                     </td>
                     <td className="px-4 py-3">
                       {w.lastEntry ? (
@@ -317,7 +264,7 @@ function BalancesView({ params, update, currencies }: ViewProps) {
 
 // ── Transactions ─────────────────────────────────────────────────────────────
 
-const LEDGER_COLUMNS: Column[] = [
+const LEDGER_COLUMNS: TableColumn[] = [
   { key: "agency", label: "Agency", className: "min-w-[240px]" },
   { key: "type", label: "Type" },
   { key: "description", label: "Description", className: "min-w-[220px]" },
@@ -359,7 +306,7 @@ function TransactionsView({ params, update, currencies }: ViewProps) {
           {filtered && <AdminButton variant="ghost" size="sm" onClick={clear}>Clear</AdminButton>}
         </div>
         <div className="w-full lg:w-72">
-          <SearchInput value={q} onChange={(v) => update({ q: v, page: 1 })} placeholder="Search agency or description…" inputClassName={searchClass} />
+          <SearchInput value={q} onChange={(v) => update({ q: v, page: 1 })} placeholder="Search agency or description…" inputClassName={SEARCH_CLASS} />
         </div>
       </div>
 

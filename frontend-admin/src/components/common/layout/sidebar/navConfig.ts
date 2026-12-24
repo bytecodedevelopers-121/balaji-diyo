@@ -32,7 +32,7 @@ export interface NavItem {
   label: string;
   path: string;
   icon: LucideIcon;
-  /** Permission required to see this item. Omit (or null) to show to all authenticated users — superAdmin always bypasses this check. */
+  /** Permission required to see this item. Omit (or null) to show to all authenticated users — superAdmin always bypasses this check. "any-child" shows a group to anyone who can see at least one of its children. */
   permission?: string | null;
   /** Groups the item under a labeled section in the sidebar. Defaults to "main". */
   section?: NavSection;
@@ -242,22 +242,22 @@ export const NAV_ITEMS: NavItem[] = [
     section: "system",
   },
   {
-    label: "B2B Partners",
+    label: "B2B",
     path: PATHS.B2B_PARTNERS,
     icon: Handshake,
-    permission: "read:b2b_partner",
+    // Each role sees its own part of B2B, so the group shows whenever any of its pages does.
+    permission: "any-child",
     section: "main",
     children: [
-      {
-        label: "Partners",
-        path: PATHS.B2B_PARTNERS,
-        permission: "read:b2b_partner",
-      },
-      {
-        label: "Wallets",
-        path: PATHS.B2B_WALLETS,
-        permission: "read:b2b_finance",
-      },
+      { label: "Overview", path: PATHS.B2B_OVERVIEW, permission: "read:b2b_finance" },
+      { label: "Partners", path: PATHS.B2B_PARTNERS, permission: "read:b2b_partner" },
+      { label: "Bookings", path: PATHS.B2B_BOOKINGS, permission: "read:b2b_booking" },
+      { label: "Departures", path: PATHS.B2B_DEPARTURES, permission: "read:b2b_booking" },
+      // Allotments (PATHS.B2B_ALLOTMENTS) is left out on purpose: no agency is promised seats yet. The page still works by URL.
+      { label: "Wallets", path: PATHS.B2B_WALLETS, permission: "read:b2b_finance" },
+      { label: "Payment receipts", path: PATHS.B2B_PAYMENT_PROOFS, permission: "read:b2b_finance" },
+      { label: "Settlements", path: PATHS.B2B_SETTLEMENTS, permission: "read:b2b_finance" },
+      { label: "Audit log", path: PATHS.B2B_AUDIT_LOG, permission: "read:activity-log" },
     ],
   },
   {

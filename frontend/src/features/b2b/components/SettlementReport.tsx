@@ -24,7 +24,7 @@ export function SettlementReport({ s }: { s: SettlementSummary }) {
         <table className="w-full text-left text-sm">
           <thead><tr className="text-xs uppercase tracking-wide text-neutral-500"><th className="py-2">Status</th><th>Count</th><th>Net payable</th></tr></thead>
           <tbody className="divide-y divide-neutral-100">
-            {["CONFIRMED", "AMENDMENT_REQUESTED", "PENDING_APPROVAL", "CANCELLED"].map((k) => { const r = s.bookings.byStatus[k]; return <tr key={k}><td className="py-2">{pretty(k)}</td><td>{r?.count ?? 0}</td><td>{m(r?.netPayable ?? "0")}</td></tr>; })}
+            {["PENDING_APPROVAL", "CHANGES_REQUESTED", "CONFIRMED", "AMENDMENT_REQUESTED", "COMPLETED", "CANCELLED"].map((k) => { const r = s.bookings.byStatus[k]; return <tr key={k}><td className="py-2">{pretty(k)}</td><td>{r?.count ?? 0}</td><td>{m(r?.netPayable ?? "0")}</td></tr>; })}
           </tbody>
         </table>
       </Card>

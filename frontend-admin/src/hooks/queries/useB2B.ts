@@ -50,12 +50,8 @@ export const useCreatePartner = () => {
   return useSafeMutation({ mutationFn: b2bAdminService.createPartner, onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.b2b.all }) });
 };
 
-// Read-only view of an agency's wallet and ledger (balance changes are made in the B2B portal).
 export const usePartnerWallet = (partnerId: string) =>
   useQuery({ queryKey: queryKeys.b2b.partnerWallet(partnerId), queryFn: () => b2bPartnerFinanceService.wallet(partnerId), enabled: !!partnerId });
-
-export const usePartnerLedger = (partnerId: string, params?: { page?: number; perPage?: number }) =>
-  useQuery({ queryKey: queryKeys.b2b.partnerLedger(partnerId, params), queryFn: () => b2bPartnerFinanceService.ledger(partnerId, params), enabled: !!partnerId });
 
 // Wallet console across all agencies (read-only).
 export const useAdminWallets = (params?: WalletListParams, enabled = true) =>

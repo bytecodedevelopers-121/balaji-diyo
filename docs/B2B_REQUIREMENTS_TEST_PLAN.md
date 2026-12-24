@@ -22,7 +22,7 @@ Create two staff users in the admin app (**Users**): one with role **B2B Finance
 | # | Test | Expected | Pass |
 |---|---|---|---|
 | 2.1 | Sign in as Super Admin; open every **B2B Partners** screen | Everything is visible and editable | ☐ |
-| 2.2 | Sign in as the **B2B Finance** user | Can see partners, bookings, Payment verification, Settlements, Overview; can approve a payment proof. Cannot approve/reject bookings or edit allotments | ☐ |
+| 2.2 | Sign in as the **B2B Finance** user | Can see partners, bookings, Payment receipts, Settlements, Overview; can approve a payment proof. Cannot approve/reject bookings or edit allotments | ☐ |
 | 2.3 | Sign in as the **B2B Operations** user | Can approve/reject/request changes on bookings, view travellers, manage allotments and SLA tickets, download manifests. Cannot verify payments or record settlements | ☐ |
 | 2.4 | Sign in to the portal as `admin@everest-new.example` (pending KYC) | Only the dashboard with a *Pending KYC* banner; no Catalog, Bookings or Wallet | ☐ |
 | 2.5 | As `admin@himalaya-travels.example`, open a booking URL that belongs to Summit Credit (copy its id from the staff app) | Not found (404); no data from the other agency | ☐ |
@@ -93,7 +93,7 @@ Create two staff users in the admin app (**Users**): one with role **B2B Finance
 | 6.11 | Booking record fields | Reference, partner, package, departure date, passengers, booking date, partner price, payment summary, status | ☐ |
 | 6.12 | **Request amendment**; staff approves | Price difference charged/refunded; status back to Confirmed | ☐ |
 | 6.13 | **Cancel booking** | Cancelled; refund per the cancellation schedule goes to the wallet | ☐ |
-| 6.14 | Staff → **Departures & manifests** → download manifest CSV | Passenger list per departure | ☐ |
+| 6.14 | Staff → **Departures** → **Manifest** | Passenger list per departure | ☐ |
 
 ## §7 Payments: manual bank transfer, tracking, controls (Guide §3F, §3J)
 
@@ -101,7 +101,7 @@ Create two staff users in the admin app (**Users**): one with role **B2B Finance
 |---|---|---|---|
 | 7.1 | Checkout with **Pay by transfer** | Booking *Awaiting advance*, payment *Unpaid*; required advance shown | ☐ |
 | 7.2 | Booking → **I paid by transfer**: amount, reference, receipt image | Proof listed as *Awaiting verification*; balance unchanged | ☐ |
-| 7.3 | Staff → **Payment verification** → Approve | Payment applied; booking Confirmed once advance is covered; payment *Partly paid* | ☐ |
+| 7.3 | Staff → **Payment receipts** → Review → Approve | Payment applied; booking Confirmed once advance is covered; payment *Partly paid* | ☐ |
 | 7.4 | Submit a second proof; staff **Reject** with reason | Partner sees *Rejected* and the reason; balance unchanged | ☐ |
 | 7.5 | Submit the same method + reference twice | Second one refused (duplicate) | ☐ |
 | 7.6 | Payment detail | Amount, date, method, reference, status for each payment | ☐ |
@@ -134,11 +134,11 @@ Status mapping: document *Inquiry / Pending* = **Pending approval**, *Processing
 
 | # | Test | Expected | Pass |
 |---|---|---|---|
-| 10.1 | **B2B Partners → Overview** | Partner counts, bookings, collected, receivable, overdue, awaiting verification, top agencies, departure fill | ☐ |
+| 10.1 | **B2B → Overview** | Partner counts, bookings, collected, receivable, overdue, awaiting verification, top agencies, departure fill | ☐ |
 | 10.2 | **Bookings → All bookings** filters: agency, package, **departure**, payment status, status, created from/to | List narrows correctly for each; Departure is disabled until a package is picked | ☐ |
 | 10.3 | **Bookings → Export CSV** | CSV downloads with the filtered rows | ☐ |
-| 10.4 | **Departures & manifests** | Upcoming departures with passenger counts; manifest CSV | ☐ |
-| 10.5 | Booking **View → Print invoice** / receipt | Print view opens | ☐ |
+| 10.4 | **Departures** | Upcoming departures with passenger counts; manifest CSV | ☐ |
+| 10.5 | Booking page → **Print** | Print view opens | ☐ |
 
 ## §11 Data and audit
 

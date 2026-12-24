@@ -286,10 +286,11 @@ export class B2BFinanceRepository {
     return this.prisma.customBooking.findUnique({ where: { id }, include: customBookingInclude });
   }
 
-  async listAdminBookings(where: Prisma.BookingWhereInput, skip: number, take: number) {
+  /** Newest first, or by travel date when the reader is chasing what is owed. */
+  async listAdminBookings(where: Prisma.BookingWhereInput, skip: number, take: number, byTravelDate = false) {
     const filter: Prisma.BookingWhereInput = { channel: 'B2B', ...where };
     const [items, total] = await Promise.all([
-      this.prisma.booking.findMany({ where: filter, include: { ...bookingInclude, b2bPartner: { select: { id: true, partnerCode: true, legalName: true } } }, orderBy: { createdAt: 'desc' }, skip, take }),
+      this.prisma.booking.findMany({ where: filter, include: { ...bookingInclude, b2bPartner: { select: { id: true, partnerCode: true, legalName: true } } }, orderBy: byTravelDate ? [{ startDate: 'asc' }, { createdAt: 'asc' }] : { createdAt: 'desc' }, skip, take }),
       this.prisma.booking.count({ where: filter }),
     ]);
     return { items, total };

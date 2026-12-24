@@ -93,9 +93,6 @@ export const portal = {
   logout: async () => { await request("/b2b/api/auth/logout", { method: "POST" }).catch(() => undefined); },
 };
 
-/** Internal-staff operations: `staff.get("bookings")` → GET /api/admin/b2b/bookings; `lookup/packages|departures` are read-only lookups. */
-export const staff = makeClient("/b2b/api/staff");
-
 /** The signed-in user's own profile and password, through `/b2b/api/account/*`. */
 export const account = {
   get: async <T>(path: string): Promise<T> => (await parse<T>(await request(`/b2b/api/account/${path}`))).data,

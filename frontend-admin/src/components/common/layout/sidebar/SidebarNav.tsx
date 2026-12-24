@@ -19,15 +19,17 @@ const SECTION_LABELS: Record<NavSection, string> = {
  */
 export function SidebarNav({ collapsed }: SidebarNavProps) {
   const isSuperAdmin = useAuthStore((s) => s.user?.isSuperAdmin ?? false);
-  const permissions = useAuthStore((s) => s.user?.permissions ?? []);
+  const permissions = useAuthStore((s) => s.user?.permissions);
 
   const hasPermission = (permission?: string | null) => {
     if (isSuperAdmin) return true;
     if (!permission) return true;
-    return permissions.includes(permission);
+    return permissions?.includes(permission) ?? false;
   };
 
-  const visibleItems = NAV_ITEMS.filter((item) => hasPermission(item.permission)).map((item) => {
+  const visibleItems = NAV_ITEMS.filter((item) =>
+    item.permission === "any-child" ? item.children?.some((child) => hasPermission(child.permission)) : hasPermission(item.permission),
+  ).map((item) => {
     if (!item.children) return item;
     return {
       ...item,

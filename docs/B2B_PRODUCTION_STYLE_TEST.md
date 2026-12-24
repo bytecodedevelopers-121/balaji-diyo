@@ -43,7 +43,7 @@ Create the real trips. The document centres on **Muktinath Darshan** and **Kaila
   - **one about 10 days away.** It is inside the balance window, so the whole price is due as advance and the trip completes soon.
   - **one about 60 days away**, for advance plus balance payments.
   - **one small departure** (e.g. 3 seats), for the sold-out case.
-- [ ] **B2B Partners → Departures**: set seat capacity on those departures.
+- [ ] **B2B → Departures**: set seat capacity on those departures.
 - [ ] Public site: open both packages signed out. You should see the public price, itinerary and dates, and **no partner price** (§3, §2).
 
 ## Phase 3: Agencies come on board (§4.1)
@@ -96,7 +96,7 @@ Reproduce the document's example on the Kailash group booking, using real transf
 
 - [ ] Agency A's finance manager → booking → **I paid by transfer**: first payment, a reference and a screenshot of the voucher.
 - [ ] The booking still shows the old balance with *Awaiting verification*.
-- [ ] Finance staff → **Payment verification** → open the receipt → **Approve**. Paid and remaining amounts update, the booking is *Confirmed* (once the advance is covered) and payment is *Partly paid*.
+- [ ] Finance staff → **Payment receipts** → open the receipt → **Approve**. Paid and remaining amounts update, the booking is *Confirmed* (once the advance is covered) and payment is *Partly paid*.
 - [ ] Second payment → Finance staff **Reject** it with a reason → the agency sees the reason and the balance is unchanged. Resubmit correctly → approve.
 - [ ] Submit the same reference again → refused as a duplicate.
 - [ ] Pay the rest → payment is *Paid* and the travel voucher appears.
@@ -108,7 +108,7 @@ Reproduce the document's example on the Kailash group booking, using real transf
 
 - [ ] **Overview**: partner counts, bookings, collected, receivable, awaiting verification and departure fill, all matching what you did above.
 - [ ] **Bookings → All**: filter by agency, package, **departure**, payment status and date range. Each filter matches your bookings.
-- [ ] **Export CSV** and **Departures & manifests → Manifest CSV**: open them and check the pilgrims and amounts.
+- [ ] **Export CSV** and **Departures → Manifest**: open them and check the pilgrims and amounts.
 - [ ] **Settlements**: reconcile Agency B and record its repayment.
 
 ## Phase 9: Things that need time to pass

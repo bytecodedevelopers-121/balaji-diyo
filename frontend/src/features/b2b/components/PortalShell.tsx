@@ -5,41 +5,19 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import {
-  BookOpenText, BarChart3, Building2, CalendarClock, Contact, ChevronDown, History, Layers, Plane, BadgeCheck, HandCoins, LayoutDashboard, LogOut, Menu, PanelLeftClose, PanelLeftOpen, ReceiptText, ShieldCheck, UserRound, Users, Wallet, Package, type LucideIcon,
+  BookOpenText, Building2, Contact, ChevronDown, History, LayoutDashboard, LogOut, Menu, PanelLeftClose, PanelLeftOpen, ReceiptText, ShieldCheck, UserRound, Users, Wallet, Package, type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { portal } from "../lib/api";
-import { SessionProvider, isStaffUser, userCan, usePortalUser } from "./session";
+import { SessionProvider, userCan, usePortalUser } from "./session";
 
 interface NavItem { href: string; label: string; icon: LucideIcon; needsActive?: boolean; /** Permission needed to see the item. */ perm?: string }
-interface NavGroup { title?: string; audience?: "partner" | "staff"; items: NavItem[] }
+interface NavGroup { title?: string; items: NavItem[] }
 
 const NAV: NavGroup[] = [
-  { audience: "partner", items: [{ href: "/b2b", label: "Dashboard", icon: LayoutDashboard }] },
-  {
-    title: "Operations",
-    audience: "staff",
-    items: [
-      { href: "/b2b/ops/overview", label: "Overview", icon: BarChart3, perm: "read:b2b_finance" },
-      { href: "/b2b/ops/booking-dashboard", label: "Booking dashboard", icon: CalendarClock, perm: "read:b2b_booking" },
-      { href: "/b2b/ops/bookings", label: "Bookings", icon: BookOpenText, perm: "read:b2b_booking" },
-      { href: "/b2b/ops/departures", label: "Departures", icon: Plane, perm: "read:b2b_booking" },
-      { href: "/b2b/ops/allotments", label: "Allotments", icon: Layers, perm: "read:b2b_allotment" },
-    ],
-  },
-  {
-    title: "Finance",
-    audience: "staff",
-    items: [
-      { href: "/b2b/ops/wallets", label: "Wallets", icon: Wallet, perm: "read:b2b_finance" },
-      { href: "/b2b/ops/payment-proofs", label: "Payment proofs", icon: BadgeCheck, perm: "read:b2b_finance" },
-      { href: "/b2b/ops/settlements", label: "Settlements", icon: HandCoins, perm: "read:b2b_finance" },
-      { href: "/b2b/ops/audit-log", label: "Audit log", icon: History, perm: "read:activity-log" },
-    ],
-  },
+  { items: [{ href: "/b2b", label: "Dashboard", icon: LayoutDashboard }] },
   {
     title: "Sales",
-    audience: "partner",
     items: [
       { href: "/b2b/packages", label: "Packages", icon: Package, needsActive: true },
       { href: "/b2b/bookings", label: "Bookings", icon: BookOpenText, needsActive: true },
@@ -48,7 +26,6 @@ const NAV: NavGroup[] = [
   },
   {
     title: "Money",
-    audience: "partner",
     items: [
       { href: "/b2b/wallet", label: "Wallet", icon: Wallet, needsActive: true },
       { href: "/b2b/settlements", label: "Settlements", icon: ReceiptText, needsActive: true, perm: "read:portal_finance" },
@@ -56,7 +33,6 @@ const NAV: NavGroup[] = [
   },
   {
     title: "Account",
-    audience: "partner",
     items: [
       { href: "/b2b/team", label: "Users", icon: Users, needsActive: true, perm: "read:portal_team" },
       { href: "/b2b/roles", label: "Roles", icon: ShieldCheck, needsActive: true, perm: "read:portal_team" },
@@ -82,10 +58,9 @@ function Sidebar({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: (
   const pathname = usePathname();
   const active = user.b2bPartnerStatus === "ACTIVE";
   const isCurrent = (href: string) => (href === "/b2b" ? pathname === "/b2b" : pathname.startsWith(href));
-  const staffUser = isStaffUser(user);
-  const groups = NAV.filter((g) => !g.audience || (g.audience === "staff") === staffUser).map((g) => ({
+  const groups = NAV.map((g) => ({
     ...g,
-    items: g.items.filter((n) => (staffUser || !n.needsActive || active) && (!n.perm || userCan(user, n.perm))),
+    items: g.items.filter((n) => (!n.needsActive || active) && (!n.perm || userCan(user, n.perm))),
   })).filter((g) => g.items.length > 0);
 
   return (
@@ -176,7 +151,7 @@ function UserMenu() {
     return () => { document.removeEventListener("mousedown", onDown); document.removeEventListener("keydown", onKey); };
   }, [open]);
 
-  const role = !user.b2bPartnerId ? "Staff" : user.b2bRole ? user.b2bRole.replace(/_/g, " ").toLowerCase().replace(/^\w/, (c) => c.toUpperCase()) : "";
+  const role = user.b2bRole ? user.b2bRole.replace(/_/g, " ").toLowerCase().replace(/^\w/, (c) => c.toUpperCase()) : "";
   return (
     <div ref={ref} className="relative">
       <button
@@ -219,8 +194,6 @@ function Shell({ children }: { children: ReactNode }) {
   // Icon-only mode is a desktop preference; the mobile drawer always shows labels.
   const isDesktop = useSyncExternalStore(subscribeDesktop, () => window.matchMedia(DESKTOP).matches, () => true);
   const collapsed = collapsedPref && isDesktop;
-  // Staff operations screens are data-dense tables: let them use the full width.
-  const wideContent = usePathname().startsWith("/b2b/ops");
 
   const toggleCollapsed = () => {
     const next = !collapsedPref;
@@ -282,7 +255,7 @@ function Shell({ children }: { children: ReactNode }) {
           <div className="ml-auto"><UserMenu /></div>
         </header>
         <main id="portal-main" data-lenis-prevent tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto outline-none print:overflow-visible">
-          <div className={cn("w-full px-4 py-6 lg:px-8 print:max-w-none print:p-0", wideContent ? "max-w-none xl:px-10" : "max-w-[1600px]")}>{children}</div>
+          <div className="w-full max-w-[1600px] px-4 py-6 lg:px-8 print:max-w-none print:p-0">{children}</div>
         </main>
         {/* Forms that used to be popups render here as a page over the content area. */}
         <div id="portal-page-slot" data-lenis-prevent className="absolute inset-x-0 bottom-0 top-16 z-10 overflow-y-auto bg-white empty:hidden" />

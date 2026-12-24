@@ -134,6 +134,10 @@ export type PaymentStatus = "UNPAID" | "PARTIALLY_PAID" | "PAID" | "PARTIALLY_RE
 export type FundingMethod = "WALLET" | "TRANSFER";
 export type LedgerEntryType = "WALLET_TOPUP" | "BOOKING_DEBIT" | "REFUND_CREDIT" | "COMMISSION_CREDIT" | "ADJUSTMENT";
 
+/** An amount in one currency. Amounts in different currencies are listed side by side, never added up. */
+export interface CurrencyAmount { currency: string; amount: string }
+export interface CurrencyDue extends CurrencyAmount { count: number }
+
 export interface LedgerEntry {
   id: string;
   direction: "DEBIT" | "CREDIT";
@@ -145,6 +149,8 @@ export interface LedgerEntry {
   referenceId: string | null;
   description: string | null;
   createdAt: string;
+  /** The booking this movement paid or refunded (agency ledger only). */
+  booking?: { id: string; reference: string } | null;
 }
 
 /** One agency's wallet in the cross-agency console (GET /admin/b2b/wallets). */
@@ -159,6 +165,8 @@ export interface AdminWalletRow {
   walletBalance: string;
   amountDue: string;
   dueBookings: number;
+  /** Unpaid bookings in a currency other than the wallet's. */
+  otherDues: CurrencyDue[];
   lastEntry: { createdAt: string; entryType: LedgerEntryType; direction: "DEBIT" | "CREDIT"; amount: string; currency: string } | null;
 }
 
@@ -189,6 +197,9 @@ export interface AdminLedgerEntry extends LedgerEntry {
 export interface WalletSummary {
   currency: string;
   walletBalance: string;
+  amountDue: string;
+  dueBookings: number;
+  otherDues: CurrencyDue[];
 }
 
 export interface BookingTraveller {
@@ -248,6 +259,8 @@ export interface BookingAmendment {
 export interface BookingSettlement {
   wallet: string;
   walletPaid: string;
+  /** Paid by verified transfers, outside the wallet. */
+  manual?: string;
   refunded: string;
 }
 
@@ -270,6 +283,9 @@ export interface B2BBooking {
   email: string;
   paymentOptions: string;
   totalPrice: string;
+  /** Null on very old bookings, which were all in USD. */
+  currency: string | null;
+  pickupDetails?: string | null;
   agentMarkup: string | null;
   commissionAmount: string | null;
   netPayable: string | null;
@@ -305,6 +321,8 @@ export interface B2BCustomBooking {
   numberOfTraveller: number;
   specialRequirement: string | null;
   netPayable: string | null;
+  /** Custom requests are priced in the agency's settlement currency. */
+  currency: string;
   fundingMethod: string | null;
   travellers: BookingTraveller[];
   createdAt: string;
@@ -462,14 +480,15 @@ export interface BookingProofLite {
 export interface ReportOverview {
   period: { from: string; to: string };
   partners: Partial<Record<B2BPartnerStatus, number>>;
-  bookings: { status: BookingStatus | null; count: number; travellers: number; netPayable: string }[];
-  money: { collected: string; receivable: string; awaitingVerification: { count: number; amount: string } };
-  topPartners: { partnerId: string | null; legalName: string; partnerCode: string; bookings: number; travellers: number; netPayable: string; paid: string; outstanding: string }[];
+  bookings: { status: BookingStatus | null; count: number; travellers: number; netPayable: CurrencyAmount[] }[];
+  money: { collected: CurrencyAmount[]; receivable: CurrencyAmount[]; awaitingVerification: { count: number; amount: CurrencyAmount[] } };
+  topPartners: { partnerId: string | null; legalName: string; partnerCode: string; currency: string; bookings: number; travellers: number; netPayable: string; paid: string; outstanding: string }[];
   departureFill: { id: string; packageTitle: string; departureDate: string; totalSeats: number | null; booked: number }[];
 }
 
 export interface DepartureReportRow {
   id: string;
+  packageId: string;
   packageTitle: string;
   departureDate: string;
   totalSeats: number | null;
@@ -477,5 +496,47 @@ export interface DepartureReportRow {
   b2bBookings: number;
   pilgrims: number;
   pilgrimsReady: number;
-  outstanding: string;
+  outstanding: CurrencyAmount[];
+}
+
+interface DueSplit { amount: string; count: number; other: CurrencyDue[] }
+
+/** GET /admin/b2b/partners/:id/summary. A section the viewer has no permission for is null, never zero. */
+export interface PartnerSummary {
+  currency: string;
+  finance: null | {
+    walletBalance: string;
+    due: DueSplit;
+    overdue: DueSplit;
+    proofsPending: { count: number; amount: CurrencyAmount[] };
+  };
+  bookings: null | {
+    awaitingApproval: number;
+    amendmentRequests: number;
+    nextDeparture: null | { kind: "BOOKING" | "CUSTOM"; reference: string; id: string; startDate: string; travellers: number; packageTitle: string | null };
+  };
+}
+
+// ── Travel board (agencies by nearest travel date) ──
+export interface TravelBoardAgency {
+  id: string; partnerCode: string; legalName: string; tradeName: string | null; country: string; city: string | null;
+  nextTravelDate: string; bookingCount: number; travellerCount: number;
+}
+export interface TravelBoardBooking {
+  kind: "BOOKING" | "CUSTOM"; id: string; reference: string; startDate: string; endDate: string | null; pax: number; status: BookingStatus;
+  netPayable: string | null; currency: string; leadClient: string | null;
+  package: { id: string; title: string; destination: { id: string; title: string } } | null;
+}
+
+// ── Audit log ──
+export interface B2BAuditEntry {
+  id: string;
+  createdAt: string;
+  loggerType: string;
+  loggerId: string;
+  actionKey: string | null;
+  actionTitle: string | null;
+  partnerId: string | null;
+  ipAddress: string | null;
+  actor: { id: string; name: string | null; email: string } | null;
 }

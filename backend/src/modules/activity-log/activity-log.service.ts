@@ -41,7 +41,8 @@ export class ActivityLogService {
       ...(dto.loggerType ? { loggerType: dto.loggerType } : {}),
       ...(dto.loggerId ? { loggerId: dto.loggerId } : {}),
       ...(dto.actionCategory ? { actionCategory: dto.actionCategory } : {}),
-      ...(dto.partnerId ? { partnerId: dto.partnerId } : {}),
+      // Older booking and allotment entries hold the record's id in partnerId; their data names the agency.
+      ...(dto.partnerId ? { OR: [{ partnerId: dto.partnerId }, { actionData: { path: ['partnerId'], equals: dto.partnerId } }] } : {}),
       ...(dto.action ? { actionKey: { startsWith: dto.action } } : {}),
       ...(dto.from || dto.to
         ? { createdAt: { ...(dto.from ? { gte: new Date(`${dto.from}T00:00:00.000Z`) } : {}), ...(dto.to ? { lte: new Date(`${dto.to}T23:59:59.999Z`) } : {}) } }

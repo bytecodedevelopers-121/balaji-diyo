@@ -66,6 +66,8 @@ fill in real production values). **Never commit any of these.**
 - `frontend/.env.production` — `NEXT_PUBLIC_SITE_URL=https://boundlessadventure.com`,
   `NEXT_PUBLIC_API_URL=https://api.boundlessadventure.com/api`,
   `API_URL=https://api.boundlessadventure.com/api`,
+  `ADMIN_URL=https://admin.boundlessadventure.com` (old staff links under `/b2b/ops`
+  redirect there; read at build time, so rebuild after changing it),
   `NEXT_PUBLIC_APP_ENV=production`, real Turnstile site key, and
   `REVALIDATION_SECRET` matching the backend's.
 - `frontend-admin/.env.production` — just `VITE_API_URL=https://api.boundlessadventure.com/api`.

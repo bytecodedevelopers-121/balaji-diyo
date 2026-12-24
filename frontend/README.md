@@ -101,6 +101,7 @@ See `.env.example` for the full list with inline documentation. Summary:
 | `NEXT_PUBLIC_API_URL`    | Public       | Rare direct Client Component → API calls only                    |
 | `NEXT_PUBLIC_APP_ENV`    | Public       | `development \| preview \| staging \| production` — drives robots/sitemap/canonical |
 | `API_URL`                | Server-only  | Preferred base URL for Server Component / Route Handler fetches  |
+| `ADMIN_URL`              | Build time   | Origin of the staff admin app; old `/b2b/ops/*` links redirect there |
 | `REVALIDATION_SECRET`    | Server-only  | For the future cache-revalidation webhook (`app/api/revalidate`) |
 
 `API_URL` vs `NEXT_PUBLIC_API_URL`: prefer `API_URL` for all Server Component/Route

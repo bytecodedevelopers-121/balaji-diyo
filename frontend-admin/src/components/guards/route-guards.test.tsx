@@ -5,6 +5,7 @@ import { PrivateRoute } from "./PrivateRoute";
 import { PermissionRoute } from "./PermissionRoute";
 import { PublicRoute } from "./PublicRoute";
 import { useAuthStore } from "@/store/auth.store";
+import { PATHS } from "@/constants/PATHS";
 
 const initialState = useAuthStore.getInitialState();
 
@@ -21,6 +22,7 @@ function renderRoutes(initialPath: string) {
         element: <PrivateRoute />,
         children: [
           { path: "/dashboard", element: <div>Dashboard screen</div> },
+          { path: PATHS.PACKAGES, element: <div>Packages screen</div> },
           {
             element: <PermissionRoute permission="read:payment" />,
             children: [{ path: "/payments", element: <div>Payments screen</div> }],
@@ -48,8 +50,8 @@ describe("route guards", () => {
     useAuthStore.setState({ isLoading: false, isAuthenticated: true });
     const router = renderRoutes("/login");
 
-    expect(await screen.findByText("Dashboard screen")).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe("/dashboard");
+    expect(await screen.findByText("Packages screen")).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(PATHS.PACKAGES);
   });
 
   it("blocks users who lack a required permission", async () => {

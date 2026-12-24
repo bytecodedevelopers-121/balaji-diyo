@@ -2120,6 +2120,7 @@ export class B2BBookingService {
       where,
       pagination.skip,
       pagination.take,
+      dto.due === true,
     );
     return PaginationDto.create({
       items: items.map((b) => ({

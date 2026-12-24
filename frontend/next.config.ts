@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import { legacyRedirects } from "./src/config/legacy-routes";
+import { staffPortalRedirects } from "./src/config/staff-portal-routes";
 import { toNextRedirects } from "./src/lib/seo/redirects";
 
 // This app's own Express API serves uploaded media absolutely (see
@@ -36,6 +37,7 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       ...toNextRedirects(legacyRedirects),
+      ...toNextRedirects(staffPortalRedirects(process.env.ADMIN_URL)),
     ];
   },
 

@@ -5,7 +5,14 @@ import { Alert } from "@/components/ui/Alert";
 import { Avatar } from "@/components/ui/Avatar";
 import { Textarea } from "@/components/ui/Textarea";
 import { PageModal as Modal } from "@/components/ui/PageModal";
-import { PartnerFinancePanel } from "@/components/b2b/PartnerFinancePanel";
+import { AuditLogPanel } from "@/components/b2b/AuditLogPanel";
+import { BookingsWorkspace } from "@/components/b2b/BookingsWorkspace";
+import { PartnerDueTab } from "@/components/b2b/PartnerDueTab";
+import { PartnerMoneyStrip } from "@/components/b2b/PartnerMoneyStrip";
+import { PartnerAttention, PartnerRecentActivity } from "@/components/b2b/PartnerOverviewCards";
+import { PartnerWalletTab } from "@/components/b2b/PartnerWalletTab";
+import { PaymentProofsPanel } from "@/components/b2b/PaymentProofsPanel";
+import { StatementPanel } from "@/components/b2b/StatementPanel";
 import { PartnerContactsCard } from "@/components/b2b/PartnerContactsCard";
 import { PartnerPackagePrices } from "@/components/b2b/PartnerPackagePrices";
 import { KycEditDialog, KycUploadForm } from "@/components/b2b/PartnerKycTools";
@@ -14,7 +21,7 @@ import { PartnerDetailsDialog, PartnerUserDialog } from "@/components/b2b/Partne
 import { AdminButton, AdminCanvas, AdminCard, Pill, SectionTitle, UnderlineTabs, type PillTone, type UnderlineTab } from "@/components/b2b/admin-kit";
 import { TH_CLASS } from "@/components/b2b/admin-kit-styles";
 import { AgencyMark, CopyField, PartnerStatusBadge } from "@/components/b2b/b2b-ui";
-import { ROLE_LABELS, docTypeLabel, formatMoney } from "@/components/b2b/b2b-helpers";
+import { ROLE_LABELS, docTypeLabel } from "@/components/b2b/b2b-helpers";
 import { useAdminPartner, useIssuePasswordReset, usePartnerDecision, useReviewKycDocument } from "@/hooks/queries/useB2B";
 import { usePermission } from "@/hooks/usePermission";
 import { openKycFile } from "@/services/b2b.service";
@@ -27,7 +34,7 @@ import { COMPANY_INFO } from "@/constants";
 import type { AdminPartnerDetail, KycDocument, TeamUser } from "@/types/b2b";
 
 type Dialog = { kind: "reject-doc"; doc: KycDocument } | { kind: "suspend" } | { kind: "reactivate" } | null;
-type TabKey = "overview" | "kyc" | "users" | "pricing" | "finance";
+type TabKey = "overview" | "bookings" | "due" | "finance" | "payments" | "statement" | "pricing" | "kyc" | "users" | "activity";
 
 const DIALOG_COPY = {
   "reject-doc": { title: "Reject document", body: "The agency sees this note and can upload a replacement.", label: "Reason", cta: "Reject document", tone: "danger" },
@@ -104,6 +111,9 @@ export default function B2BPartnerDetailPage() {
   const { id = "" } = useParams();
   const [params, setParams] = useSearchParams();
   const canUpdate = usePermission("update:b2b_partner");
+  const canSeeBookings = usePermission("read:b2b_booking");
+  const canSeeFinance = usePermission("read:b2b_finance");
+  const canSeeActivity = usePermission("read:activity-log");
   const { data, isLoading, isError, error } = useAdminPartner(id);
   const review = useReviewKycDocument(id);
   const decide = usePartnerDecision(id);
@@ -131,17 +141,25 @@ export default function B2BPartnerDetailPage() {
     </AdminCanvas>
   );
 
-  const showFinance = p.status === "ACTIVE" || p.status === "SUSPENDED";
+  // "finance" keeps its name in the URL: links to an agency's wallet already use it.
   const tabs: UnderlineTab<TabKey>[] = [
     { value: "overview", label: "Overview" },
+    ...(canSeeBookings ? [{ value: "bookings" as const, label: "Bookings" }] : []),
+    ...(canSeeFinance ? [
+      { value: "due" as const, label: "Amount due" },
+      { value: "finance" as const, label: "Wallet" },
+      { value: "payments" as const, label: "Payments" },
+      { value: "statement" as const, label: "Statement" },
+    ] : []),
+    { value: "pricing", label: "Pricing" },
     { value: "kyc", label: "Documents", count: p.kycDocuments.length },
     { value: "users", label: "Users", count: p.users.length },
-    { value: "pricing", label: "Pricing" },
-    ...(showFinance ? [{ value: "finance" as const, label: "Wallet" }] : []),
+    ...(canSeeActivity ? [{ value: "activity" as const, label: "Activity" }] : []),
   ];
   const rawTab = params.get("tab") as TabKey | null;
   const tab: TabKey = tabs.some((t) => t.value === rawTab) ? (rawTab as TabKey) : "overview";
-  const setTab = (t: string) => { const n = new URLSearchParams(params); if (t === "overview") n.delete("tab"); else n.set("tab", t); setParams(n, { replace: true }); };
+  // Each tab has its own filters in the URL, so switching starts the new one clean.
+  const setTab = (t: string) => setParams(t === "overview" ? {} : { tab: t }, { replace: true });
 
   const verifiedDocs = p.kycDocuments.filter((d) => d.isVerified).length;
   const pendingDocs = p.kycDocuments.filter((d) => !d.isVerified && !d.notes).length;
@@ -252,6 +270,8 @@ export default function B2BPartnerDetailPage() {
           </section>
         )}
 
+        <PartnerMoneyStrip partnerId={p.id} onOpen={setTab} />
+
         <div className="border-b border-slate-200">
           <UnderlineTabs label="Agency sections" tabs={tabs} value={tab} onChange={setTab} />
         </div>
@@ -259,6 +279,7 @@ export default function B2BPartnerDetailPage() {
         {tab === "overview" && (
           <div className="grid gap-6 lg:grid-cols-3">
             <div className="space-y-6 lg:col-span-2">
+              <PartnerAttention partnerId={p.id} pendingDocs={pendingDocs} onOpen={setTab} />
               <AdminCard className="p-6">
                 <SectionTitle title="Business details" action={canUpdate ? <AdminButton variant="secondary" size="sm" onClick={() => setEditDetails(true)}><Pencil className="h-4 w-4" />Edit</AdminButton> : undefined} />
                 <dl className="grid gap-5 sm:grid-cols-2">
@@ -270,6 +291,7 @@ export default function B2BPartnerDetailPage() {
                 </dl>
               </AdminCard>
               <PartnerContactsCard partnerId={p.id} contacts={p.contacts ?? []} canEdit={canUpdate} />
+              {canSeeActivity && <PartnerRecentActivity partnerId={p.id} onOpenAll={() => setTab("activity")} />}
             </div>
 
             <div className="space-y-6">
@@ -279,17 +301,14 @@ export default function B2BPartnerDetailPage() {
                   <Step done title="Account created" detail={formatDate(p.createdAt)} />
                   <Step done={p.status === "ACTIVE"} title="Active" detail={p.status === "ACTIVE" ? "Can book through the portal" : "Not booking yet"} />
                 </ol>
-                {pendingDocs > 0 && <AdminButton variant="secondary" size="sm" className="mt-4 w-full" onClick={() => setTab("kyc")}>Review {pendingDocs} pending document{pendingDocs === 1 ? "" : "s"}</AdminButton>}
               </AdminCard>
 
               <AdminCard className="p-6">
                 <SectionTitle title="Account" />
                 <dl className="divide-y divide-slate-100">
                   <Stat label="Settlement currency" value={canUpdate ? <span className="inline-flex items-center gap-2">{p.currency}<button type="button" onClick={() => setEditCurrency(true)} className="text-xs font-medium text-slate-500 underline-offset-2 hover:text-slate-900 hover:underline">Change</button></span> : p.currency} />
-                  <Stat label="Wallet balance" value={formatMoney(p.wallet.walletBalance, p.currency)} />
                   <Stat label="Portal users" value={`${activeUsers} active`} hint={p.users.length !== activeUsers ? `${p.users.length} total` : undefined} />
                 </dl>
-                {showFinance && <AdminButton variant="ghost" size="sm" className="mt-2 w-full" onClick={() => setTab("finance")}>View wallet &amp; ledger</AdminButton>}
               </AdminCard>
             </div>
           </div>
@@ -368,7 +387,12 @@ export default function B2BPartnerDetailPage() {
         )}
 
         {tab === "pricing" && <PartnerPackagePrices partnerId={p.id} currency={p.currency} />}
-        {tab === "finance" && showFinance && <PartnerFinancePanel partnerId={p.id} />}
+        {tab === "bookings" && <BookingsWorkspace partnerId={p.id} />}
+        {tab === "due" && <PartnerDueTab partnerId={p.id} />}
+        {tab === "finance" && <PartnerWalletTab partner={p} />}
+        {tab === "payments" && <PaymentProofsPanel partnerId={p.id} />}
+        {tab === "statement" && <StatementPanel partner={p} />}
+        {tab === "activity" && <AuditLogPanel partnerId={p.id} />}
       </div>
 
       {editDetails && <PartnerDetailsDialog partner={p} onClose={() => setEditDetails(false)} />}

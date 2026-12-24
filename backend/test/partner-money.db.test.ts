@@ -63,7 +63,7 @@ before(async () => {
 
   const staff: Record<string, string[]> = {
     finance: ['read:b2b_partner', 'read:b2b_finance', 'update:b2b_finance', 'update:b2b_partner'],
-    ops: ['read:b2b_partner', 'read:b2b_booking'],
+    ops: ['read:b2b_partner', 'read:b2b_booking', 'update:b2b_booking', 'read:activity-log'],
   };
   for (const [name, perms] of Object.entries(staff)) {
     const links = [];
@@ -213,4 +213,36 @@ test('overview receivables include completed trips that are still unpaid', opts,
   const p = await partner('INR');
   await booking(p.id, { currency: 'INR', netPayable: 700, b2bStatus: 'COMPLETED' });
   assert.equal((await total()) - was, 700);
+});
+
+test('unpaid bookings are listed by travel date, others newest first', opts, async () => {
+  const p = await partner();
+  const late = await booking(p.id, { startDate: days(40) });
+  const soon = await booking(p.id, { startDate: days(3) });
+  const middle = await booking(p.id, { startDate: days(20) });
+  const ids = async (q: string) => (await call('ops', 'GET', `/bookings?partnerId=${p.id}${q}`)).json.data.items.map((b: { id: string }) => b.id);
+  assert.deepEqual(await ids('&due=true'), [soon.id, middle.id, late.id]);
+  assert.deepEqual(await ids(''), [middle.id, soon.id, late.id]);
+});
+
+test('booking decisions appear in the agency audit log, including entries written before the fix', opts, async () => {
+  const p = await partner();
+  const other = await partner();
+  const b = await booking(p.id, { b2bStatus: 'PENDING_APPROVAL' });
+  assert.equal((await call('ops', 'POST', `/bookings/${b.id}/reject`, { reason: 'No seats left' })).status, 200);
+  await prisma.activityLog.create({ data: { loggerType: 'admin', loggerId: 'x', actionKey: 'booking.approved', partnerId: 'an-old-booking-id', actionData: { partnerId: p.id } } });
+  const keys = async (id: string) => (await call('ops', 'GET', `/audit-log?partnerId=${id}`)).json.data.items.map((e: { actionKey: string }) => e.actionKey).sort();
+  assert.deepEqual(await keys(p.id), ['booking.approved', 'booking.rejected']);
+  assert.deepEqual(await keys(other.id), []);
+});
+
+test('statement counts completed bookings and bookings sent back for changes', opts, async () => {
+  const p = await partner();
+  await booking(p.id, { b2bStatus: 'COMPLETED', netPayable: 80, commissionAmount: 20 });
+  await booking(p.id, { b2bStatus: 'CHANGES_REQUESTED' });
+  const s = (await call('finance', 'GET', `/settlements?partnerId=${p.id}`)).json.data;
+  assert.equal(s.bookings.byStatus.COMPLETED.count, 1);
+  assert.equal(s.bookings.totals.count, 2);
+  assert.equal(s.bookings.totals.netPayable, '80');
+  assert.equal(s.commission.earned, '20');
 });

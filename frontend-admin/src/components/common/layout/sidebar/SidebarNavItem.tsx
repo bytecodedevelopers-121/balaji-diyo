@@ -1,6 +1,6 @@
 // src/components/common/layout/Sidebar/SidebarNavItem.tsx
 import { useState } from "react";
-import { NavLink } from "react-router-dom";
+import { NavLink, matchPath, useLocation } from "react-router-dom";
 import { ChevronDown, type LucideIcon } from "lucide-react";
 import type { NavItem } from "./navConfig";
 
@@ -15,7 +15,11 @@ interface SidebarNavItemProps {
  * Highlights the active route via NavLink's isActive prop.
  */
 export function SidebarNavItem({ item, collapsed }: SidebarNavItemProps) {
-  const [subOpen, setSubOpen] = useState(false);
+  const { pathname } = useLocation();
+  // Open while it holds the current page, until the user opens or closes it.
+  const [toggled, setToggled] = useState<boolean | null>(null);
+  const holdsCurrentPage = item.children?.some((child) => matchPath({ path: child.path, end: child.end ?? false }, pathname)) ?? false;
+  const subOpen = toggled ?? holdsCurrentPage;
   const Icon: LucideIcon = item.icon;
   const hasChildren = item.children && item.children.length > 0;
 
@@ -30,7 +34,8 @@ export function SidebarNavItem({ item, collapsed }: SidebarNavItemProps) {
       <div className="space-y-0.5">
         <button
           type="button"
-          onClick={() => setSubOpen((o) => !o)}
+          onClick={() => setToggled(!subOpen)}
+          aria-expanded={collapsed ? undefined : subOpen}
           className={[baseItemClass, inactiveClass].join(" ")}
           title={collapsed ? item.label : undefined}
         >
