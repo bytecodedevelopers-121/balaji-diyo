@@ -1,12 +1,12 @@
 # B2B Platform — Setup, Demo Data & Full-Flow Test Guide
 
-Everything B2B (partner onboarding → pricing → holds → bookings → wallet → settlements → API keys/webhooks → SLA)
+Everything B2B (partner onboarding → pricing → holds → bookings → payments → settlements → API keys/webhooks → SLA)
 lives in `backend/` (Express + Prisma) and two front ends:
 
 | Audience | App | URL (dev) |
 |---|---|---|
-| **Staff** (KYC, agent prices, bookings, wallets, receipts, reports) | `frontend-admin/` (Vite) | http://localhost:5173 |
-| **Partner agencies** (register, catalog, quote/hold, bookings, wallet, team, developer) | `frontend/` (Next.js), under `/b2b` | http://localhost:3000/b2b |
+| **Staff** (KYC, agent prices, bookings, receipts, reports) | `frontend-admin/` (Vite) | http://localhost:5173 |
+| **Partner agencies** (register, catalog, quote/hold, bookings, payments, team, developer) | `frontend/` (Next.js), under `/b2b` | http://localhost:3000/b2b |
 
 The partner portal signs in through Next.js route handlers that keep tokens in httpOnly cookies (scoped to `/b2b`); the browser never sees them.
 An agency account that opens the staff admin panel is shown a pointer to the partner portal.
@@ -52,7 +52,7 @@ npm ci && npm run dev       # http://localhost:3000  →  portal at /b2b
 | Who | Email | Password | Sign in at |
 |---|---|---|---|
 | Staff (Super Admin) | `superadmin@example.local` | `SuperAdmin@1234` | Admin app `/login` → lands on **All Packages** |
-| Agency admin — wallet agency | `admin@himalaya-travels.example` | `Demo@1234` | `/b2b` (Next.js) |
+| Agency admin — Himalaya Travels | `admin@himalaya-travels.example` | `Demo@1234` | `/b2b` (Next.js) |
 | Booking agent | `agent@himalaya-travels.example` | `Demo@1234` | `/b2b` (Next.js) |
 | Finance manager | `finance@himalaya-travels.example` | `Demo@1234` | `/b2b` (Next.js) |
 | Agency admin — credit-line agency | `admin@summit-credit.example` | `Demo@1234` | `/b2b` (Next.js) |
@@ -60,7 +60,7 @@ npm ci && npm run dev       # http://localhost:3000  →  portal at /b2b
 
 ### What the demo seed creates
 
-- **Himalaya Travels** (`DEMO-ACTIVE`): wallet **$10,000**, a **NET $700/pax contract** on the demo package, and a **4-seat allotment**
+- **Himalaya Travels** (`DEMO-ACTIVE`): a **NET $700/pax contract** on the demo package, and a **4-seat allotment**
   on the 10-seat departure. Three roles so you can test permissions.
 - **Everest New Agency** (`DEMO-PENDING`): waiting in the KYC queue.
 - **Demo Package — 5 Day Himalayan Journey** (list $1,000, flat discount $100) with price slabs 1–2 pax $900, 3–10 pax $750 (offer), and 3 departures:
@@ -82,55 +82,53 @@ Staff screens are in the admin app, under the sidebar group **B2B**. Each person
 | **Bookings** | Approvals, change requests, amendments, all bookings; *By travel date* shows who travels next | `read:b2b_booking` |
 | **Departures** | Seats, traveller readiness, manifest CSV | `read:b2b_booking` (editing seats: `update:travel`) |
 | **Allotments** (not in the sidebar; open `/b2b/allotments`) | Seats held for one agency | `read:b2b_allotment` |
-| **Wallets** | Balance and dues of every agency, all wallet movements | `read:b2b_finance` |
 | **Payment receipts** | Transfers waiting to be verified | `read:b2b_finance` |
-| **Settlements** | Wallet movement per agency for a period | `read:b2b_finance` |
+| **Settlements** | What each agency paid in a period and owes now | `read:b2b_finance` |
 | **Audit log** | Who did what | `read:activity-log` |
 
-An agency's page has the tabs **Overview, Bookings, Amount due, Wallet, Payments, Statement, Pricing, Documents, Users, Activity**, limited to that agency.
+An agency's page has the tabs **Overview, Bookings, Amount due, Payments, Statement, Pricing, Documents, Users, Activity**, limited to that agency.
 "Overdue" means the trip has started and the booking is still not fully paid. Partner screens are in the Next.js portal at `/b2b`. Sign out between roles (top right).
 
 ### A. Partner onboarding & KYC
 1. Open `http://localhost:3000/b2b/register` and fill the 3 steps. Validation runs per field (email/phone/website format, country dropdown, password 8–72 chars with a letter and a digit + confirm password); *Continue* is blocked until the step is valid. Step 3: optionally attach KYC files (≤ 10 MB each), tick the declaration, submit. You land on `/b2b` with a *Pending KYC* banner.
 2. In the admin app, sign in as **superadmin** → **B2B → Partners**. The new agency (and `Everest New Agency`) is in the queue.
 3. Open it → **Verify** its document → **Approve & Activate**.
-4. Sign back in as that agency: the dashboard now shows the wallet, and the **Catalog / Seat holds / Bookings / Wallet / Users / Roles / Requests / Developer** tabs appear.
+4. Sign back in as that agency: the dashboard now shows the amount due, and the **Catalog / Seat holds / Bookings / Payments / Users / Roles / Requests / Developer** tabs appear.
 5. Try **Reject** (reason required) and **Suspend** on a partner, then confirm its user gets clear `403`s.
 
 ### B. Pricing, holds & instant booking (portal, as `admin@himalaya-travels.example`)
 1. **Catalog → Demo Package.** The contract card shows NET $700. Pick `demo-dep-capped` (the first departure), 2 travellers, markup `100`, **Calculate quote**:
    net **$1,400**, client sees **$1,500**, source *contract*, availability *4 (your allotment)*.
 2. **Hold 2 seats** — a live countdown starts (30 min). **Release seat hold** frees them; **Seat holds** lists history.
-3. Hold again → **Checkout** → fill 2 travellers → pick **Wallet** → **Confirm & pay**. You get a `BA-<number>` reference (numbers start at 1444).
-4. **Bookings → open it:** pricing breakdown, invoice, travellers. **Wallet** now shows **$8,600** and the ledger has a *Booking* row.
+3. Hold again → **Checkout** → fill 2 travellers → **Instant booking** → confirm. You get a `BA-<number>` reference (numbers start at 1444).
+4. **Bookings → open it:** pricing breakdown, invoice, travellers. The booking is *Confirmed* and *Unpaid*, and the amount due under **Payments** went up by **$1,400**.
 
 ### C. Cancellation & amendment
-1. On the booking: **Cancel booking** → refund goes back to the wallet. Penalty depends on days to departure
-   (30+ days 0 %, 15–29 days 25 %, 7–14 days 50 %, under 7 days 100 %). The departures here are 40+ days out, so refunds are in full.
+1. On the booking: **Cancel booking** → the seats are released and anything still due is cleared. There is no penalty and no refund;
+   payments already received stay on the booking.
 2. Make another booking, then **Request amendment** (change pax or traveller details). Status becomes *Amendment requested*.
-3. Staff: **B2B → Bookings → Amendments → Review → Approve amendment**. The price difference is charged/refunded automatically.
+3. Staff: **B2B → Bookings → Amendments → Review → Approve amendment**. The new price changes the amount due; payments already received are not refunded.
 
 ### D. On-request booking & approval
-1. As the agency, on checkout tick **Submit as on-request**, or choose a departure with too few seats (`demo-dep-small`, 4+ pax). Status: *Pending approval*, nothing charged.
-2. Staff: **B2B → Bookings → Needs approval → Approve** (or **Reject** with a reason). Wallet is debited on approval; rejecting releases any held seats.
+1. As the agency, on checkout tick **Submit as on-request**, or choose a departure with too few seats (`demo-dep-small`, 4+ pax). Status: *Pending approval*, nothing due.
+2. Staff: **B2B → Bookings → Needs approval → Approve** (or **Reject** with a reason). The price becomes due on approval; rejecting releases any held seats.
 3. A **SLA ticket** was opened automatically: partner sees it under **Requests**, staff under **SLA tickets**.
 
-### E. Wallet top-up
-- **Pay by transfer (no gateway needed):** as `finance@himalaya-travels.example` (or an agency admin) → **Wallet → Top up wallet**.
-  Pick the method, enter the reference (UTR / control number) and the amount, attach a receipt (PDF/JPG/PNG/WebP, ≤ 10 MB) → **Submit for verification**.
-  It appears under *Submitted payments* as **Awaiting verification**; the wallet does **not** change yet.
-  Then staff (Vite admin) → **B2B → Payment receipts** → **Review** → check the receipt, set *Amount received*
-  (less than submitted = part received) → **Approve and credit wallet** — or **Reject** with a reason the agent will see.
-  Approval posts one immutable `WALLET_TOPUP` ledger entry keyed on the proof, so it can only credit once.
-  The same method + reference can't be submitted twice (a rejected one can be resubmitted). Max 10 proofs waiting per agency.
-  Set `B2B_PAYMENT_INSTRUCTIONS` (bank details etc.) to show them on the submit form.
-- **Real gateway:** Wallet → **Top up wallet** needs PACO configured (otherwise it says *"PACO payment gateway is not configured"* — expected).
-- **Also without a gateway:** staff open the agency → **Wallet → Adjust wallet** (immutable ledger entry), or simulate a confirmed payment:
-  insert a payment row for the partner, then `PATCH /api/payments/:id/status {"status":"SUCCESS"}` as staff (credits once, however often you repeat it — see §5).
+### E. Paying a booking
+Every booking starts **Unpaid** and is paid on its own, by bank transfer, in full or in installments.
+1. As `finance@himalaya-travels.example` (or an agency admin): **Payments → Pay** next to the booking, or open the booking → **Pay this booking**.
+   Pick the method, enter the reference (UTR / control number) and the amount, attach a receipt (PDF/JPG/PNG/WebP, ≤ 10 MB) and submit it.
+   The receipt shows as waiting for verification; the amount due does **not** change yet.
+2. Staff: **B2B → Payment receipts** → **Review** → check the receipt, set *Amount received*
+   (less than submitted = part received) → **Approve and apply to booking**, or **Reject** with a reason the agent will see.
+3. The booking's amount due goes down by the approved amount, and it becomes *Partly paid* or *Paid*.
+
+The same method + reference can't be submitted twice (a rejected one can be resubmitted). Max 10 receipts waiting per agency.
+Set `B2B_PAYMENT_INSTRUCTIONS` (bank details etc.) to show them on the form.
 
 ### F. Settlements & statement
-- Agency admin / finance: **Settlements** → pick a date range → summary cards, *Reconciled* badge, **Export CSV**.
-- Staff: **B2B → Settlements** → **Statement** (any agency; also the agency's *Statement* tab). Commission payouts and adjustments: agency → **Wallet → Adjust wallet** (the same reference can only be posted once).
+- Agency admin / finance: **Settlements** → pick a date range → bookings, payments received and amount due now, **Export CSV** (the payments).
+- Staff: **B2B → Settlements** → **Statement** (any agency; also the agency's *Statement* tab).
 
 ### G. Developer portal (agency admin only)
 1. **Developer → Create key** — copy the key from the one-time dialog (it can never be shown again).
@@ -146,10 +144,10 @@ update b2b_sla_tickets set "dueAt" = now() - interval '1 minute', "createdAt" = 
 The per-minute sweep moves it to **Escalated**, and later **Breached** once overdue by half its window (min. 1 h).
 
 ### I. Booking status and payment
-1. Portal → **Catalog → package → Checkout**: the booking is paid in full from the wallet and is **Confirmed** at once. On-request bookings wait in **Pending approval** and are charged to the wallet when staff approve them.
-2. Booking status and payment status are separate. Statuses: Pending approval → (Changes requested) → Confirmed → (Amendment requested) → Completed, or Cancelled. Payment: Unpaid / Partly paid / Paid / (Partly) refunded.
+1. Portal → **Catalog → package → Checkout**: an instant booking is **Confirmed** at once and starts **Unpaid**. On-request bookings wait in **Pending approval** and become due when staff approve them.
+2. Booking status and payment status are separate. Statuses: Pending approval → (Changes requested) → Confirmed → (Amendment requested) → Completed, or Cancelled. Payment: Unpaid / Partly paid / Paid.
 3. A booking is marked **Completed** after its trip ends. Staff can run that sweep now: `POST /api/admin/b2b/bookings/sweep` (the scheduler runs it every 10 minutes).
-4. Cancelling a part-paid booking applies the normal cancellation schedule; the refund (including money that came by transfer) goes back to the **wallet**.
+4. Cancelling a part-paid booking clears what is still due and keeps the payments received. An agency can't cancel a confirmed booking after its departure date; staff can.
 
 ### J. Pilgrim details & documents
 - Booking → **Travellers**: *Edit details* (DOB, passport/ID no., expiry, emergency contact, dietary) and *Upload* (passport front/back, photo, ID proof, medical certificate). Details can be completed after booking, up to departure.
@@ -186,8 +184,8 @@ H() { echo "Authorization: Bearer $1"; }
 A=$(login admin@himalaya-travels.example 'Demo@1234')
 STAFF=$(login superadmin@example.local 'SuperAdmin@1234')
 
-# wallet, catalog, quote
-curl -s $API/b2b/wallet/summary -H "$(H $A)" | jq .data
+# amount due, catalog, quote
+curl -s $API/b2b/dues -H "$(H $A)" | jq .data
 curl -s $API/b2b/packages -H "$(H $A)" | jq '.data.items[0].rate'
 curl -s $API/b2b/pricing/quote -H "$(H $A)" -H 'Content-Type: application/json' \
   -d '{"packageId":"demo-b2b-package","departureId":"demo-dep-capped","paxCount":2,"agentMarkup":100}' | jq .data
@@ -196,15 +194,14 @@ curl -s $API/b2b/pricing/quote -H "$(H $A)" -H 'Content-Type: application/json' 
 HOLD=$(curl -s $API/b2b/inventory/holds -H "$(H $A)" -H 'Content-Type: application/json' \
   -d '{"departureId":"demo-dep-capped","seatsHeld":2}' | jq -r .data.id)
 curl -s $API/b2b/bookings/instant -H "$(H $A)" -H 'Content-Type: application/json' -d "{
-  \"holdId\":\"$HOLD\",\"fundingMethod\":\"WALLET\",\"agentMarkup\":100,
+  \"holdId\":\"$HOLD\",\"agentMarkup\":100,
   \"travellers\":[{\"fullName\":\"Guest One\",\"email\":\"g1@example.com\",\"nationality\":\"Nepali\",\"countryCode\":\"977\",\"isLead\":true},
-                 {\"fullName\":\"Guest Two\",\"email\":\"g2@example.com\",\"nationality\":\"Nepali\",\"countryCode\":\"977\"}]}" | jq '.data|{reference,b2bStatus,netPayable,ledger}'
+                 {\"fullName\":\"Guest Two\",\"email\":\"g2@example.com\",\"nationality\":\"Nepali\",\"countryCode\":\"977\"}]}" | jq '.data|{reference,b2bStatus,paymentStatus,netPayable,amountPaid}'
 
-# staff: pending queue, approve, ledger adjustment, settlement
+# staff: pending queue, approve, settlements
 curl -s "$API/admin/b2b/bookings?status=PENDING_APPROVAL" -H "$(H $STAFF)" | jq '.data.items[].reference'
 # curl -s -X POST $API/admin/b2b/bookings/<id>/approve -H "$(H $STAFF)" -H 'Content-Type: application/json' -d '{}'
-curl -s -X POST $API/admin/b2b/partners/<partnerId>/settlements -H "$(H $STAFF)" -H 'Content-Type: application/json' \
-  -d '{"kind":"COMMISSION_CREDIT","amount":500,"description":"November commission","settlementRef":"bank-001"}'   # same ref twice posts once
+curl -s "$API/admin/b2b/settlements" -H "$(H $STAFF)" | jq .data
 ```
 
 Endpoint map: partner `/api/b2b/*`, staff `/api/admin/b2b/*`, API-key `/api/v1/b2b/*` (read + quote only).
@@ -215,15 +212,13 @@ Endpoint map: partner `/api/b2b/*`, staff `/api/admin/b2b/*`, API-key `/api/v1/b
 |---|---|
 | Book more seats than available on `demo-dep-small` | `409`, nothing changes |
 | Fire 10 parallel 1-seat holds on a 3-seat departure | exactly 3 succeed, the rest `409` |
-| Book with a wallet too small | `402`, no seats taken, no ledger row |
-| Cancel the same booking twice | second call `409`, one refund only |
-| Confirm the same top-up payment 5× | wallet credited once |
+| Cancel the same booking twice | second call `409` |
+| Approve the same receipt twice | applied to the booking once |
 | Agency A reads agency B's booking/hold/key by id | `404` |
 | Agency user calls `/api/admin/b2b/*` | `403` |
-| Pending-KYC agency opens wallet/team/catalog | `403` "pending KYC approval" |
+| Pending-KYC agency opens payments/team/catalog | `403` "pending KYC approval" |
 | Suspended agency | operational routes `403`, `GET /api/b2b/partner/me` still works |
 | API key past 60 req/min (or its own limit) | `429` + `Retry-After` |
-| Edit/delete a ledger row in SQL | rejected by the database (append-only trigger) |
 
 ## 6. Testing webhooks locally
 
@@ -265,8 +260,8 @@ Add endpoint `http://localhost:9000/`, **Send test**, then make/cancel a booking
 | `B2B_STRICT_PACKAGE_KEYWORDS`, `B2B_AGE_WARNING` | which trips need passport back page + age check (default `kailash`, age 70) |
 | `B2B_PORTAL_URL` | base URL used in password-reset emails |
 | `NEXT_PUBLIC_COMPANY_NAME` / `_EMAIL` / `_PHONE` / `_ADDRESS` / `_EMERGENCY` | operator details printed on invoices, receipts and vouchers |
-| `B2B_PAYMENT_INSTRUCTIONS` | text shown to agents on the *Top up wallet* form (bank account, UPI id, …) |
-| `PACO_*` | real wallet top-ups (see `.env.example`); unset = top-up returns `503` |
+| `B2B_PAYMENT_INSTRUCTIONS` | text shown to agents on the payment form (bank account, UPI id, …) |
+| `PACO_*` | card gateway (see `.env.example`); the B2B portal does not use it |
 | `SMTP_*`, `BOOKING_ADMIN_EMAIL` | credit-alert and SLA emails (skipped when unset) |
 
 ## 8. Reset everything
@@ -284,6 +279,5 @@ npm run seed:b2b-roles && npm run seed:b2b-demo
 - **Admin sidebar looks short / Users & Roles missing** — intentional for now (`VISIBLE_LABELS` in `navConfig.ts`; set it to `null` to restore the full menu).
 - **Public site `/` jumps to `/b2b`** — intentional temporary redirect in `frontend/next.config.ts`.
 - **Catalog is empty** — run `npm run seed:b2b-demo`; the package must be active and have a future departure.
-- **Wallet top-up says gateway not configured** — expected without PACO keys; use *Adjust wallet* as staff.
 - **429 on registration** — the public register endpoint allows 10 attempts/hour per IP; restart the API in dev to clear it.
 - **Webhook "private address" error** — the URL isn't public https; use `B2B_WEBHOOK_ALLOW_PRIVATE=true` locally.

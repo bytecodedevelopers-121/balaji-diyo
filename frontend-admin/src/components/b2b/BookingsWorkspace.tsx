@@ -9,7 +9,7 @@ import { allowedActions, type BookingAction } from "@/components/b2b/booking-act
 import { BookingStatusBadge, PaymentStatusBadge } from "@/components/b2b/b2b-ui";
 import { AdminTable, type DataColumn } from "@/components/b2b/data-table";
 import { AgencyCell, DateField, ExportButton, linkClass } from "@/components/b2b/ops-ui";
-import { FilterSelect } from "@/components/b2b/wallet-console";
+import { FilterSelect } from "@/components/b2b/filter-select";
 import { BOOKING_STATUS_LABEL, PAYMENT_STATUS_LABEL, bookingCurrency, bookingRef, formatDay, formatMoney, isoDay, oneOf } from "@/components/b2b/b2b-helpers";
 import { useB2BBookings, useBookingQueueCounts, usePackageDepartures, usePackageOptions, usePartnerOptions } from "@/hooks/queries/useB2BOps";
 import { usePermission } from "@/hooks/usePermission";

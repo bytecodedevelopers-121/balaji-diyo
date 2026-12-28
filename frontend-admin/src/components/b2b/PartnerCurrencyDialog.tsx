@@ -47,10 +47,10 @@ export function PartnerCurrencyDialog({ partnerId, current, onClose }: { partner
       <div className="space-y-3">
         {error && <Alert variant="error" message={error} />}
         <p className="text-sm text-slate-600">
-          The agency's wallet, invoices and new bookings use this currency. It can only book packages that have a price in it, so set those on the Pricing tab.
+          The agency's invoices and new bookings use this currency. It can only book packages that have a price in it, so set those on the Pricing tab.
           Existing bookings keep the currency they were made in.
         </p>
-        <Select label="Settlement currency" options={OPTIONS} value={currency} onChange={(e) => setCurrency(e.target.value as PriceCurrency)} hint="Allowed only while the wallet is empty and there are no unpaid bookings or receipts to verify." />
+        <Select label="Settlement currency" options={OPTIONS} value={currency} onChange={(e) => setCurrency(e.target.value as PriceCurrency)} hint="Allowed only while there are no unpaid bookings or receipts to verify." />
       </div>
     </Modal>
   );

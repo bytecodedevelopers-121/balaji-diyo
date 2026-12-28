@@ -43,13 +43,9 @@ export type B2BAuditAction =
   | 'booking.completed'
   | 'booking.amendment_requested'
   | 'booking.amendment_resolved'
-  | 'wallet.topup_initiated'
-  | 'wallet.topup_credited'
   | 'payment_proof.submitted'
   | 'payment_proof.approved'
   | 'payment_proof.rejected'
-  | 'ledger.adjustment'
-  | 'settlement.recorded'
   | 'apikey.created'
   | 'apikey.rotated'
   | 'apikey.revoked'
@@ -65,11 +61,11 @@ interface AuditInput {
   action: B2BAuditAction;
   title: string;
   categoryId: string; // id of the record the entry is about, of the kind `category` names
-  category: 'b2b_partner' | 'b2b_contract' | 'b2b_allotment' | 'b2b_departure' | 'b2b_booking' | 'b2b_ledger' | 'b2b_payment' | 'b2b_integration' | 'b2b_client';
+  category: 'b2b_partner' | 'b2b_contract' | 'b2b_allotment' | 'b2b_departure' | 'b2b_booking' | 'b2b_payment' | 'b2b_integration' | 'b2b_client';
   data?: Prisma.InputJsonValue;
 }
 
-const ABOUT_THE_AGENCY: AuditInput['category'][] = ['b2b_partner', 'b2b_payment', 'b2b_ledger', 'b2b_integration'];
+const ABOUT_THE_AGENCY: AuditInput['category'][] = ['b2b_partner', 'b2b_payment', 'b2b_integration'];
 
 /** The agency an entry belongs to: named in its data, or the category id when the entry is about the agency itself. */
 const agencyOf = (a: AuditInput): string | null => {

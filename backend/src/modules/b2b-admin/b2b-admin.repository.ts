@@ -4,7 +4,7 @@ import { buildAuditEntry } from '../b2b-common/b2b-audit';
 import { kycDocumentSelect, partnerDetailInclude, teamUserSelect } from '../b2b-common/b2b-partner.mapper';
 
 /** Money still tied to an agency's current currency, read with its row locked so no booking or payment can slip in. */
-export interface CurrencyLocks { walletBalance: Prisma.Decimal; unpaidBookings: number; pendingProofs: number }
+export interface CurrencyLocks { unpaidBookings: number; pendingProofs: number }
 
 export interface DecisionPlan {
   expectedStatus: B2BPartnerStatus;
@@ -119,7 +119,7 @@ export class B2BAdminRepository {
   findPartnerCore(id: string) {
     return this.prisma.b2BPartner.findFirst({
       where: { id, deletedAt: null },
-      select: { id: true, status: true, currency: true, walletBalance: true, kycVerifiedAt: true },
+      select: { id: true, status: true, currency: true, kycVerifiedAt: true },
     });
   }
 
@@ -179,12 +179,11 @@ export class B2BAdminRepository {
     return this.prisma.$transaction(async (tx) => {
       if (plan.data.currency) {
         await tx.$queryRaw`SELECT id FROM b2b_partners WHERE id = ${partnerId} FOR UPDATE`;
-        const partner = await tx.b2BPartner.findUniqueOrThrow({ where: { id: partnerId }, select: { walletBalance: true } });
         const unpaidBookings = await tx.booking.count({
           where: { b2bPartnerId: partnerId, channel: 'B2B', b2bStatus: { not: 'CANCELLED' }, paymentStatus: { in: ['UNPAID', 'PARTIALLY_PAID'] } },
         });
         const pendingProofs = await tx.b2BPaymentProof.count({ where: { partnerId, status: 'PENDING' } });
-        assertCurrencyFree({ walletBalance: partner.walletBalance, unpaidBookings, pendingProofs });
+        assertCurrencyFree({ unpaidBookings, pendingProofs });
       }
       const { count } = await tx.b2BPartner.updateMany({
         where: { id: partnerId, status: plan.expectedStatus, deletedAt: null },

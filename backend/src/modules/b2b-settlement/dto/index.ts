@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { moneyInput } from '../../b2b-common/b2b-inputs';
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const DAY_MS = 86_400_000;
@@ -33,18 +32,5 @@ export const AdminSettlementsQueryDto = z
     page: z.coerce.number().int().min(1).default(1),
     perPage: z.coerce.number().int().min(1).max(100).default(15),
   });
-
-const positive = moneyInput.refine((d) => d.gt(0), 'Amount must be greater than zero');
-const ref = z.string().trim().min(1).max(64).regex(/^[A-Za-z0-9._:-]+$/, 'Letters, digits and . _ : - only').optional();
-
-/** `settlementRef` makes a retried request idempotent: the same ref can only ever post once. */
-export const RecordSettlementDto = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('COMMISSION_CREDIT'), amount: positive, description: z.string().trim().min(3).max(500), settlementRef: ref }),
-  z.object({
-    kind: z.literal('ADJUSTMENT'), direction: z.enum(['DEBIT', 'CREDIT']),
-    amount: positive, description: z.string().trim().min(3).max(500), settlementRef: ref,
-  }),
-]);
-export type RecordSettlementDtoType = z.infer<typeof RecordSettlementDto>;
 
 export const PartnerParamsDto = z.object({ id: z.string().min(1).max(64) });

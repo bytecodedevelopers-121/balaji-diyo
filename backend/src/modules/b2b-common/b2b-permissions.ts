@@ -22,7 +22,7 @@ const BOOKING_DESK: PartnerPermission[] = ['read:portal_booking', 'create:portal
 export const PARTNER_ROLE_DEFS: Record<B2BUserRole, { roleName: string; description: string; permissions: PartnerPermission[] }> = {
   AGENCY_ADMIN: { roleName: 'B2B Agency Admin', description: 'Full access to the agency account', permissions: [...PARTNER_PERMISSIONS] },
   BOOKING_AGENT: { roleName: 'B2B Booking Agent', description: 'Creates and manages bookings and traveller details', permissions: BOOKING_DESK },
-  FINANCE_MANAGER: { roleName: 'B2B Finance Manager', description: 'Wallet, payments, ledger and settlements', permissions: ['read:portal_booking', 'read:portal_finance', 'create:portal_finance', 'update:portal_finance'] },
+  FINANCE_MANAGER: { roleName: 'B2B Finance Manager', description: 'Amount due, payments and settlements', permissions: ['read:portal_booking', 'read:portal_finance', 'create:portal_finance', 'update:portal_finance'] },
   SALES_MARKETING: { roleName: 'B2B Sales & Marketing', description: 'Read-only access to catalogue and bookings', permissions: ['read:portal_booking'] },
   TOUR_OPERATOR: { roleName: 'B2B Tour Operator', description: 'Views bookings and fills in traveller details', permissions: ['read:portal_booking', 'create:portal_traveller'] },
 };

@@ -24,7 +24,7 @@ export interface RateInput {
   travelDate: Date;
   paxCount: number;
   now: Date;
-  /** The agency's wallet/ledger currency. Every amount in the result is in it. */
+  /** The agency's settlement currency. Every amount in the result is in it. */
   settlementCurrency: string;
   /** Per-person USD price the admin assigned to this agency for this package, if any. */
   agentUnitPriceUsd: Dec | null;

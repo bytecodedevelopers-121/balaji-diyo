@@ -254,7 +254,6 @@ export const NAV_ITEMS: NavItem[] = [
       { label: "Bookings", path: PATHS.B2B_BOOKINGS, permission: "read:b2b_booking" },
       { label: "Departures", path: PATHS.B2B_DEPARTURES, permission: "read:b2b_booking" },
       // Allotments (PATHS.B2B_ALLOTMENTS) is left out on purpose: no agency is promised seats yet. The page still works by URL.
-      { label: "Wallets", path: PATHS.B2B_WALLETS, permission: "read:b2b_finance" },
       { label: "Payment receipts", path: PATHS.B2B_PAYMENT_PROOFS, permission: "read:b2b_finance" },
       { label: "Settlements", path: PATHS.B2B_SETTLEMENTS, permission: "read:b2b_finance" },
       { label: "Audit log", path: PATHS.B2B_AUDIT_LOG, permission: "read:activity-log" },

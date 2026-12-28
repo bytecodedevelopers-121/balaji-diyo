@@ -58,7 +58,7 @@ export class B2BPaymentProofController {
 
   approve = async (req: Request, res: Response) => {
     const data = await this.service.approve(adminId(req), ProofParamsDto.parse(req.params).id, ApproveProofDto.parse(req.body ?? {}));
-    SuccessResponseDto.send(res, { message: 'Payment verified and credited to the wallet', data, req });
+    SuccessResponseDto.send(res, { message: 'Payment verified', data, req });
   };
 
   reject = async (req: Request, res: Response) => {

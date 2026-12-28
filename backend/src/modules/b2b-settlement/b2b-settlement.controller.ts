@@ -1,8 +1,7 @@
 import { Request, Response } from 'express';
 import { B2BSettlementService } from './b2b-settlement.service';
-import { PeriodDto, AdminSettlementsQueryDto, RecordSettlementDto, PartnerParamsDto, type Period } from './dto';
+import { PeriodDto, AdminSettlementsQueryDto, PartnerParamsDto, type Period } from './dto';
 import { SuccessResponseDto } from '../../common/dto/success-response.dto';
-import { ApiError } from '../../common/exceptions/api-error';
 import { partnerScope } from '../../common/guards/b2b.guard';
 
 const sendStatement = (res: Response, period: Period, { csv, truncated }: { csv: string; truncated: boolean }): void => {
@@ -15,6 +14,11 @@ const sendStatement = (res: Response, period: Period, { csv, truncated }: { csv:
 
 export class B2BSettlementController {
   constructor(private service: B2BSettlementService) {}
+
+  dues = async (req: Request, res: Response) => {
+    const { partnerId } = partnerScope(req.user);
+    SuccessResponseDto.send(res, { message: 'Amount due retrieved', data: await this.service.dues(partnerId), req });
+  };
 
   summary = async (req: Request, res: Response) => {
     const { partnerId } = partnerScope(req.user);
@@ -47,14 +51,5 @@ export class B2BSettlementAdminController {
     const { id } = PartnerParamsDto.parse(req.params);
     const period = PeriodDto.parse({ from: req.query.from, to: req.query.to });
     sendStatement(res, period, await this.service.exportCsv(id, period));
-  };
-
-  record = async (req: Request, res: Response) => {
-    if (!req.user) throw new ApiError(401, 'Authentication required');
-    const { id } = PartnerParamsDto.parse(req.params);
-    const period = PeriodDto.parse({});
-    const data = await this.service.record(req.user.userId, id, RecordSettlementDto.parse(req.body), period);
-    if (data.replayed) SuccessResponseDto.send(res, { message: 'Settlement already recorded', data, req });
-    else SuccessResponseDto.created(res, { message: 'Settlement recorded', data, req });
   };
 }

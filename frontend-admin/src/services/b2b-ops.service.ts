@@ -3,11 +3,11 @@ import { getPrivateBlob } from "@/lib/openFile";
 import type { ApiResponse, PaginatedResponse } from "@/types/api.types";
 import type { Departure } from "@/types/departure";
 import type {
-  AdminAllotment, AdminPartnerRow, AnyB2BBooking, B2BAuditEntry, BookingStatus, DepartureReportRow, LedgerEntry, LedgerEntryType, PartnerSummary, PaymentProof,
-  PaymentStatus, ProofStatus, RecordSettlementInput, ReportOverview, SettlementOverviewRow, SettlementSummary, TravelBoardAgency, TravelBoardBooking,
+  AdminAllotment, AdminPartnerRow, AnyB2BBooking, B2BAuditEntry, BookingStatus, DepartureReportRow, PartnerSummary, PaymentProof,
+  PaymentStatus, ProofStatus, ReportOverview, SettlementOverviewRow, SettlementSummary, TravelBoardAgency, TravelBoardBooking,
 } from "@/types/b2b";
 
-/** Day-to-day B2B operations for staff (all under /admin/b2b). Partner onboarding, prices and wallets live in b2b.service. */
+/** Day-to-day B2B operations for staff (all under /admin/b2b). Partner onboarding and prices live in b2b.service. */
 
 export type BookingKind = "BOOKING" | "CUSTOM";
 export interface BookingListParams {
@@ -16,7 +16,6 @@ export interface BookingListParams {
 }
 export interface ProofListParams { page?: number; perPage?: number; status?: ProofStatus; q?: string; partnerId?: string }
 export interface Period { from?: string; to?: string }
-export interface PartnerLedgerParams extends Period { page?: number; perPage?: number; entryType?: LedgerEntryType }
 export interface AuditLogParams extends Period { page?: number; perPage?: number; action?: string; partnerId?: string }
 export interface TravelBoardParams extends Period { destinationId?: string; packageId?: string; partnerId?: string; includePast?: boolean; page?: number; perPage?: number }
 export interface AllotmentInput { partnerId: string; departureId: string; allocatedSeats: number; releaseBeforeHours: number; isActive: boolean }
@@ -38,10 +37,10 @@ export const b2bBookingOps = {
   list: (params: BookingListParams) => get<PaginatedResponse<AnyB2BBooking>>(`${BASE}/bookings`, params),
   count: (params: BookingListParams) => get<PaginatedResponse<AnyB2BBooking>>(`${BASE}/bookings`, { ...params, page: 1, perPage: 1 }).then((r) => r.meta.total),
   one: (id: string) => get<AnyB2BBooking>(`${BASE}/bookings/${id}`),
-  approve: (id: string, body: { note?: string; netPayable?: number; fundingMethod?: "WALLET" }) => post<unknown>(`${BASE}/bookings/${id}/approve`, body),
+  approve: (id: string, body: { note?: string; netPayable?: number }) => post<unknown>(`${BASE}/bookings/${id}/approve`, body),
   requestChanges: (id: string, message: string) => post<unknown>(`${BASE}/bookings/${id}/request-changes`, { message }),
   reject: (id: string, reason: string) => post<unknown>(`${BASE}/bookings/${id}/reject`, { reason }),
-  cancel: (id: string, body: { reason: string; penaltyAmount?: number }) => post<unknown>(`${BASE}/bookings/${id}/cancel`, body),
+  cancel: (id: string, reason: string) => post<unknown>(`${BASE}/bookings/${id}/cancel`, { reason }),
   resolveAmendment: (id: string, body: { action: "APPROVE" | "REJECT"; note?: string }) => post<unknown>(`${BASE}/bookings/${id}/amendment/resolve`, body),
   travellerDocUrl: (id: string, travellerId: string, docId: string) => `${BASE}/bookings/${id}/travellers/${travellerId}/documents/${docId}/file`,
   exportUrl: `${BASE}/reports/bookings.csv`,
@@ -58,10 +57,6 @@ export const b2bProofOps = {
 
 export const b2bFinanceOps = {
   partnerSummary: (partnerId: string) => get<PartnerSummary>(`${BASE}/partners/${partnerId}/summary`),
-  // This endpoint takes timestamps, so "to" is sent as the end of that day.
-  ledger: (partnerId: string, { to, ...params }: PartnerLedgerParams) =>
-    get<PaginatedResponse<LedgerEntry>>(`${BASE}/partners/${partnerId}/ledger`, { ...params, ...(to ? { to: `${to}T23:59:59.999Z` } : {}) }),
-  record: (partnerId: string, body: RecordSettlementInput) => post<{ replayed: boolean }>(`${BASE}/partners/${partnerId}/settlements`, body),
   settlements: (params: Period & { page?: number; perPage?: number }) => get<PaginatedResponse<SettlementOverviewRow>>(`${BASE}/settlements`, params),
   statement: (partnerId: string, params: Period) => get<SettlementSummary>(`${BASE}/settlements`, { ...params, partnerId }),
   statementExportUrl: (partnerId: string) => `${BASE}/partners/${partnerId}/settlements/export`,

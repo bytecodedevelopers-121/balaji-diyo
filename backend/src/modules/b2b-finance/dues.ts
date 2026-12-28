@@ -11,7 +11,7 @@ export interface DueGroup {
 export interface CurrencyDue { currency: string; amount: Dec; count: number }
 
 export interface PartnerDues {
-  /** Owed in the agency's settlement currency (what its wallet can pay). */
+  /** Owed in the agency's settlement currency (the one it pays in). */
   amount: Dec;
   count: number;
   /** Owed in any other currency: bookings made before the agency's currency was changed. Never added to `amount`. */

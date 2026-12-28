@@ -14,7 +14,7 @@ const country = z.string().trim().max(100).transform((v, ctx) => {
   return name;
 });
 
-// The agency's settlement currency: wallet, ledger and bookings are all in this one currency.
+// The agency's settlement currency: bookings and payments are all in this one currency.
 const settlementCurrency = z.preprocess((v) => (typeof v === 'string' ? v.trim().toUpperCase() : v), z.enum(['NPR', 'INR', 'USD']));
 
 export const ListPartnersQueryDto = z.object({

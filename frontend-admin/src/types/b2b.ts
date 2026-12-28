@@ -24,11 +24,6 @@ export interface TeamUser {
   createdAt: string;
 }
 
-export interface PartnerWallet {
-  currency: string;
-  walletBalance: string;
-}
-
 export interface B2BPartnerProfile {
   id: string;
   partnerCode: string;
@@ -46,7 +41,6 @@ export interface B2BPartnerProfile {
   rejectionReason: string | null;
   currency: string;
   kycDocuments: KycDocument[];
-  wallet: PartnerWallet;
   createdAt: string;
 }
 
@@ -127,80 +121,14 @@ export interface AdminAllotment {
   departure: { id: string; departureDate: string; totalSeats: number | null; bookedSeats: number; package: { id: string; title: string } };
 }
 
-// ── Phase 3: bookings, wallet, ledger ──────────────────────────────────────
+// ── Phase 3: bookings, payments ──────────────────────────────────────
 
 export type BookingStatus = "PENDING_APPROVAL" | "CHANGES_REQUESTED" | "CONFIRMED" | "AMENDMENT_REQUESTED" | "CANCELLED" | "COMPLETED";
-export type PaymentStatus = "UNPAID" | "PARTIALLY_PAID" | "PAID" | "PARTIALLY_REFUNDED" | "REFUNDED";
-export type FundingMethod = "WALLET" | "TRANSFER";
-export type LedgerEntryType = "WALLET_TOPUP" | "BOOKING_DEBIT" | "REFUND_CREDIT" | "COMMISSION_CREDIT" | "ADJUSTMENT";
+export type PaymentStatus = "UNPAID" | "PARTIALLY_PAID" | "PAID";
 
 /** An amount in one currency. Amounts in different currencies are listed side by side, never added up. */
 export interface CurrencyAmount { currency: string; amount: string }
 export interface CurrencyDue extends CurrencyAmount { count: number }
-
-export interface LedgerEntry {
-  id: string;
-  direction: "DEBIT" | "CREDIT";
-  entryType: LedgerEntryType;
-  amount: string;
-  currency: string;
-  balanceAfter: string;
-  referenceType: string | null;
-  referenceId: string | null;
-  description: string | null;
-  createdAt: string;
-  /** The booking this movement paid or refunded (agency ledger only). */
-  booking?: { id: string; reference: string } | null;
-}
-
-/** One agency's wallet in the cross-agency console (GET /admin/b2b/wallets). */
-export interface AdminWalletRow {
-  id: string;
-  partnerCode: string;
-  legalName: string;
-  tradeName: string | null;
-  country: string;
-  status: B2BPartnerStatus;
-  currency: string;
-  walletBalance: string;
-  amountDue: string;
-  dueBookings: number;
-  /** Unpaid bookings in a currency other than the wallet's. */
-  otherDues: CurrencyDue[];
-  lastEntry: { createdAt: string; entryType: LedgerEntryType; direction: "DEBIT" | "CREDIT"; amount: string; currency: string } | null;
-}
-
-export interface WalletMoneyFlow { amount: string; count: number }
-
-/** Totals per settlement currency (never summed across currencies). */
-export interface AdminWalletTotals {
-  windowDays: number;
-  since: string;
-  totalWallets: number;
-  byCurrency: {
-    currency: string;
-    wallets: number;
-    totalBalance: string;
-    emptyWallets: number;
-    negativeWallets: number;
-    credits: WalletMoneyFlow;
-    debits: WalletMoneyFlow;
-  }[];
-}
-
-/** A ledger entry in the cross-agency feed, with its agency. */
-export interface AdminLedgerEntry extends LedgerEntry {
-  partnerId: string;
-  partner: { id: string; partnerCode: string; legalName: string };
-}
-
-export interface WalletSummary {
-  currency: string;
-  walletBalance: string;
-  amountDue: string;
-  dueBookings: number;
-  otherDues: CurrencyDue[];
-}
 
 export interface BookingTraveller {
   id: string;
@@ -256,14 +184,6 @@ export interface BookingAmendment {
   resolvedAt: string | null;
 }
 
-export interface BookingSettlement {
-  wallet: string;
-  walletPaid: string;
-  /** Paid by verified transfers, outside the wallet. */
-  manual?: string;
-  refunded: string;
-}
-
 export interface B2BBooking {
   kind: "BOOKING";
   id: string;
@@ -299,11 +219,8 @@ export interface B2BBooking {
   travellers: BookingTraveller[];
   invoice: { id: string; invoiceAmount: string; invoicePayType: string; invoiceStatus: number; invoiceNote: string | null; transactionCode: string } | null;
   amendments: BookingAmendment[];
-  settlement?: BookingSettlement;
-  ledger?: LedgerEntry[];
   createdAt: string;
   replayed?: boolean;
-  cancellation?: { amountPaid: string; penalty: string; refund: string; refundedToWallet: string; penaltyPct: number | null };
   priceDelta?: string;
 }
 
@@ -323,7 +240,6 @@ export interface B2BCustomBooking {
   netPayable: string | null;
   /** Custom requests are priced in the agency's settlement currency. */
   currency: string;
-  fundingMethod: string | null;
   travellers: BookingTraveller[];
   createdAt: string;
 }
@@ -345,7 +261,6 @@ export interface InstantBookingInput {
   departureId: string;
   paxCount: number;
   travellers: TravellerInput[];
-  fundingMethod: FundingMethod;
   pickupDetails?: string;
 }
 
@@ -355,7 +270,6 @@ export type OnRequestInput =
       departureId: string;
       paxCount: number;
       travellers: TravellerInput[];
-      fundingMethod: FundingMethod;
       specialRequirement?: string;
     }
   | {
@@ -368,44 +282,26 @@ export type OnRequestInput =
       airportPickup?: boolean;
       airportDropoff?: boolean;
       travelInsurance?: boolean;
-      fundingMethod: FundingMethod;
     };
 
-export type LedgerAdjustmentInput =
-  { kind: "ADJUSTMENT"; direction: "DEBIT" | "CREDIT"; amount: number; description: string };
-
 // ── Phase 4: settlements, developer portal ────────────────────────────
-
-export interface SettlementStatusRow { count: number; grossClientPrice: string; netPayable: string; commission: string; agentMarkup: string }
 
 export interface SettlementSummary {
   period: { from: string; to: string };
   currency: string;
-  bookings: { byStatus: Record<string, SettlementStatusRow>; totals: { count: number; grossClientPrice: string; netPayable: string } };
-  commission: { earned: string; reversed: string; net: string };
-  agentMarkup: string;
-  ledger: {
-    byType: { entryType: LedgerEntryType; direction: "DEBIT" | "CREDIT"; count: number; amount: string }[];
-    topUps: string; bookingDebits: string; refunds: string; commissionPayouts: string; adjustmentsNet: string; cancellationPenaltiesRetained: string;
-  };
-  position: {
-    opening: { wallet: string };
-    closing: { wallet: string };
-    movement: { wallet: string };
-    reconciles: boolean;
-    current: { wallet: string };
-  };
+  bookings: { byStatus: Record<string, { count: number; netPayable: string }>; totals: { count: number; netPayable: string } };
+  /** Verified payments received in the period, one row per currency. */
+  payments: CurrencyDue[];
+  /** Owed right now, whatever the period. */
+  due: DueSplit;
 }
 
 export interface SettlementOverviewRow {
   id: string; partnerCode: string; legalName: string; status: B2BPartnerStatus; currency: string;
-  walletBalance: string;
-  period: { topUps: string; bookingDebits: string; refunds: string; commissionPayouts: string };
+  /** Paid in the period and owed now, both in the agency's settlement currency. */
+  received: string; amountDue: string; dueBookings: number;
+  otherDues: CurrencyDue[];
 }
-
-export type RecordSettlementInput =
-  | { kind: "COMMISSION_CREDIT"; amount: number; description: string; settlementRef?: string }
-  | { kind: "ADJUSTMENT"; direction: "DEBIT" | "CREDIT"; amount: number; description: string; settlementRef?: string };
 
 export const WEBHOOK_EVENTS = ["booking.confirmed", "booking.approved", "booking.cancelled", "booking.rejected"] as const;
 export type WebhookEvent = (typeof WEBHOOK_EVENTS)[number];
@@ -447,16 +343,14 @@ export interface PaymentProof {
   reviewedAt: string | null;
   reviewNote: string | null;
   createdAt: string;
-  bookingId?: string | null;
-  bookingRef?: string | null;
+  bookingId: string;
+  bookingRef: string;
   partner?: { id: string; partnerCode: string; legalName: string; tradeName: string | null };
 }
 
 export interface BookingPayment {
   id: string;
   receiptNo: string;
-  direction: "IN" | "OUT";
-  source: "WALLET" | "MANUAL";
   amount: string;
   currency: string;
   note: string | null;
@@ -505,7 +399,6 @@ interface DueSplit { amount: string; count: number; other: CurrencyDue[] }
 export interface PartnerSummary {
   currency: string;
   finance: null | {
-    walletBalance: string;
     due: DueSplit;
     overdue: DueSplit;
     proofsPending: { count: number; amount: CurrencyAmount[] };

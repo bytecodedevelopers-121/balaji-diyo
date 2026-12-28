@@ -4,7 +4,7 @@ import { useSafeMutation } from "@/hooks/useSafeMutation";
 import { usePermission } from "@/hooks/usePermission";
 import {
   b2bBookingOps, b2bFinanceOps, b2bInventoryOps, b2bLookups, b2bProofOps, b2bReportOps,
-  type AuditLogParams, type BookingListParams, type PartnerLedgerParams, type Period, type ProofListParams, type TravelBoardParams,
+  type AuditLogParams, type BookingListParams, type Period, type ProofListParams, type TravelBoardParams,
 } from "@/services/b2b-ops.service";
 
 /** Agencies and colleagues change this data all day, so it goes stale far sooner than the app's 10-minute default. */
@@ -59,8 +59,6 @@ export const useReceiptFile = (id: string) =>
 
 export const usePartnerSummary = (partnerId: string, enabled = true) =>
   useQuery({ queryKey: queryKeys.b2b.partnerSummary(partnerId), queryFn: () => b2bFinanceOps.partnerSummary(partnerId), enabled: enabled && !!partnerId, ...live });
-export const usePartnerLedgerEntries = (partnerId: string, params: PartnerLedgerParams) =>
-  useQuery({ queryKey: queryKeys.b2b.partnerLedger(partnerId, params), queryFn: () => b2bFinanceOps.ledger(partnerId, params), ...keep });
 export const useSettlements = (params: Period & { page?: number; perPage?: number }, enabled = true) =>
   useQuery({ queryKey: queryKeys.b2b.adminSettlements(params), queryFn: () => b2bFinanceOps.settlements(params), enabled, ...keep });
 export const usePartnerStatement = (partnerId: string, params: Period, enabled = true) =>

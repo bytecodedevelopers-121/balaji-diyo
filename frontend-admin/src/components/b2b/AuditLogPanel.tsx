@@ -2,7 +2,7 @@ import { History } from "lucide-react";
 import { AdminButton, AdminCard, Pill } from "@/components/b2b/admin-kit";
 import { AdminTable, type DataColumn } from "@/components/b2b/data-table";
 import { DateField, ExportButton } from "@/components/b2b/ops-ui";
-import { FilterSelect } from "@/components/b2b/wallet-console";
+import { FilterSelect } from "@/components/b2b/filter-select";
 import { formatDateTime } from "@/components/b2b/b2b-helpers";
 import { useB2BAuditLog, usePartnerOptions } from "@/hooks/queries/useB2BOps";
 import { useUrlFilters } from "@/hooks/useUrlFilters";
@@ -11,7 +11,7 @@ import type { B2BAuditEntry } from "@/types/b2b";
 
 const ACTIONS = [
   { value: "auth", label: "Sign-ins" }, { value: "booking", label: "Bookings" }, { value: "traveller", label: "Travellers and documents" }, { value: "client", label: "Clients" },
-  { value: "wallet", label: "Wallet top-ups" }, { value: "settlement", label: "Wallet adjustments" }, { value: "payment_proof", label: "Payment receipts" }, { value: "team", label: "Users and roles" }, { value: "partner", label: "Agency profile and prices" }, { value: "allotment", label: "Allotments" }, { value: "departure", label: "Departure seats" },
+  { value: "payment_proof", label: "Payment receipts" }, { value: "team", label: "Users and roles" }, { value: "partner", label: "Agency profile and prices" }, { value: "allotment", label: "Allotments" }, { value: "departure", label: "Departure seats" },
 ];
 
 const actorName = (e: B2BAuditEntry) => e.actor?.name || e.actor?.email || (e.loggerType === "system" ? "System" : "Unknown user");

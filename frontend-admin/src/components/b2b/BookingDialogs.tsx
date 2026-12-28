@@ -4,9 +4,9 @@ import { Input } from "@/components/ui/Input";
 import { PageModal as Modal } from "@/components/ui/PageModal";
 import { Textarea } from "@/components/ui/Textarea";
 import { AdminButton } from "@/components/b2b/admin-kit";
-import { bookingCurrency, bookingRef, daysUntil, formatDay, formatMoney, parseAmount, toCents } from "@/components/b2b/b2b-helpers";
+import { bookingCurrency, bookingRef, daysUntil, formatDay, formatMoney, parseAmount } from "@/components/b2b/b2b-helpers";
 import type { BookingAction } from "@/components/b2b/booking-actions";
-import { useB2BAction, useDepartureById, usePartnerSummary } from "@/hooks/queries/useB2BOps";
+import { useB2BAction, useDepartureById } from "@/hooks/queries/useB2BOps";
 import { b2bBookingOps } from "@/services/b2b-ops.service";
 import { getDetailedErrorMessage } from "@/lib/apiError";
 import type { AnyB2BBooking, B2BBooking } from "@/types/b2b";
@@ -43,24 +43,21 @@ const errorOf = (m: { error: Error | null }) => (m.error ? getDetailedErrorMessa
 function ApproveDialog({ booking, onClose }: DialogProps) {
   const custom = booking.kind === "CUSTOM";
   const currency = bookingCurrency(booking);
-  const summary = usePartnerSummary(booking.b2bPartnerId, custom);
-  const balance = summary.data?.finance?.walletBalance;
-  const approve = useB2BAction((body: { note?: string; netPayable?: number; fundingMethod?: "WALLET" }) => b2bBookingOps.approve(booking.id, body));
+  const approve = useB2BAction((body: { note?: string; netPayable?: number }) => b2bBookingOps.approve(booking.id, body));
   const [net, setNet] = useState("");
   const [note, setNote] = useState("");
   const [netError, setNetError] = useState<string>();
   const submit = () => {
     const amount = parseAmount(net);
-    if (custom && amount && balance !== undefined && toCents(amount) > toCents(balance)) return setNetError(`The wallet holds only ${formatMoney(balance, currency)}. Ask the agency to top up first.`);
     if (custom && !amount) return setNetError(`Enter the agreed price in ${currency}, above zero and with at most 2 decimals.`);
     setNetError(undefined);
-    approve.mutate({ ...(note.trim() ? { note: note.trim() } : {}), ...(custom && amount ? { netPayable: amount, fundingMethod: "WALLET" as const } : {}) }, { onSuccess: onClose });
+    approve.mutate({ ...(note.trim() ? { note: note.trim() } : {}), ...(custom && amount ? { netPayable: amount } : {}) }, { onSuccess: onClose });
   };
   return (
     <Shell title="Approve" booking={booking} error={errorOf(approve)} onClose={onClose} busy={approve.isPending} footer={<AdminButton onClick={submit} isLoading={approve.isPending}>Approve booking</AdminButton>}>
       <Alert variant="info" message={custom
-        ? `The whole agreed price is taken from the agency's wallet now, so the wallet must cover it.${balance === undefined ? "" : ` It holds ${formatMoney(balance, currency)}.`}`
-        : `The seats are taken now, and ${formatMoney(booking.netPayable ?? 0, currency)} is charged to the agency's wallet as far as the balance allows. Anything left stays due on the booking.`} />
+        ? "The agency sees the agreed price on the request once you approve it."
+        : `The seats are taken now, and ${formatMoney(booking.netPayable ?? 0, currency)} becomes due on the booking.`} />
       {custom && <Input label={`Agreed net price (${currency})`} required inputMode="decimal" value={net} error={netError} onChange={(e) => { setNet(e.target.value); setNetError(undefined); }} />}
       <Textarea label="Note to the agency (optional)" rows={3} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
     </Shell>
@@ -69,7 +66,7 @@ function ApproveDialog({ booking, onClose }: DialogProps) {
 
 const REASON = {
   changes: { title: "Request changes on", cta: "Send to agency", label: "What should change?", info: "The agency is emailed and sees this note on the booking. They fix it and resubmit. No seats are held until you approve it.", variant: "primary" },
-  reject: { title: "Reject", cta: "Reject booking", label: "Reason (shown to the agency)", info: "The booking is closed and nothing is charged. The agency would have to book again.", variant: "danger" },
+  reject: { title: "Reject", cta: "Reject booking", label: "Reason (shown to the agency)", info: "The booking is closed and nothing is due. The agency would have to book again.", variant: "danger" },
 } as const;
 
 function ReasonDialog({ booking, onClose, kind }: DialogProps & { kind: keyof typeof REASON }) {
@@ -113,7 +110,7 @@ function AmendmentDialog({ booking, onClose }: DialogProps<B2BBooking>) {
             {pending.payload.departureId && <div><dt className="text-xs text-slate-500">Departure</dt><dd className="mt-0.5 text-slate-900">{formatDay(booking.startDate)} → <NewDeparture id={pending.payload.departureId} /></dd></div>}
             {pending.payload.travellers && <div><dt className="text-xs text-slate-500">Traveller details</dt><dd className="mt-0.5 text-slate-900">Replaced for {pending.payload.travellers.length} {pending.payload.travellers.length === 1 ? "traveller" : "travellers"}</dd></div>}
           </dl>
-          <Alert variant="info" message="Approving prices the booking again with today's rules and charges or refunds the difference. If the seats are gone, nothing changes." />
+          <Alert variant="info" message="Approving prices the booking again with today's rules and changes the amount due to match. Payments already received are not refunded. If the seats are gone, nothing changes." />
           <Textarea label="Note to the agency (optional)" rows={3} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
         </>
       )}
@@ -123,24 +120,14 @@ function AmendmentDialog({ booking, onClose }: DialogProps<B2BBooking>) {
 
 function CancelDialog({ booking, onClose }: DialogProps) {
   const currency = bookingCurrency(booking);
-  const cancel = useB2BAction((body: { reason: string; penaltyAmount?: number }) => b2bBookingOps.cancel(booking.id, body));
+  const cancel = useB2BAction((why: string) => b2bBookingOps.cancel(booking.id, why));
   const [reason, setReason] = useState("");
-  const [penalty, setPenalty] = useState("");
-  const [penaltyError, setPenaltyError] = useState<string>();
   const paid = booking.kind === "BOOKING" ? booking.amountPaid : "0";
   const days = daysUntil(booking.startDate);
-  const submit = () => {
-    const amount = penalty.trim() === "" ? undefined : parseAmount(penalty);
-    if (amount === null) return setPenaltyError("Enter an amount with at most 2 decimals, or leave this blank.");
-    if (amount !== undefined && amount > Number(paid)) return setPenaltyError(`The penalty can't be more than the ${formatMoney(paid, currency)} paid.`);
-    setPenaltyError(undefined);
-    cancel.mutate({ reason: reason.trim(), ...(amount !== undefined ? { penaltyAmount: amount } : {}) }, { onSuccess: onClose });
-  };
   return (
     <Shell title="Cancel" booking={booking} error={errorOf(cancel)} onClose={onClose} busy={cancel.isPending}
-      footer={<AdminButton variant="danger" disabled={reason.trim().length < 3} isLoading={cancel.isPending} onClick={submit}>Cancel booking</AdminButton>}>
-      <Alert variant="warning" message={`This releases the seats and can't be undone. ${formatMoney(paid, currency)} has been paid, and travel ${days > 0 ? `starts in ${days} ${days === 1 ? "day" : "days"}` : "has already started"}. Whatever isn't kept as a penalty goes back to the agency's wallet, where it first pays off their other unpaid bookings.`} />
-      <Input label={`Penalty (${currency}, optional)`} inputMode="decimal" value={penalty} error={penaltyError} onChange={(e) => { setPenalty(e.target.value); setPenaltyError(undefined); }} hint="Leave blank for the standard schedule, based on days to departure. Enter 0 for a full refund." />
+      footer={<AdminButton variant="danger" disabled={reason.trim().length < 3} isLoading={cancel.isPending} onClick={() => cancel.mutate(reason.trim(), { onSuccess: onClose })}>Cancel booking</AdminButton>}>
+      <Alert variant="warning" message={`This releases the seats and can't be undone. ${formatMoney(paid, currency)} has been paid, and travel ${days > 0 ? `starts in ${days} ${days === 1 ? "day" : "days"}` : "has already started"}. Anything still due is cleared. Payments already received stay on the booking and are not refunded.`} />
       <Textarea label="Reason" required rows={3} maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} hint="At least 3 characters." />
     </Shell>
   );

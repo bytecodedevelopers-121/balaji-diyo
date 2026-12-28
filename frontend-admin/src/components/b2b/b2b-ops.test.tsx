@@ -5,7 +5,6 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BookingActionDialog } from "./BookingDialogs";
 import { ProofReview } from "./ProofReview";
-import { WalletAdjustDialog } from "./WalletAdjustDialog";
 import { PartnerMoneyStrip } from "./PartnerMoneyStrip";
 import { SidebarNav } from "@/components/common/layout/sidebar/SidebarNav";
 import { useAuthStore } from "@/store/auth.store";
@@ -27,7 +26,6 @@ const record = (url: string) => {
 const summary = (over: Partial<PartnerSummary> = {}): PartnerSummary => ({
   currency: "USD",
   finance: {
-    walletBalance: "1000.00",
     due: { amount: "1400.00", count: 1, other: [] }, overdue: { amount: "0.00", count: 0, other: [] },
     proofsPending: { count: 0, amount: [] },
   },
@@ -48,42 +46,29 @@ describe("booking decisions", () => {
     expect(bodies).toEqual([{}]);
   });
 
-  it("won't approve a custom request the wallet can't cover, then sends the agreed price", async () => {
+  it("needs an agreed price to approve a custom request, then sends it", async () => {
     const bodies = record("/bookings/booking-1/approve");
-    server.use(http.get(`${API}/partners/agency-1/summary`, () => ok(summary())));
     const onClose = vi.fn();
     const custom = { ...makeBooking({ netPayable: null }), kind: "CUSTOM" } as unknown as AnyB2BBooking;
     show(<BookingActionDialog action="approve" booking={custom} onClose={onClose} />);
-    await screen.findByText(/It holds .*1,000\.00/);
-    const price = screen.getByLabelText(/Agreed net price/);
-    await userEvent.type(price, "1000.01");
     await userEvent.click(screen.getByRole("button", { name: "Approve booking" }));
-    expect(screen.getByText(/wallet holds only/)).toBeInTheDocument();
+    expect(screen.getByText(/Enter the agreed price in USD/)).toBeInTheDocument();
     expect(bodies).toEqual([]);
-
-    await userEvent.clear(price);
-    expect(screen.queryByText(/wallet holds only/)).not.toBeInTheDocument();
-    await userEvent.type(price, "1000");
+    await userEvent.type(screen.getByLabelText(/Agreed net price/), "1000");
     await userEvent.click(screen.getByRole("button", { name: "Approve booking" }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
-    expect(bodies).toEqual([{ netPayable: 1000, fundingMethod: "WALLET" }]);
+    expect(bodies).toEqual([{ netPayable: 1000 }]);
   });
 
-  it("caps the cancellation penalty at what was paid, and tells 0 apart from blank", async () => {
+  it("needs a reason to cancel, and says payments are not refunded", async () => {
     const bodies = record("/bookings/booking-1/cancel");
     show(<BookingActionDialog action="cancel" booking={makeBooking({ b2bStatus: "CONFIRMED", amountPaid: "400.00", outstanding: "1000.00" })} onClose={vi.fn()} />);
+    expect(screen.getByText(/400\.00 has been paid.*not refunded/)).toBeInTheDocument();
     const submit = screen.getByRole("button", { name: "Cancel booking" });
     expect(submit).toBeDisabled();
     await userEvent.type(screen.getByLabelText(/^Reason/), "Agency asked");
-    const penalty = screen.getByLabelText(/^Penalty/);
-    await userEvent.type(penalty, "400.01");
     await userEvent.click(submit);
-    expect(screen.getByText(/can't be more than/)).toBeInTheDocument();
-    expect(bodies).toEqual([]);
-    await userEvent.clear(penalty);
-    await userEvent.type(penalty, "0");
-    await userEvent.click(submit);
-    await waitFor(() => expect(bodies).toEqual([{ reason: "Agency asked", penaltyAmount: 0 }]));
+    await waitFor(() => expect(bodies).toEqual([{ reason: "Agency asked" }]));
   });
 
   it("keeps the form open with the API's reason when a decision fails", async () => {
@@ -132,46 +117,12 @@ describe("receipt review", () => {
   });
 });
 
-describe("wallet adjustment", () => {
-  const partner = { id: "agency-1", legalName: "Himalaya Travels", currency: "USD" };
-
-  it("refuses to overdraw", async () => {
-    const bodies = record("/partners/agency-1/settlements");
-    show(<WalletAdjustDialog partner={partner} balance="100.00" onClose={vi.fn()} />);
-    await userEvent.selectOptions(screen.getByLabelText("Entry"), "DEBIT");
-    await userEvent.type(screen.getByLabelText(/^Amount/), "100.01");
-    await userEvent.type(screen.getByLabelText(/^Description/), "Correction");
-    await userEvent.click(screen.getByRole("button", { name: "Post entry" }));
-    expect(screen.getByText(/The wallet holds only/)).toBeInTheDocument();
-    expect(bodies).toEqual([]);
-  });
-
-  it("retries with the same reference, so money can't be posted twice", async () => {
-    const refs: string[] = [];
-    server.use(http.post(`${API}/partners/agency-1/settlements`, async ({ request }) => {
-      refs.push(((await request.json()) as { settlementRef: string }).settlementRef);
-      return refs.length === 1 ? HttpResponse.json({ status: "error", message: "Try again" }, { status: 500 }) : ok({ replayed: false });
-    }));
-    const onClose = vi.fn();
-    show(<WalletAdjustDialog partner={partner} balance="100.00" onClose={onClose} />);
-    await userEvent.type(screen.getByLabelText(/^Amount/), "50");
-    await userEvent.type(screen.getByLabelText(/^Description/), "Bank transfer");
-    const post = screen.getByRole("button", { name: "Post entry" });
-    await userEvent.click(post);
-    await waitFor(() => expect(refs).toHaveLength(1));
-    await waitFor(() => expect(post).toBeEnabled());
-    await userEvent.click(post);
-    await waitFor(() => expect(onClose).toHaveBeenCalled());
-    expect(refs[1]).toBe(refs[0]);
-  });
-});
-
 describe("what each role sees", () => {
   it("leaves money out of the agency strip when the API withholds it", async () => {
     server.use(http.get(`${API}/partners/agency-1/summary`, () => ok(summary({ finance: null }))));
     show(<PartnerMoneyStrip partnerId="agency-1" onOpen={vi.fn()} />);
     expect(await screen.findByText("Next departure")).toBeInTheDocument();
-    expect(screen.queryByText("Wallet balance")).not.toBeInTheDocument();
+    expect(screen.queryByText("Amount due")).not.toBeInTheDocument();
   });
 
   it("lists only the B2B pages a role can open, with the group open on a B2B page", () => {
@@ -179,7 +130,7 @@ describe("what each role sees", () => {
     show(<SidebarNav collapsed={false} />, "/b2b/bookings");
     expect(screen.getByRole("button", { name: "B2B" })).toHaveAttribute("aria-expanded", "true");
     for (const name of ["Partners", "Bookings", "Departures"]) expect(screen.getByRole("link", { name })).toBeInTheDocument();
-    for (const name of ["Allotments", "Overview", "Wallets", "Payment receipts", "Settlements", "Audit log"]) expect(screen.queryByRole("link", { name })).not.toBeInTheDocument();
+    for (const name of ["Allotments", "Overview", "Payment receipts", "Settlements", "Audit log"]) expect(screen.queryByRole("link", { name })).not.toBeInTheDocument();
   });
 
   it("hides the B2B group from staff with no B2B permission", () => {

@@ -77,7 +77,7 @@ function Overview({ o }: { o: ReportOverview }) {
     <>
       <ToDo proofs={o.money.awaitingVerification} />
       <section aria-label="Totals" className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <MoneyCard label="Collected in this period" value={formatTotals(o.money.collected)} note="Payments received, minus refunds" />
+        <MoneyCard label="Collected in this period" value={formatTotals(o.money.collected)} note="Payments verified" />
         <MoneyCard label="Owed to us now" value={formatTotals(o.money.receivable)} tone={o.money.receivable.length ? "amber" : undefined} note="Every unpaid booking, any date" />
         <MoneyCard label="Bookings in this period" value={total} note={`${travellers} ${travellers === 1 ? "traveller" : "travellers"}, cancelled trips left out`} />
         <MoneyCard label="Active agencies" value={o.partners.ACTIVE ?? 0} note={suspended ? `${suspended} suspended` : "None suspended"} to={PATHS.B2B_PARTNERS} />

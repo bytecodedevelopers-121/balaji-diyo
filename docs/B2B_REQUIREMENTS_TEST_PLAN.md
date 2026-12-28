@@ -24,12 +24,12 @@ Create two staff users in the admin app (**Users**): one with role **B2B Finance
 | 2.1 | Sign in as Super Admin; open every **B2B Partners** screen | Everything is visible and editable | ☐ |
 | 2.2 | Sign in as the **B2B Finance** user | Can see partners, bookings, Payment receipts, Settlements, Overview; can approve a payment proof. Cannot approve/reject bookings or edit allotments | ☐ |
 | 2.3 | Sign in as the **B2B Operations** user | Can approve/reject/request changes on bookings, view travellers, manage allotments and SLA tickets, download manifests. Cannot verify payments or record settlements | ☐ |
-| 2.4 | Sign in to the portal as `admin@everest-new.example` (pending KYC) | Only the dashboard with a *Pending KYC* banner; no Catalog, Bookings or Wallet | ☐ |
+| 2.4 | Sign in to the portal as `admin@everest-new.example` (pending KYC) | Only the dashboard with a *Pending KYC* banner; no Catalog, Bookings or Payments | ☐ |
 | 2.5 | As `admin@himalaya-travels.example`, open a booking URL that belongs to Summit Credit (copy its id from the staff app) | Not found (404); no data from the other agency | ☐ |
 | 2.6 | Signed out, open `http://localhost:3000/b2b/catalog` | Redirected to `/b2b/login` | ☐ |
 | 2.7 | On the public site, open the demo package page | Only the public price shows; no partner/net price anywhere | ☐ |
 | 2.8 | As `agent@himalaya-travels.example` (booking agent) | Sees only bookings they created; no Team, Developer or Settlements | ☐ |
-| 2.9 | As `finance@himalaya-travels.example` | Sees all agency bookings, Wallet and Settlements; can pay, cannot book | ☐ |
+| 2.9 | As `finance@himalaya-travels.example` | Sees all agency bookings, Payments and Settlements; can pay, cannot book | ☐ |
 
 ## §3 Public website
 
@@ -91,8 +91,8 @@ Create two staff users in the admin app (**Users**): one with role **B2B Finance
 | 6.9 | Staff → **Reject** another (with reason) | Cancelled; partner sees the reason | ☐ |
 | 6.10 | Staff → **Request changes** on another | *Changes requested*; partner edits and **Resubmits**; back to *Pending approval* | ☐ |
 | 6.11 | Booking record fields | Reference, partner, package, departure date, passengers, booking date, partner price, payment summary, status | ☐ |
-| 6.12 | **Request amendment**; staff approves | Price difference charged/refunded; status back to Confirmed | ☐ |
-| 6.13 | **Cancel booking** | Cancelled; refund per the cancellation schedule goes to the wallet | ☐ |
+| 6.12 | **Request amendment**; staff approves | Amount due changes to the new price; status back to Confirmed | ☐ |
+| 6.13 | **Cancel booking** | Cancelled; amount due cleared, no refund | ☐ |
 | 6.14 | Staff → **Departures** → **Manifest** | Passenger list per departure | ☐ |
 
 ## §7 Payments: manual bank transfer, tracking, controls (Guide §3F, §3J)
@@ -107,7 +107,7 @@ Create two staff users in the admin app (**Users**): one with role **B2B Finance
 | 7.6 | Payment detail | Amount, date, method, reference, status for each payment | ☐ |
 | 7.7 | Staff proof detail / activity log | Shows which staff user verified it | ☐ |
 | 7.8 | Booking → Documents → receipt for each payment | Receipt prints | ☐ |
-| 7.9 | Pay from **wallet** (partial, then rest) | Advance, partial and full payments all work | ☐ |
+| 7.9 | Pay in installments (partial, then rest) | Partial and full payments both work | ☐ |
 
 ## §8 Payment example
 
@@ -125,7 +125,7 @@ Use a booking whose total you can set to **150,000** (e.g. a contract price that
 |---|---|---|---|
 | 9.1 | A booking that is Confirmed with a balance still due | Booking *Confirmed* + payment *Partly paid* shown side by side | ☐ |
 | 9.2 | Overdue: in the DB set a booking's `balanceDueAt` to yesterday, then refresh | Payment shows *Overdue*; it appears under staff **Overdue** tab | ☐ |
-| 9.3 | Cancel a part-paid booking | Payment *Refunded* / *Partly refunded* | ☐ |
+| 9.3 | Cancel a part-paid booking | Amount due cleared; payment received stays on the booking | ☐ |
 | 9.4 | Departure date passed on a confirmed booking (move date in DB, run sweep) | Booking *Completed* | ☐ |
 
 Status mapping: document *Inquiry / Pending* = **Pending approval**, *Processing* = **Awaiting advance / Amendment requested**. Payment *Advance due* = **Unpaid** with an advance amount due.

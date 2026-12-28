@@ -1,4 +1,4 @@
-import type { AnyB2BBooking, B2BUserRole, BookingStatus, CurrencyAmount, LedgerEntryType, PaymentStatus, ProofStatus } from "@/types/b2b";
+import type { AnyB2BBooking, B2BUserRole, BookingStatus, CurrencyAmount, PaymentStatus, ProofStatus } from "@/types/b2b";
 
 export const ROLE_LABELS: Record<B2BUserRole, string> = {
   AGENCY_ADMIN: "Agency Admin",
@@ -25,14 +25,6 @@ export const KYC_MAX_BYTES = 10 * 1024 * 1024;
 /** Older documents store codes like BUSINESS_REGISTRATION; anything else is the name staff typed. */
 export const docTypeLabel = (value: string): string =>
   /^[A-Z0-9_]+$/.test(value) ? value.replace(/_/g, " ").toLowerCase().replace(/^\w/, (c) => c.toUpperCase()) : value;
-
-export const LEDGER_TYPE_LABEL: Record<LedgerEntryType, string> = {
-  WALLET_TOPUP: "Top-up",
-  BOOKING_DEBIT: "Booking",
-  REFUND_CREDIT: "Refund",
-  COMMISSION_CREDIT: "Commission",
-  ADJUSTMENT: "Adjustment",
-};
 
 /**
  * Two-letter initials for an agency name. Parenthetical notes such as "(demo)" and anything that
@@ -103,7 +95,7 @@ export const BOOKING_STATUS_LABEL: Record<BookingStatus, string> = {
   AMENDMENT_REQUESTED: "Amendment requested", COMPLETED: "Completed", CANCELLED: "Cancelled",
 };
 export const PAYMENT_STATUS_LABEL: Record<PaymentStatus, string> = {
-  UNPAID: "Unpaid", PARTIALLY_PAID: "Partly paid", PAID: "Paid", PARTIALLY_REFUNDED: "Partly refunded", REFUNDED: "Refunded",
+  UNPAID: "Unpaid", PARTIALLY_PAID: "Partly paid", PAID: "Paid",
 };
 export const PROOF_STATUS_LABEL: Record<ProofStatus, string> = { PENDING: "To verify", APPROVED: "Verified", REJECTED: "Rejected" };
 

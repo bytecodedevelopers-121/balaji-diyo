@@ -10,7 +10,6 @@ import { BookingsWorkspace } from "@/components/b2b/BookingsWorkspace";
 import { PartnerDueTab } from "@/components/b2b/PartnerDueTab";
 import { PartnerMoneyStrip } from "@/components/b2b/PartnerMoneyStrip";
 import { PartnerAttention, PartnerRecentActivity } from "@/components/b2b/PartnerOverviewCards";
-import { PartnerWalletTab } from "@/components/b2b/PartnerWalletTab";
 import { PaymentProofsPanel } from "@/components/b2b/PaymentProofsPanel";
 import { StatementPanel } from "@/components/b2b/StatementPanel";
 import { PartnerContactsCard } from "@/components/b2b/PartnerContactsCard";
@@ -34,7 +33,7 @@ import { COMPANY_INFO } from "@/constants";
 import type { AdminPartnerDetail, KycDocument, TeamUser } from "@/types/b2b";
 
 type Dialog = { kind: "reject-doc"; doc: KycDocument } | { kind: "suspend" } | { kind: "reactivate" } | null;
-type TabKey = "overview" | "bookings" | "due" | "finance" | "payments" | "statement" | "pricing" | "kyc" | "users" | "activity";
+type TabKey = "overview" | "bookings" | "due" | "payments" | "statement" | "pricing" | "kyc" | "users" | "activity";
 
 const DIALOG_COPY = {
   "reject-doc": { title: "Reject document", body: "The agency sees this note and can upload a replacement.", label: "Reason", cta: "Reject document", tone: "danger" },
@@ -141,13 +140,11 @@ export default function B2BPartnerDetailPage() {
     </AdminCanvas>
   );
 
-  // "finance" keeps its name in the URL: links to an agency's wallet already use it.
   const tabs: UnderlineTab<TabKey>[] = [
     { value: "overview", label: "Overview" },
     ...(canSeeBookings ? [{ value: "bookings" as const, label: "Bookings" }] : []),
     ...(canSeeFinance ? [
       { value: "due" as const, label: "Amount due" },
-      { value: "finance" as const, label: "Wallet" },
       { value: "payments" as const, label: "Payments" },
       { value: "statement" as const, label: "Statement" },
     ] : []),
@@ -389,7 +386,6 @@ export default function B2BPartnerDetailPage() {
         {tab === "pricing" && <PartnerPackagePrices partnerId={p.id} currency={p.currency} />}
         {tab === "bookings" && <BookingsWorkspace partnerId={p.id} />}
         {tab === "due" && <PartnerDueTab partnerId={p.id} />}
-        {tab === "finance" && <PartnerWalletTab partner={p} />}
         {tab === "payments" && <PaymentProofsPanel partnerId={p.id} />}
         {tab === "statement" && <StatementPanel partner={p} />}
         {tab === "activity" && <AuditLogPanel partnerId={p.id} />}

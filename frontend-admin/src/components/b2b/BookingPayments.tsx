@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { CheckCircle2, Clock, Undo2, XCircle } from "lucide-react";
+import { CheckCircle2, Clock, XCircle } from "lucide-react";
 import { Pill, type PillTone } from "@/components/b2b/admin-kit";
 import { formatDateTime, formatMoney, fromCents } from "@/components/b2b/b2b-helpers";
 import { paymentHistory, type BookingBalance, type HistoryRow } from "@/components/b2b/booking-money";
@@ -39,7 +39,6 @@ export function BalanceBar({ balance: b, currency, applying = 0 }: { balance: Bo
 
 const KIND: Record<HistoryRow["kind"], { icon: typeof Clock; tone: PillTone; label: string; circle: string }> = {
   payment: { icon: CheckCircle2, tone: "emerald", label: "Verified", circle: "bg-emerald-50 text-emerald-600" },
-  refund: { icon: Undo2, tone: "slate", label: "Refunded", circle: "bg-slate-100 text-slate-500" },
   pending: { icon: Clock, tone: "amber", label: "To verify", circle: "bg-amber-50 text-amber-600" },
   rejected: { icon: XCircle, tone: "red", label: "Rejected", circle: "bg-red-50 text-red-600" },
 };
@@ -61,7 +60,7 @@ export function PaymentHistoryList({ booking, currentProofId, action }: { bookin
               {action && <div className="mt-1.5 flex flex-wrap gap-1.5 empty:hidden">{action(r)}</div>}
             </div>
             <div className="shrink-0 text-right">
-              <p className={cn("text-sm font-medium tabular-nums", r.kind === "rejected" ? "text-slate-400 line-through" : "text-slate-900")}>{r.kind === "refund" && "−"}{formatMoney(r.amount, r.currency)}</p>
+              <p className={cn("text-sm font-medium tabular-nums", r.kind === "rejected" ? "text-slate-400 line-through" : "text-slate-900")}>{formatMoney(r.amount, r.currency)}</p>
               <div className="mt-1"><Pill tone={k.tone} dot={false}>{k.label}</Pill></div>
             </div>
           </li>

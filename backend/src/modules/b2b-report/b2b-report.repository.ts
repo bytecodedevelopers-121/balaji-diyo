@@ -14,9 +14,9 @@ export class B2BReportRepository {
     return this.prisma.booking.groupBy({ by: ['b2bStatus', 'currency'], where: { channel: 'B2B', createdAt: { gte: from, lte: to } }, _count: { _all: true }, _sum: { numberOfTraveller: true, netPayable: true } });
   }
 
-  /** Payment rows by direction and currency (agencies settle in different currencies; never summed across them). */
+  /** Payments received by currency (agencies settle in different currencies; never summed across them). */
   collected(from: Date, to: Date) {
-    return this.prisma.b2BBookingPayment.groupBy({ by: ['direction', 'currency'], where: { createdAt: { gte: from, lte: to } }, _sum: { amount: true } });
+    return this.prisma.b2BBookingPayment.groupBy({ by: ['currency'], where: { createdAt: { gte: from, lte: to } }, _sum: { amount: true } });
   }
 
   /** What agencies still owe, on the same bookings every "amount due" counts (a trip can finish before it is paid for). */

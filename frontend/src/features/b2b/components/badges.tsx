@@ -13,7 +13,7 @@ export const BookingStatusBadge = ({ status }: { status: BookingStatus }) => <Ba
 export const RoleBadge = ({ role }: { role: B2BUserRole | null | undefined }) => <Badge label={role ? ROLE_LABELS[role] : "—"} color="purple" />;
 
 const PAYMENT: Record<PaymentStatus, [string, BadgeColor]> = {
-  UNPAID: ["Unpaid", "gray"], PARTIALLY_PAID: ["Partly paid", "orange"], PAID: ["Paid", "green"], PARTIALLY_REFUNDED: ["Partly refunded", "purple"], REFUNDED: ["Refunded", "purple"],
+  UNPAID: ["Unpaid", "gray"], PARTIALLY_PAID: ["Partly paid", "orange"], PAID: ["Paid", "green"],
 };
 /** Money status, shown next to (never instead of) the booking status. */
 export const PaymentStatusBadge = ({ status }: { status: PaymentStatus | null }) =>

@@ -82,7 +82,7 @@ const makeClient = (base: string) => ({
   },
 });
 
-/** Calls the Express API through the portal proxy: `portal.get("wallet/summary")` → GET /api/b2b/wallet/summary. */
+/** Calls the Express API through the portal proxy: `portal.get("dues")` → GET /api/b2b/dues. */
 export const portal = {
   ...makeClient("/b2b/api/partner"),
   session: async <T>(): Promise<T> => {

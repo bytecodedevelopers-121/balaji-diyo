@@ -3,7 +3,6 @@ import { formatDate } from "@/lib/formatDate";
 
 const esc = (v: unknown): string => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string);
 const money = (v: string | number, cur = "USD"): string => new Intl.NumberFormat("en-US", { style: "currency", currency: cur }).format(Number(v));
-const SOURCE: Record<string, string> = { WALLET: "Wallet", MANUAL: "Bank transfer" };
 
 const CSS = `body{font:14px/1.5 system-ui,sans-serif;color:#111;margin:32px auto;max-width:760px;padding:0 16px}h1{font-size:20px;margin:0}table{width:100%;border-collapse:collapse;margin:8px 0}
 td,th{padding:6px 4px;border-bottom:1px solid #e5e5e5;text-align:left}td.r,th.r{text-align:right}.muted{color:#666}.row{display:flex;justify-content:space-between;gap:16px;border-bottom:1px solid #eee;padding:5px 0}
@@ -21,7 +20,7 @@ function open(title: string, body: string): void {
 /** Staff copy of the agency invoice (net price, payments, balance). Everything is escaped; nothing is fetched. */
 export function printInvoice(b: B2BBooking, company: string): void {
   const partner = b.b2bPartner?.legalName ?? "";
-  const pays = (b.payments ?? []).map((p) => `<tr><td>${esc(formatDate(p.createdAt))}</td><td>${esc(p.receiptNo)}</td><td>${esc(SOURCE[p.source] ?? p.source)}${p.direction === "OUT" ? " (refund)" : ""}</td><td class="r">${p.direction === "OUT" ? "−" : ""}${esc(money(p.amount, p.currency))}</td></tr>`).join("");
+  const pays = (b.payments ?? []).map((p) => `<tr><td>${esc(formatDate(p.createdAt))}</td><td>${esc(p.receiptNo)}</td><td class="r">${esc(money(p.amount, p.currency))}</td></tr>`).join("");
   open(`Invoice ${b.reference}`, `
     <div class="head"><div><h1>${esc(company)}</h1></div><div style="text-align:right"><h1>Invoice</h1><div>INV-${esc(b.reference)}</div><div class="muted">${esc(formatDate(b.createdAt))}</div></div></div>
     <p class="muted" style="margin:0">Bill to</p><p style="margin:0 0 12px"><strong>${esc(partner)}</strong></p>
@@ -36,8 +35,8 @@ export function printReceipt(b: B2BBooking, receiptNo: string, company: string):
   const p = (b.payments ?? []).find((x) => x.receiptNo === receiptNo);
   if (!p) throw new Error("Receipt not found");
   open(`Receipt ${p.receiptNo}`, `
-    <div class="head"><div><h1>${esc(company)}</h1></div><div style="text-align:right"><h1>${p.direction === "OUT" ? "Refund note" : "Payment receipt"}</h1><div>${esc(p.receiptNo)}</div><div class="muted">${esc(formatDate(p.createdAt))}</div></div></div>
-    ${row(p.direction === "OUT" ? "Returned to" : "Received from", b.b2bPartner?.legalName ?? "")}${row("Booking", b.reference)}${row("Method", SOURCE[p.source] ?? p.source)}
-    ${row(p.direction === "OUT" ? "Amount refunded to wallet" : "Amount received", money(p.amount, p.currency))}${row("Booking total", money(b.netPayable ?? 0))}
+    <div class="head"><div><h1>${esc(company)}</h1></div><div style="text-align:right"><h1>Payment receipt</h1><div>${esc(p.receiptNo)}</div><div class="muted">${esc(formatDate(p.createdAt))}</div></div></div>
+    ${row("Received from", b.b2bPartner?.legalName ?? "")}${row("Booking", b.reference)}
+    ${row("Amount received", money(p.amount, p.currency))}${row("Booking total", money(b.netPayable ?? 0))}
     <p class="muted">Computer-generated receipt; no signature required.</p>`);
 }

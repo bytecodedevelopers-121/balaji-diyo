@@ -27,11 +27,6 @@ export interface TeamUser {
   role?: { id: string; name: string; b2bPartnerId: string | null };
 }
 
-export interface PartnerWallet {
-  currency: string;
-  walletBalance: string;
-}
-
 export interface B2BPartnerProfile {
   id: string;
   partnerCode: string;
@@ -49,7 +44,6 @@ export interface B2BPartnerProfile {
   rejectionReason: string | null;
   currency: string;
   kycDocuments: KycDocument[];
-  wallet: PartnerWallet;
   createdAt: string;
 }
 
@@ -137,7 +131,7 @@ export interface AgentPrice { currency: AgentPriceCurrency; price: string }
 
 export interface CatalogPackageRow {
   agentPrices: AgentPrice[];
-  /** The agency's wallet currency: it books and pays in this currency. */
+  /** The agency's settlement currency: it books and pays in this currency. */
   settlementCurrency: string;
   id: string;
   title: string;
@@ -216,34 +210,18 @@ export interface AdminAllotment {
   departure: { id: string; departureDate: string; totalSeats: number | null; bookedSeats: number; package: { id: string; title: string } };
 }
 
-// ── Phase 3: bookings, wallet, ledger ──────────────────────────────────────
+// ── Phase 3: bookings, payments ──────────────────────────────────────
 
 export type BookingStatus = "PENDING_APPROVAL" | "CHANGES_REQUESTED" | "CONFIRMED" | "AMENDMENT_REQUESTED" | "CANCELLED" | "COMPLETED";
-export type PaymentStatus = "UNPAID" | "PARTIALLY_PAID" | "PAID" | "PARTIALLY_REFUNDED" | "REFUNDED";
-export type FundingMethod = "WALLET" | "TRANSFER";
-export type LedgerEntryType = "WALLET_TOPUP" | "BOOKING_DEBIT" | "REFUND_CREDIT" | "COMMISSION_CREDIT" | "ADJUSTMENT";
+export type PaymentStatus = "UNPAID" | "PARTIALLY_PAID" | "PAID";
 
-export interface LedgerEntry {
-  id: string;
-  direction: "DEBIT" | "CREDIT";
-  entryType: LedgerEntryType;
-  amount: string;
+/** GET /b2b/dues: what the agency still owes on its bookings. */
+export interface DuesSummary {
   currency: string;
-  balanceAfter: string;
-  referenceType: string | null;
-  referenceId: string | null;
-  /** The booking this entry belongs to, when there is one. */
-  booking?: { id: string; reference: string } | null;
-  description: string | null;
-  createdAt: string;
-}
-
-export interface WalletSummary {
-  currency: string;
-  walletBalance: string;
-  /** Still owed on bookings the wallet could not cover; topping up pays it off automatically. */
   amountDue: string;
   dueBookings: number;
+  /** Older bookings in another currency; never added to `amountDue`. */
+  otherDues: { currency: string; amount: string; count: number }[];
 }
 
 export interface BookingTraveller {
@@ -320,12 +298,6 @@ export interface BookingAmendment {
   resolvedAt: string | null;
 }
 
-export interface BookingSettlement {
-  wallet: string;
-  walletPaid: string;
-  refunded: string;
-}
-
 export interface B2BBooking {
   kind: "BOOKING";
   pickupDetails?: string | null;
@@ -361,11 +333,8 @@ export interface B2BBooking {
   travellers: BookingTraveller[];
   invoice: { id: string; invoiceAmount: string; invoicePayType: string; invoiceStatus: number; invoiceNote: string | null; transactionCode: string } | null;
   amendments: BookingAmendment[];
-  settlement?: BookingSettlement;
-  ledger?: LedgerEntry[];
   createdAt: string;
   replayed?: boolean;
-  cancellation?: { amountPaid: string; penalty: string; refund: string; refundedToWallet: string; penaltyPct: number | null };
   priceDelta?: string;
 }
 
@@ -385,7 +354,6 @@ export interface B2BCustomBooking {
   netPayable: string | null;
   /** The agency's settlement currency (custom bookings are agreed in it). */
   currency: string;
-  fundingMethod: string | null;
   travellers: BookingTraveller[];
   createdAt: string;
 }
@@ -412,7 +380,6 @@ export interface InstantBookingInput {
   departureId: string;
   paxCount: number;
   travellers: TravellerInput[];
-  fundingMethod: FundingMethod;
   pickupDetails?: string;
 }
 
@@ -422,7 +389,6 @@ export type OnRequestInput =
       departureId: string;
       paxCount: number;
       travellers: TravellerInput[];
-      fundingMethod: FundingMethod;
       specialRequirement?: string;
     }
   | {
@@ -431,44 +397,19 @@ export type OnRequestInput =
       startDate: string; // the end date follows from the package duration
       travellers: (TravellerInput & { gender: string })[];
       specialRequirement?: string;
-      fundingMethod: FundingMethod;
     };
 
-export type LedgerAdjustmentInput =
-  { kind: "ADJUSTMENT"; direction: "DEBIT" | "CREDIT"; amount: number; description: string };
-
 // ── Phase 4: settlements, developer portal ────────────────────────────
-
-export interface SettlementStatusRow { count: number; grossClientPrice: string; netPayable: string; commission: string; agentMarkup: string }
 
 export interface SettlementSummary {
   period: { from: string; to: string };
   currency: string;
-  bookings: { byStatus: Record<string, SettlementStatusRow>; totals: { count: number; grossClientPrice: string; netPayable: string } };
-  commission: { earned: string; reversed: string; net: string };
-  agentMarkup: string;
-  ledger: {
-    byType: { entryType: LedgerEntryType; direction: "DEBIT" | "CREDIT"; count: number; amount: string }[];
-    topUps: string; bookingDebits: string; refunds: string; commissionPayouts: string; adjustmentsNet: string; cancellationPenaltiesRetained: string;
-  };
-  position: {
-    opening: { wallet: string };
-    closing: { wallet: string };
-    movement: { wallet: string };
-    reconciles: boolean;
-    current: { wallet: string };
-  };
+  bookings: { byStatus: Record<string, { count: number; netPayable: string }>; totals: { count: number; netPayable: string } };
+  /** Verified payments received in the period, one row per currency. */
+  payments: { currency: string; amount: string; count: number }[];
+  /** Owed right now, whatever the period. */
+  due: { amount: string; count: number; other: { currency: string; amount: string; count: number }[] };
 }
-
-export interface SettlementOverviewRow {
-  id: string; partnerCode: string; legalName: string; status: B2BPartnerStatus; currency: string;
-  walletBalance: string;
-  period: { topUps: string; bookingDebits: string; refunds: string; commissionPayouts: string };
-}
-
-export type RecordSettlementInput =
-  | { kind: "COMMISSION_CREDIT"; amount: number; description: string; settlementRef?: string }
-  | { kind: "ADJUSTMENT"; direction: "DEBIT" | "CREDIT"; amount: number; description: string; settlementRef?: string };
 
 export const WEBHOOK_EVENTS = ["booking.confirmed", "booking.approved", "booking.cancelled", "booking.rejected"] as const;
 export type WebhookEvent = (typeof WEBHOOK_EVENTS)[number];
@@ -518,8 +459,6 @@ export interface PaymentProof {
 export interface BookingPayment {
   id: string;
   receiptNo: string;
-  direction: "IN" | "OUT";
-  source: "WALLET" | "MANUAL";
   amount: string;
   currency: string;
   note: string | null;

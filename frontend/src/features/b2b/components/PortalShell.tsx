@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import {
-  BookOpenText, Building2, Contact, ChevronDown, History, LayoutDashboard, LogOut, Menu, PanelLeftClose, PanelLeftOpen, ReceiptText, ShieldCheck, UserRound, Users, Wallet, Package, type LucideIcon,
+  BookOpenText, Building2, Contact, ChevronDown, History, LayoutDashboard, LogOut, Menu, PanelLeftClose, PanelLeftOpen, ReceiptText, ShieldCheck, UserRound, Users, Banknote, Package, type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { portal } from "../lib/api";
@@ -27,7 +27,7 @@ const NAV: NavGroup[] = [
   {
     title: "Money",
     items: [
-      { href: "/b2b/wallet", label: "Wallet", icon: Wallet, needsActive: true },
+      { href: "/b2b/payments", label: "Payments", icon: Banknote, needsActive: true },
       { href: "/b2b/settlements", label: "Settlements", icon: ReceiptText, needsActive: true, perm: "read:portal_finance" },
     ],
   },

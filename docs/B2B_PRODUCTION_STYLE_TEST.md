@@ -52,7 +52,7 @@ Create the real trips. The document centres on **Muktinath Darshan** and **Kaila
 - [ ] Public site → **Partner with us** → register at `/b2b/register`: business name, contact person, address, phone, email, registration number and a real KYC document (PDF or photo).
 - [ ] As Agency A: you can sign in but only see the *Pending KYC* dashboard.
 - [ ] Super Admin → **Partners** → open Agency A → view the document → **Verify** → **Approve & Activate**.
-- [ ] Agency A reloads: Catalog, Bookings, Wallet and the other sections appear.
+- [ ] Agency A reloads: Catalog, Bookings, Payments and the other sections appear.
 
 **Agency B is created by staff**
 - [ ] Super Admin → **Create agency** with an admin email you control.
@@ -66,7 +66,7 @@ Create the real trips. The document centres on **Muktinath Darshan** and **Kaila
 
 - [ ] Agency A admin → **Team → Invite**: a booking agent and a finance manager (real emails).
 - [ ] Booking agent: can book, but can't see Team, Settlements or other people's bookings.
-- [ ] Finance manager: can see all bookings and Wallet, and can pay, but can't book.
+- [ ] Finance manager: can see all bookings and Payments, and can pay, but can't book.
 
 ## Phase 5: Partner pricing (§5)
 
@@ -87,7 +87,7 @@ All of these are done by **Agency A's booking agent** unless stated.
   - [ ] Operations staff → **Request changes** with a note → the agent edits the details and **Resubmits** → Operations **Approves**.
 - [ ] Another on-request booking → Operations **Rejects** with a reason → the agent sees it as cancelled, with the reason.
 - [ ] Confirmed booking → **Request amendment** (add a pilgrim) → Operations approves → the price difference shows.
-- [ ] **Cancel** one booking → the refund follows the cancellation schedule.
+- [ ] **Cancel** one booking → the amount due is cleared and nothing is refunded.
 - [ ] Agency B tries to open one of Agency A's bookings by URL → not found.
 
 ## Phase 7: Payments by bank transfer (§7, §8, §9)
@@ -102,14 +102,14 @@ Reproduce the document's example on the Kailash group booking, using real transf
 - [ ] Pay the rest → payment is *Paid* and the travel voucher appears.
 - [ ] Booking → **Documents**: print the confirmation, invoice, a receipt for each payment, and the voucher (§4.2).
 - [ ] The activity log shows which finance user verified each payment (§7.3).
-- [ ] **Agency B**: top up the wallet by transfer (Wallet → **I paid by transfer**), let Finance approve it, then book from the wallet.
+- [ ] **Agency B**: book a package, pay it from **Payments → Pay** with a receipt, and let Finance approve it.
 
 ## Phase 8: Reports (§10), signed in as Super Admin and Finance staff
 
 - [ ] **Overview**: partner counts, bookings, collected, receivable, awaiting verification and departure fill, all matching what you did above.
 - [ ] **Bookings → All**: filter by agency, package, **departure**, payment status and date range. Each filter matches your bookings.
 - [ ] **Export CSV** and **Departures → Manifest**: open them and check the pilgrims and amounts.
-- [ ] **Settlements**: reconcile Agency B and record its repayment.
+- [ ] **Settlements**: Agency B's payments received and amount due match what you did above.
 
 ## Phase 9: Things that need time to pass
 
@@ -124,7 +124,7 @@ Check these over the following days, without editing the database:
 
 ## Not tested (out of scope for now)
 
-Online gateways (eSewa, Khalti, Fonepay, UPI) and PACO card top-ups. Record those methods as bank transfers.
+Online gateways (eSewa, Khalti, Fonepay, UPI) and PACO card payments. Record those methods as bank transfers.
 
 ## When something fails
 

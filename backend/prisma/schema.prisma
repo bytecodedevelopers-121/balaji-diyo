@@ -1366,7 +1366,6 @@ model CustomBooking {
   b2bStatusReason String?           @db.Text
   // Agreed at approval (custom itineraries have no catalog price).
   netPayable      Decimal?          @db.Decimal(12, 2)
-  fundingMethod   String?
 
   travellers CustomTraveller[]
 
@@ -1463,10 +1462,6 @@ model Payment {
   currency      String         @default("USD") @db.VarChar(3)
   exchangeRate  Decimal?       @db.Decimal(12, 4)
   chargedAmount Decimal?       @db.Decimal(14, 2)
-  // Set only for B2B wallet top-ups (bookingId stays null). Server-assigned,
-  // never accepted from a request body.
-  b2bPartnerId  String?
-  b2bPartner    B2BPartner?    @relation(fields: [b2bPartnerId], references: [id], onDelete: Restrict)
   status        PaymentStatus  @default(PENDING)
 
   gatewayReference     String? // nabil_pay_id / hbl_order_id / nica_reference_no
@@ -1649,8 +1644,6 @@ enum B2BPaymentStatus {
   UNPAID
   PARTIALLY_PAID
   PAID
-  PARTIALLY_REFUNDED
-  REFUNDED
 }
 
 model B2BPartner {
@@ -1671,8 +1664,7 @@ model B2BPartner {
   kycVerifiedById String?
   rejectionReason String?   @db.Text
 
-  currency      String  @default("USD") @db.VarChar(3)
-  walletBalance Decimal @default(0) @db.Decimal(12, 2)
+  currency String @default("USD") @db.VarChar(3)
 
   users          User[]
   roles          Role[]
@@ -1682,8 +1674,6 @@ model B2BPartner {
   packagePrices  B2BPartnerPackagePrice[]
   contacts       B2BPartnerContact[]
   allotments     B2BInventoryAllotment[]
-  ledgerEntries  B2BLedgerEntry[]
-  topUpPayments  Payment[]
   apiKeys        B2BApiKey[]
   webhooks       B2BWebhookEndpoint[]
   clientStates   B2BClientState[]
@@ -1775,47 +1765,7 @@ model B2BInventoryAllotment {
   @@map("b2b_inventory_allotments")
 }
 
-// ==================== B2B LEDGER & WALLET (Phase 3) ====================
-
-enum LedgerDirection {
-  DEBIT
-  CREDIT
-}
-
-enum LedgerEntryType {
-  WALLET_TOPUP
-  BOOKING_DEBIT
-  REFUND_CREDIT
-  COMMISSION_CREDIT
-  ADJUSTMENT
-}
-
-// Every entry moves the wallet: DEBIT lowers walletBalance, CREDIT raises it.
-// Invariant: walletBalance = Σ (CREDIT − DEBIT).
-// Append-only: a database trigger rejects UPDATE and DELETE (see migration).
-model B2BLedgerEntry {
-  id        String     @id @default(cuid())
-  partnerId String
-  partner   B2BPartner @relation(fields: [partnerId], references: [id], onDelete: Restrict)
-
-  direction     LedgerDirection
-  entryType     LedgerEntryType
-  amount        Decimal         @db.Decimal(12, 2)
-  currency      String          @default("USD") @db.VarChar(3)
-  balanceAfter  Decimal         @db.Decimal(12, 2) // walletBalance after this entry
-  referenceType String? // BOOKING | PAYMENT | CUSTOM_BOOKING | INVOICE | AMENDMENT
-  referenceId   String?
-  description   String?
-  createdById   String?
-
-  createdAt DateTime @default(now())
-
-  @@index([partnerId, createdAt])
-  @@index([referenceType, referenceId])
-  @@map("b2b_ledger_entries")
-}
-
-// Pending/decided change requests on a confirmed booking (price delta posted to the ledger on approval).
+// Pending/decided change requests on a confirmed booking (the price change adjusts what is due on approval).
 model B2BBookingAmendment {
   id        String  @id @default(cuid())
   bookingId String
@@ -1903,8 +1853,8 @@ model B2BWebhookDelivery {
 
 // ==================== B2B MANUAL PAYMENT PROOFS ====================
 // A partner pays outside the portal (bank transfer, UPI, remittance, wallet app) and submits the
-// reference + receipt. Finance staff verify it; approval credits the wallet through the ledger,
-// keyed on this row's id so it can only ever credit once. A given (method, reference) can only be
+// reference + receipt for one booking. Finance staff verify it; approval records a booking payment,
+// keyed on this row's id so it can only ever count once. A given (method, reference) can only be
 // used by one non-rejected proof (partial unique index in the migration SQL).
 enum B2BPaymentMethod {
   BANK_TRANSFER
@@ -1926,9 +1876,8 @@ model B2BPaymentProof {
   id        String     @id @default(cuid())
   partnerId String
   partner   B2BPartner @relation(fields: [partnerId], references: [id], onDelete: Restrict)
-  // Set = pays this booking directly (no wallet movement); null = tops up the wallet.
-  bookingId String?
-  booking   Booking?   @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  bookingId String
+  booking   Booking    @relation(fields: [bookingId], references: [id], onDelete: Restrict)
 
   submittedById String
   method        B2BPaymentMethod
@@ -1946,7 +1895,6 @@ model B2BPaymentProof {
   reviewedById   String?
   reviewedAt     DateTime?
   reviewNote     String?               @db.Text
-  ledgerEntryId  String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1957,33 +1905,19 @@ model B2BPaymentProof {
   @@map("b2b_payment_proofs")
 }
 
-enum B2BPaymentDirection {
-  IN // payment received for the booking
-  OUT // refund returned to the agency wallet
-}
-
-enum B2BBookingPaymentSource {
-  WALLET
-  MANUAL // verified transfer receipt (B2BPaymentProof)
-}
-
-// One row per verified movement of money for a booking.
-// Receipts are generated from IN rows. Wallet rows point at their ledger entries.
+// One row per verified payment received for a booking; each has its own receipt number. Append-only (database trigger).
 model B2BBookingPayment {
-  id            String                  @id @default(cuid())
-  bookingId     String
-  booking       Booking                 @relation(fields: [bookingId], references: [id], onDelete: Restrict)
-  partnerId     String
-  receiptNo     String                  @unique
-  direction     B2BPaymentDirection
-  source        B2BBookingPaymentSource
-  amount        Decimal                 @db.Decimal(12, 2)
-  currency      String                  @default("USD") @db.VarChar(3)
-  proofId       String?
-  ledgerEntryId String?
-  note          String?
-  createdById   String?
-  createdAt     DateTime                @default(now())
+  id          String   @id @default(cuid())
+  bookingId   String
+  booking     Booking  @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  partnerId   String
+  receiptNo   String   @unique
+  amount      Decimal  @db.Decimal(12, 2)
+  currency    String   @default("USD") @db.VarChar(3)
+  proofId     String?
+  note        String?
+  createdById String?
+  createdAt   DateTime @default(now())
 
   @@index([bookingId, createdAt])
   @@index([partnerId, createdAt])

@@ -10,7 +10,6 @@ import { bookingBalance } from "@/components/b2b/booking-money";
 import { ProofReview } from "@/components/b2b/ProofReview";
 import { AgencyMark, BookingStatusBadge, PaymentStatusBadge } from "@/components/b2b/b2b-ui";
 import { LoadingBlock, MoneyCard, linkClass } from "@/components/b2b/ops-ui";
-import { EntryTypePill, SignedAmount } from "@/components/b2b/wallet-console";
 import { bookingCurrency, bookingRef, formatDateTime, formatDay, formatMoney, fromCents, travelCountdown } from "@/components/b2b/b2b-helpers";
 import { useB2BBooking } from "@/hooks/queries/useB2BOps";
 import { usePermission } from "@/hooks/usePermission";
@@ -21,7 +20,7 @@ import { toast } from "@/lib/toast";
 import { cn } from "@/utils";
 import { PATHS } from "@/constants/PATHS";
 import { COMPANY_INFO } from "@/constants";
-import { TRAVELLER_DOC_LABELS, type AnyB2BBooking, type B2BBooking, type BookingAmendment, type BookingTraveller } from "@/types/b2b";
+import { TRAVELLER_DOC_LABELS, type AnyB2BBooking, type BookingAmendment, type BookingTraveller } from "@/types/b2b";
 
 const openFile = (url: string) => { openPrivateFile(url).catch((e) => toast.error(getErrorMessage(e, "The file could not be opened."))); };
 
@@ -145,7 +144,6 @@ function Detail({ b }: { b: AnyB2BBooking }) {
           )}
 
           {full && full.amendments.length > 0 && <Amendments rows={full.amendments} currency={currency} />}
-          {full?.ledger && full.ledger.length > 0 && <WalletMovements booking={full} />}
         </div>
 
         <aside className="space-y-6">
@@ -168,20 +166,12 @@ function Detail({ b }: { b: AnyB2BBooking }) {
                 {Number(full.commissionAmount) > 0 && <Line label="Commission">−{formatMoney(full.commissionAmount ?? 0, currency)}</Line>}
                 {Number(full.agentMarkup) > 0 && <Line label="Agency markup">{formatMoney(full.agentMarkup ?? 0, currency)}</Line>}
                 <Line label="Net price" strong>{full.netPayable ? formatMoney(full.netPayable, currency) : "—"}</Line>
+                <Line label="Paid">{formatMoney(full.amountPaid, currency)}</Line>
+                <Line label="Still due" strong>{formatMoney(full.outstanding, currency)}</Line>
               </dl>
             </AdminCard>
           )}
 
-          {full?.settlement && (
-            <AdminCard className="p-6">
-              <SectionTitle title="How it was paid" />
-              <dl className="divide-y divide-slate-100">
-                <Line label="From the wallet">{formatMoney(full.settlement.walletPaid, currency)}</Line>
-                {Number(full.settlement.manual) > 0 && <Line label="By verified transfer">{formatMoney(full.settlement.manual ?? 0, currency)}</Line>}
-                {Number(full.settlement.refunded) > 0 && <Line label="Refunded to the wallet">{formatMoney(full.settlement.refunded, currency)}</Line>}
-              </dl>
-            </AdminCard>
-          )}
         </aside>
       </div>
 
@@ -253,22 +243,6 @@ function Amendments({ rows, currency }: { rows: BookingAmendment[]; currency: st
             </li>
           );
         })}
-      </ul>
-    </AdminCard>
-  );
-}
-
-function WalletMovements({ booking }: { booking: B2BBooking }) {
-  return (
-    <AdminCard className="p-6">
-      <SectionTitle title="Wallet movements for this booking" />
-      <ul className="divide-y divide-slate-100">
-        {(booking.ledger ?? []).map((e) => (
-          <li key={e.id} className="flex items-start justify-between gap-4 py-3 text-sm first:pt-0 last:pb-0">
-            <div className="min-w-0"><EntryTypePill type={e.entryType} /><p className="mt-1 break-words text-xs text-slate-500">{[formatDateTime(e.createdAt), e.description].filter(Boolean).join(" · ")}</p></div>
-            <SignedAmount amount={e.amount} currency={e.currency} direction={e.direction} />
-          </li>
-        ))}
       </ul>
     </AdminCard>
   );

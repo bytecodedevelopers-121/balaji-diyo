@@ -5,7 +5,7 @@ import { AdminButton, AdminCard, TablePager } from "@/components/b2b/admin-kit";
 import { BookingStatusBadge } from "@/components/b2b/b2b-ui";
 import { AdminTable, type DataColumn } from "@/components/b2b/data-table";
 import { DateField, LoadingBlock, linkClass } from "@/components/b2b/ops-ui";
-import { FilterSelect } from "@/components/b2b/wallet-console";
+import { FilterSelect } from "@/components/b2b/filter-select";
 import { formatDay, formatMoney, travelCountdown } from "@/components/b2b/b2b-helpers";
 import { usePackageOptions, usePartnerOptions, useTravelBoardAgencies, useTravelBoardBookings, useTravelBoardDestinations } from "@/hooks/queries/useB2BOps";
 import { useUrlFilters } from "@/hooks/useUrlFilters";

@@ -82,7 +82,7 @@ export function QuotePanel({ pkg, departureId, onDepartureChange }: { pkg: Catal
                   <div className="flex justify-between gap-4"><dt className="text-neutral-600">{formatLabelledMoney(quote.unitPrice, cur)} × {quote.paxCount} {quote.paxCount === 1 ? "traveller" : "travellers"}</dt><dd className="tabular-nums text-neutral-900">{formatLabelledMoney(quote.netPayable, cur)}</dd></div>
                   <div className="flex items-baseline justify-between gap-4 border-t border-(--b2b-hairline) pt-2"><dt className="font-medium text-neutral-900">Total you pay</dt><dd className="text-lg font-semibold tabular-nums text-neutral-900">{formatLabelledMoney(quote.netPayable, cur)}</dd></div>
                 </dl>
-                <p className="mt-2 text-xs text-neutral-500">{priceSourceLabel(quote)} · net, charged to your {cur} wallet</p>
+                <p className="mt-2 text-xs text-neutral-500">{priceSourceLabel(quote)} · net, payable in {cur}</p>
                 {(quote.reasons.length > 0 || quote.warnings.length > 0) && (
                   <ul className="mt-3 space-y-1.5">
                     {quote.reasons.map((r) => <li key={r.code} className="flex items-start gap-2 text-xs text-red-700"><AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />{r.message}</li>)}

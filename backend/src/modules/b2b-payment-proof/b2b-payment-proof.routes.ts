@@ -6,7 +6,7 @@ import { partnerOperational, requireInternalStaff } from '../../common/guards/b2
 import asyncHandler from '../../common/utils/asyncHandler';
 import { uploadPaymentProof } from '../../config/multer';
 
-// Partner routes — mounted at /api/b2b. Same roles as a gateway top-up: agency admin and finance manager.
+// Partner routes — mounted at /api/b2b. Agency admin and finance manager.
 export const partnerPaymentProofRoutes = Router();
 partnerPaymentProofRoutes.get('/payments/instructions', ...partnerOperational('read:portal_finance'), asyncHandler(c.instructions));
 partnerPaymentProofRoutes.get('/payments/proofs', ...partnerOperational('read:portal_finance'), asyncHandler(c.listMine));

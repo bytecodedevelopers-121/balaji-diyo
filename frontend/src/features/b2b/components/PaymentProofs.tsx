@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { CheckCircle2, ChevronDown, Clock, FileText, Landmark, Undo2, UploadCloud, X, XCircle } from "lucide-react";
+import { CheckCircle2, ChevronDown, Clock, FileText, Landmark, UploadCloud, X, XCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { portal, useAction, useQuery, type Page } from "../lib/api";
 import { PROOF_STATUS, formatDate, formatMoney } from "../lib/format";
@@ -45,7 +45,7 @@ export function bookingBalance(detail: B2BBooking | undefined, fallbackOutstandi
   const total = detail ? toCents(detail.netPayable ?? 0) : outstanding;
   const pendingProofs = (detail?.proofs ?? []).filter((p) => p.status === "PENDING" && p.id !== excludeProofId);
   const pending = pendingProofs.reduce((s, p) => s + toCents(p.amount), 0);
-  const installments = (detail?.payments ?? []).filter((p) => p.direction === "IN").length;
+  const installments = (detail?.payments ?? []).length;
   return { total, paid, pending, outstanding, payable: Math.max(0, outstanding - pending), pendingCount: pendingProofs.length, installments };
 }
 
@@ -96,15 +96,15 @@ const Stat = ({ label, value, note, tone, strong }: { label: string; value: stri
 const Legend = ({ className, label }: { className: string; label: string }) => <span className="inline-flex items-center gap-1.5"><span className={cn("size-2 rounded-full", className)} />{label}</span>;
 
 export type HistoryRow =
-  | { kind: "payment"; key: string; id: string; at: string; title: string; ref: string; amount: string; direction: "IN" | "OUT"; receiptNo: string }
+  | { kind: "payment"; key: string; id: string; at: string; title: string; ref: string; amount: string; receiptNo: string }
   | { kind: "proof"; key: string; id: string; at: string; title: string; ref: string; amount: string; status: "PENDING" | "REJECTED"; note: string | null; fileName: string };
 
-/** Every money movement on a booking, newest first: verified payments, refunds, and receipts pending or rejected. */
+/** Every money movement on a booking, newest first: verified payments, and receipts pending or rejected. */
 export function paymentHistoryRows(detail: B2BBooking): HistoryRow[] {
   return [
     ...(detail.payments ?? []).map((p): HistoryRow => ({
-      kind: "payment", key: `pay:${p.id}`, id: p.id, at: p.createdAt, ref: p.receiptNo, amount: p.amount, direction: p.direction, receiptNo: p.receiptNo,
-      title: p.direction === "OUT" ? "Refund" : p.source === "WALLET" ? "Paid from wallet" : "Bank transfer",
+      kind: "payment", key: `pay:${p.id}`, id: p.id, at: p.createdAt, ref: p.receiptNo, amount: p.amount, receiptNo: p.receiptNo,
+      title: "Payment received",
     })),
     // Approved receipts already appear above as the payment they created.
     ...(detail.proofs ?? []).filter((p) => p.status !== "APPROVED").map((p): HistoryRow => ({
@@ -127,11 +127,10 @@ export function PaymentHistory({ detail, cur, highlightProofId, title = "Payment
           {rows.map((r) => {
             const current = r.kind === "proof" && r.id === highlightProofId;
             const rejected = r.kind === "proof" && r.status === "REJECTED";
-            const refund = r.kind === "payment" && r.direction === "OUT";
-            const Icon = refund ? Undo2 : r.kind === "payment" ? CheckCircle2 : rejected ? XCircle : Clock;
+            const Icon = r.kind === "payment" ? CheckCircle2 : rejected ? XCircle : Clock;
             return (
               <li key={r.key} className={cn("flex items-start gap-3 px-4 py-3", current && "bg-amber-50/70")}>
-                <span className={cn("mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full", refund ? "bg-purple-50 text-purple-600" : r.kind === "payment" ? "bg-green-50 text-green-600" : rejected ? "bg-red-50 text-red-500" : "bg-amber-50 text-amber-600")}>
+                <span className={cn("mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full", r.kind === "payment" ? "bg-green-50 text-green-600" : rejected ? "bg-red-50 text-red-500" : "bg-amber-50 text-amber-600")}>
                   <Icon className="size-4" aria-hidden="true" />
                 </span>
                 <div className="min-w-0 flex-1">
@@ -144,12 +143,12 @@ export function PaymentHistory({ detail, cur, highlightProofId, title = "Payment
                   {action && <div className="mt-1.5 flex flex-wrap gap-3 text-xs">{action(r)}</div>}
                 </div>
                 <div className="shrink-0 text-right">
-                  <p className={cn("text-sm font-semibold tabular-nums", rejected ? "text-neutral-400 line-through" : refund ? "text-purple-700" : "text-neutral-900")}>
-                    {refund ? "−" : ""}{formatMoney(r.amount, cur)}
+                  <p className={cn("text-sm font-semibold tabular-nums", rejected ? "text-neutral-400 line-through" : "text-neutral-900")}>
+                    {formatMoney(r.amount, cur)}
                   </p>
                   {r.kind === "proof"
                     ? <Badge label={PROOF_STATUS[r.status].label} color={PROOF_STATUS[r.status].color} />
-                    : <Badge label={refund ? "Refunded" : "Verified"} color={refund ? "purple" : "green"} />}
+                    : <Badge label="Verified" color="green" />}
                 </div>
               </li>
             );
@@ -211,18 +210,18 @@ function ReceiptDrop({ file, onChange, error }: { file: File | null; onChange: (
   );
 }
 
-/** Submit a transfer receipt for finance to verify. For a booking it may be one installment of several. */
-export function SubmitProofModal({ open, onClose, onDone, booking, detail: given }: { open: boolean; onClose: () => void; onDone: () => void; booking?: { id: string; reference: string; outstanding: string; currency?: string | null }; /** The booking, when the caller already has it loaded. */ detail?: B2BBooking }) {
+/** Submit a transfer receipt for a booking, for finance to verify. It may be one installment of several. */
+export function SubmitProofModal({ open, onClose, onDone, booking, detail: given }: { open: boolean; onClose: () => void; onDone: () => void; booking: { id: string; reference: string; outstanding: string; currency?: string | null }; /** The booking, when the caller already has it loaded. */ detail?: B2BBooking }) {
   const instructions = useQuery<{ instructions: string | null; currency: string }>(open ? "proof-instructions" : null, () => portal.get("payments/instructions"));
-  const detailQ = useQuery<B2BBooking>(open && booking && !given ? `proof-booking:${booking.id}` : null, () => portal.get(`bookings/${booking!.id}`));
+  const detailQ = useQuery<B2BBooking>(open && !given ? `proof-booking:${booking.id}` : null, () => portal.get(`bookings/${booking.id}`));
   const detail = given ?? detailQ.data;
   // Transfers are made in the agency's settlement currency (a booking's own currency is the same).
-  const cur = booking?.currency ?? instructions.data?.currency ?? "USD";
+  const cur = booking.currency ?? instructions.data?.currency ?? "USD";
   const [f, setF] = useState<ProofForm>(EMPTY);
   const [file, setFile] = useState<File | null>(null);
   const [errors, setErrors] = useState<FieldErrors>({});
   const submit = useAction((form: FormData) => portal.upload<PaymentProof>("payments/proofs", form), { success: "Payment submitted for verification" });
-  const balance = useMemo(() => (booking ? bookingBalance(detail, booking.outstanding) : null), [booking, detail]);
+  const balance = useMemo(() => bookingBalance(detail, booking.outstanding), [booking.outstanding, detail]);
 
   const set = <K extends keyof ProofForm>(k: K, v: ProofForm[K]) => { setF((p) => ({ ...p, [k]: v })); if (errors[k]) setErrors((e) => ({ ...e, [k]: undefined })); };
   const reset = () => { setF(EMPTY()); setFile(null); setErrors({}); submit.clearError(); };
@@ -230,17 +229,17 @@ export function SubmitProofModal({ open, onClose, onDone, booking, detail: given
 
   const amountValid = /^\d{1,7}(\.\d{1,2})?$/.test(f.amount.trim()) && Number(f.amount) > 0;
   const amountCents = amountValid ? toCents(f.amount) : 0;
-  const fullyCovered = !!balance && balance.payable === 0;
-  const remainingAfter = balance ? balance.payable - amountCents : 0;
-  const overBy = balance && amountValid && remainingAfter < 0 ? -remainingAfter : 0;
+  const fullyCovered = balance.payable === 0;
+  const remainingAfter = balance.payable - amountCents;
+  const overBy = amountValid && remainingAfter < 0 ? -remainingAfter : 0;
 
   const validate = (): FieldErrors => {
     const e: FieldErrors = {};
     if (f.referenceNo.trim().length < 4) e.referenceNo = "Enter the transaction / reference number from your receipt (at least 4 characters).";
     if (!amountValid) e.amount = `Enter the amount you sent in ${cur}, up to 2 decimals.`;
-    else if (overBy > 0 && balance) e.amount = balance.pending > 0
+    else if (overBy > 0) e.amount = balance.pending > 0
       ? `Only ${formatMoney(fromCents(balance.payable), cur)} is left after the ${formatMoney(fromCents(balance.pending), cur)} already awaiting verification.`
-      : `Only ${formatMoney(fromCents(balance.payable), cur)} is still due on ${booking?.reference}.`;
+      : `Only ${formatMoney(fromCents(balance.payable), cur)} is still due on ${booking.reference}.`;
     if (f.transferredAt && f.transferredAt > today()) e.transferredAt = "The transfer date cannot be in the future.";
     if (!file) e.file = "Attach the receipt or bank slip for this transfer.";
     else if (!ACCEPT.includes(file.type)) e.file = "Only PDF, JPG, PNG or WebP files are accepted.";
@@ -256,23 +255,23 @@ export function SubmitProofModal({ open, onClose, onDone, booking, detail: given
     form.append("method", f.method);
     form.append("referenceNo", f.referenceNo.trim());
     form.append("amount", fromCents(amountCents));
-    if (booking) form.append("bookingId", booking.id);
+    form.append("bookingId", booking.id);
     if (f.transferredAt) form.append("transferredAt", f.transferredAt);
     if (f.note.trim()) form.append("note", f.note.trim());
     form.append("receipt", file);
     if (await submit.run(form)) { reset(); onDone(); onClose(); }
   };
 
-  const quick = balance && balance.payable > 0
+  const quick = balance.payable > 0
     ? [{ label: "Full balance", cents: balance.payable }, ...(balance.payable >= 200 ? [{ label: "50%", cents: Math.round(balance.payable / 2) }] : [])]
     : [];
 
   const footer = (
     <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <p className="text-xs text-neutral-500">{booking ? "The booking is credited only after our finance team verifies the receipt." : "Your wallet is credited only after our finance team verifies the receipt."}</p>
+      <p className="text-xs text-neutral-500">The booking is credited only after our finance team verifies the receipt.</p>
       <div className="flex shrink-0 justify-end gap-2">
         <Btn variant="secondary" onClick={close} disabled={submit.pending}>Cancel</Btn>
-        <Btn onClick={send} loading={submit.pending} disabled={fullyCovered || (!!booking && detailQ.loading)}>
+        <Btn onClick={send} loading={submit.pending} disabled={fullyCovered || detailQ.loading}>
           {amountValid ? `Submit ${formatMoney(fromCents(amountCents), cur)}` : "Submit for verification"}
         </Btn>
       </div>
@@ -280,15 +279,15 @@ export function SubmitProofModal({ open, onClose, onDone, booking, detail: given
   );
 
   return (
-    <Modal open={open} onClose={close} title={booking ? `Pay booking ${booking.reference}` : "Submit a payment you made"} wide footer={footer}>
+    <Modal open={open} onClose={close} title={`Pay booking ${booking.reference}`} wide footer={footer}>
       <div className="space-y-6">
-        {balance && (detail
+        {detail
           ? <BalanceSummary b={balance} cur={cur} detail={detail} amountCents={amountCents} />
           : detailQ.loading
             ? <div className="h-36 animate-pulse rounded-xl bg-neutral-100" aria-label="Loading balance" />
-            : <Alert variant="warning">Could not load the payment history for {booking?.reference}. {formatMoney(fromCents(balance.outstanding), cur)} is due; receipts already awaiting verification are not shown.</Alert>)}
+            : <Alert variant="warning">Could not load the payment history for {booking.reference}. {formatMoney(fromCents(balance.outstanding), cur)} is due; receipts already awaiting verification are not shown.</Alert>}
 
-        {fullyCovered && balance && (
+        {fullyCovered && (
           <Alert variant="warning" title="Nothing left to submit">
             The {formatMoney(fromCents(balance.pending), cur)} already awaiting verification covers the full balance. If a receipt is rejected you can submit a new one here.
           </Alert>
@@ -296,7 +295,7 @@ export function SubmitProofModal({ open, onClose, onDone, booking, detail: given
         {submit.error && <Alert variant="error">{submit.error}</Alert>}
 
         {instructions.data?.instructions && (
-          <details className="group rounded-xl border border-blue-200 bg-blue-50/60 px-4 py-3" open={!balance || balance.installments === 0}>
+          <details className="group rounded-xl border border-blue-200 bg-blue-50/60 px-4 py-3" open={balance.installments === 0}>
             <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-medium text-blue-900">
               <span className="inline-flex items-center gap-2"><Landmark className="size-4" aria-hidden="true" />Where to send the money</span>
               <ChevronDown className="size-4 transition-transform group-open:rotate-180" aria-hidden="true" />
@@ -325,7 +324,7 @@ export function SubmitProofModal({ open, onClose, onDone, booking, detail: given
                   ))}
                 </div>
               )}
-              {balance && amountValid && overBy === 0 && !errors.amount && (
+              {amountValid && overBy === 0 && !errors.amount && (
                 <p className={cn("mt-2 text-xs", remainingAfter === 0 ? "text-green-700" : "text-neutral-600")}>
                   {remainingAfter === 0
                     ? "Settles this booking in full once verified."

@@ -28,9 +28,8 @@ test('no unpaid bookings means nothing due', () => {
 });
 
 test('currency is frozen while any money is open', () => {
-  const free = { walletBalance: D(0), unpaidBookings: 0, pendingProofs: 0 };
+  const free = { unpaidBookings: 0, pendingProofs: 0 };
   assert.doesNotThrow(() => assertCurrencyFree(free));
-  assert.throws(() => assertCurrencyFree({ ...free, walletBalance: D('0.01') }), /wallet balance/);
   assert.throws(() => assertCurrencyFree({ ...free, unpaidBookings: 2 }), /unpaid bookings \(2\)/);
   assert.throws(() => assertCurrencyFree({ ...free, pendingProofs: 1 }), /receipts/);
 });

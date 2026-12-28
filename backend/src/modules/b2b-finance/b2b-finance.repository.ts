@@ -1,13 +1,12 @@
 import { Prisma, PrismaClient } from '@prisma/client';
 import { InventoryTx } from '../b2b-inventory/b2b-inventory.repository';
 import { Dec } from '../b2b-common/b2b-money';
-import type { LockedPartner } from '../b2b-ledger/ledger.types';
+import type { LockedPartner } from './settlement-currency';
 
 interface RawPartnerRow {
   id: string;
   status: LockedPartner['status'];
   currency: string;
-  walletBalance: Prisma.Decimal | string;
 }
 
 export const bookingInclude = {
@@ -34,34 +33,21 @@ export const customBookingInclude = {
  * Everything a financial/booking transaction touches, on one transaction client.
  *
  * LOCK ORDER (all writers): departure(s) by id → their allotments → partner row → booking row.
- * Wallet top-ups and manual adjustments only ever take the partner lock, so no cycle exists.
  */
 export class FinanceTx extends InventoryTx {
-  // ── partner / ledger ────────────────────────────────────────────────────
+  // ── partner ────────────────────────────────────────────────────
   async lockPartner(partnerId: string): Promise<LockedPartner | null> {
     const rows = await this.tx.$queryRaw<RawPartnerRow[]>`
-      SELECT id, status, currency, "walletBalance"
+      SELECT id, status, currency
       FROM b2b_partners WHERE id = ${partnerId} AND "deletedAt" IS NULL FOR UPDATE`;
     const r = rows[0];
     if (!r) return null;
-    return { id: r.id, status: r.status, currency: r.currency, walletBalance: new Dec(r.walletBalance.toString()) };
-  }
-
-  async applyBalances(partnerId: string, b: { walletBalance: Prisma.Decimal }): Promise<void> {
-    await this.tx.b2BPartner.update({ where: { id: partnerId }, data: b, select: { id: true } });
-  }
-
-  insertLedgerEntry(data: Prisma.B2BLedgerEntryUncheckedCreateInput) {
-    return this.tx.b2BLedgerEntry.create({ data, select: { id: true } });
-  }
-
-  findLedgerEntry(entryType: Prisma.B2BLedgerEntryWhereInput['entryType'], referenceType: string, referenceId: string) {
-    return this.tx.b2BLedgerEntry.findFirst({ where: { entryType, referenceType, referenceId }, select: { id: true, partnerId: true, direction: true, amount: true } });
+    return r;
   }
 
   /** Locks a payment proof row (take it BEFORE the partner row: proof → partner). */
   async lockProof(id: string) {
-    const rows = await this.tx.$queryRaw<{ id: string; partnerId: string; status: 'PENDING' | 'APPROVED' | 'REJECTED'; bookingId: string | null; amount: Prisma.Decimal | string; currency: string; method: string; referenceNo: string }[]>`
+    const rows = await this.tx.$queryRaw<{ id: string; partnerId: string; status: 'PENDING' | 'APPROVED' | 'REJECTED'; bookingId: string; amount: Prisma.Decimal | string; currency: string; method: string; referenceNo: string }[]>`
       SELECT id, "partnerId", "bookingId", status, amount, currency, method::text AS method, "referenceNo" FROM b2b_payment_proofs WHERE id = ${id} FOR UPDATE`;
     const r = rows[0];
     return r ? { ...r, amount: new Dec(r.amount.toString()) } : null;
@@ -88,10 +74,6 @@ export class FinanceTx extends InventoryTx {
 
   findPendingProofCount(bookingId: string) {
     return this.tx.b2BPaymentProof.count({ where: { bookingId, status: 'PENDING' } });
-  }
-
-  findPayment(id: string) {
-    return this.tx.payment.findUnique({ where: { id }, select: { id: true, status: true, b2bPartnerId: true, bookingId: true, totalAmount: true, currency: true, deletedAt: true } });
   }
 
   // ── pricing context ─────────────────────────────────────────────────────
@@ -139,15 +121,6 @@ export class FinanceTx extends InventoryTx {
 
   updateBooking(id: string, data: Prisma.BookingUncheckedUpdateInput) {
     return this.tx.booking.update({ where: { id }, data, include: bookingInclude });
-  }
-
-  /** The agency's bookings that still owe money, soonest departure first (the order the wallet pays them off). */
-  findBookingsWithDues(partnerId: string) {
-    return this.tx.booking.findMany({
-      where: dueBookingsWhere(partnerId),
-      select: { id: true },
-      orderBy: [{ startDate: 'asc' }, { createdAt: 'asc' }],
-    });
   }
 
   async replaceTravellers(bookingId: string, travellers: Omit<Prisma.TravellerCreateManyInput, 'bookingId'>[]): Promise<void> {
@@ -214,7 +187,7 @@ export class B2BFinanceRepository {
   findPartnerFinance(partnerId: string) {
     return this.prisma.b2BPartner.findFirst({
       where: { id: partnerId, deletedAt: null },
-      select: { id: true, status: true, currency: true, walletBalance: true },
+      select: { id: true, status: true, currency: true },
     });
   }
 
@@ -230,34 +203,6 @@ export class B2BFinanceRepository {
 
   findPartnerContact(partnerId: string) {
     return this.prisma.b2BPartner.findFirst({ where: { id: partnerId, deletedAt: null }, select: { id: true, legalName: true, currency: true, status: true } });
-  }
-
-  async listLedger(partnerId: string, where: Prisma.B2BLedgerEntryWhereInput, skip: number, take: number) {
-    const filter: Prisma.B2BLedgerEntryWhereInput = { partnerId, ...where };
-    const [items, total] = await Promise.all([
-      this.prisma.b2BLedgerEntry.findMany({ where: filter, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], skip, take }),
-      this.prisma.b2BLedgerEntry.count({ where: filter }),
-    ]);
-    return { items, total };
-  }
-
-  /** Maps ledger entries to the booking they belong to (directly, or via an amendment / instalment). */
-  async findLedgerBookings(entries: { referenceType: string | null; referenceId: string | null }[]): Promise<Map<string, { id: string; reference: string }>> {
-    const idsOf = (type: string) => [...new Set(entries.filter((e) => e.referenceType === type && e.referenceId).map((e) => e.referenceId as string))];
-    const [amendments, payments] = await Promise.all([
-      idsOf('AMENDMENT').length ? this.prisma.b2BBookingAmendment.findMany({ where: { id: { in: idsOf('AMENDMENT') } }, select: { id: true, bookingId: true } }) : [],
-      idsOf('BOOKING_PAYMENT').length ? this.prisma.b2BBookingPayment.findMany({ where: { id: { in: idsOf('BOOKING_PAYMENT') } }, select: { id: true, bookingId: true } }) : [],
-    ]);
-    const bookingOf = new Map<string, string>();
-    for (const e of entries) if (e.referenceType === 'BOOKING' && e.referenceId) bookingOf.set(`BOOKING:${e.referenceId}`, e.referenceId);
-    for (const a of amendments) bookingOf.set(`AMENDMENT:${a.id}`, a.bookingId);
-    for (const p of payments) bookingOf.set(`BOOKING_PAYMENT:${p.id}`, p.bookingId);
-    const bookingIds = [...new Set(bookingOf.values())];
-    const bookings = bookingIds.length ? await this.prisma.booking.findMany({ where: { id: { in: bookingIds } }, select: { id: true, bookingNumber: true } }) : [];
-    const refs = new Map(bookings.map((b) => [b.id, { id: b.id, reference: `BA-${b.bookingNumber}` }]));
-    const out = new Map<string, { id: string; reference: string }>();
-    for (const [key, bookingId] of bookingOf) { const r = refs.get(bookingId); if (r) out.set(key, r); }
-    return out;
   }
 
   async listPartnerBookings(partnerId: string, where: Prisma.BookingWhereInput, skip: number, take: number) {
@@ -303,21 +248,6 @@ export class B2BFinanceRepository {
       this.prisma.customBooking.count({ where: filter }),
     ]);
     return { items, total };
-  }
-
-  async findBookingLedgerRead(bookingId: string) {
-    const [amendments, payments] = await Promise.all([
-      this.prisma.b2BBookingAmendment.findMany({ where: { bookingId }, select: { id: true } }),
-      this.prisma.b2BBookingPayment.findMany({ where: { bookingId, source: 'WALLET', direction: 'IN' }, select: { id: true } }),
-    ]);
-    return this.prisma.b2BLedgerEntry.findMany({
-      where: { OR: [
-        { referenceType: 'BOOKING', referenceId: bookingId },
-        { referenceType: 'AMENDMENT', referenceId: { in: amendments.map((a) => a.id) } },
-        { referenceType: 'BOOKING_PAYMENT', referenceId: { in: payments.map((p) => p.id) } },
-      ] },
-      orderBy: { createdAt: 'asc' },
-    });
   }
 
   findTravellerDocsRead(bookingId: string) {

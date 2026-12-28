@@ -29,8 +29,7 @@ const TRANSITIONS: Record<B2BPartnerStatus, B2BPartnerStatus[]> = {
 };
 
 /** Unpaid bookings and unverified receipts keep their currency, so changing the agency's would leave them unpayable. */
-export const assertCurrencyFree = ({ walletBalance, unpaidBookings, pendingProofs }: CurrencyLocks): void => {
-  if (!walletBalance.isZero()) throw new ApiError(409, 'Currency cannot be changed while the wallet balance is non-zero');
+export const assertCurrencyFree = ({ unpaidBookings, pendingProofs }: CurrencyLocks): void => {
   if (unpaidBookings > 0) throw new ApiError(409, `Currency cannot be changed while the agency has unpaid bookings (${unpaidBookings})`);
   if (pendingProofs > 0) throw new ApiError(409, `Currency cannot be changed while payment receipts are waiting for verification (${pendingProofs})`);
 };
@@ -121,7 +120,7 @@ export class B2BAdminService {
         : {}),
     };
     const { items, total } = await this.repository.listPartners(where, pagination.skip, pagination.take);
-    const rows = items.map(({ kycDocuments, walletBalance: _w, deletedAt: _d, ...p }) => ({
+    const rows = items.map(({ kycDocuments, deletedAt: _d, ...p }) => ({
       ...p,
       kyc: { total: kycDocuments.length, verified: kycDocuments.filter((d) => d.isVerified).length },
     }));

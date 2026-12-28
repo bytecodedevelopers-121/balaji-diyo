@@ -83,8 +83,8 @@ function Review({ proof, onClose }: { proof: PaymentProof; onClose: () => void }
 
   const submit = () => {
     if (!amount) return setAmountError("Enter the amount you received, with at most 2 decimals.");
-    if (toCents(amount) > toCents(proof.amount)) return setAmountError("This is more than the agency submitted. Approve the submitted amount and add the rest with a wallet adjustment.");
-    if (balance && toCents(amount) > balance.outstanding) return setAmountError(`Only ${money(balance.outstanding)} is still due on ${proof.bookingRef}. Approve that amount, or reject and ask the agency to send the rest as a wallet top-up.`);
+    if (toCents(amount) > toCents(proof.amount)) return setAmountError("This is more than the agency submitted. Approve the submitted amount and ask the agency to submit a receipt for the rest.");
+    if (balance && toCents(amount) > balance.outstanding) return setAmountError(`Only ${money(balance.outstanding)} is still due on ${proof.bookingRef}. Approve that amount, or reject the receipt.`);
     setAmountError(undefined);
     approve.mutate({ ...(toCents(amount) !== toCents(proof.amount) ? { receivedAmount: amount } : {}), ...(note.trim() ? { note: note.trim() } : {}) }, { onSuccess: onClose });
   };
@@ -95,7 +95,7 @@ function Review({ proof, onClose }: { proof: PaymentProof; onClose: () => void }
         <div className="flex flex-wrap justify-end gap-2">
           {!rejecting && <AdminButton variant="secondary" onClick={onClose} disabled={busy}>Close</AdminButton>}
           {canDecide && !rejecting && <AdminButton variant="danger-outline" onClick={() => { approve.reset(); setRejecting(true); }} disabled={busy}>Reject</AdminButton>}
-          {canDecide && !rejecting && <AdminButton onClick={submit} isLoading={approve.isPending}>{proof.bookingRef ? "Approve and apply to booking" : "Approve and credit wallet"}</AdminButton>}
+          {canDecide && !rejecting && <AdminButton onClick={submit} isLoading={approve.isPending}>Approve and apply to booking</AdminButton>}
           {canDecide && rejecting && <AdminButton variant="secondary" onClick={() => { reject.reset(); setRejecting(false); }} disabled={busy}>Back</AdminButton>}
           {canDecide && rejecting && <AdminButton variant="danger" disabled={reason.trim().length < 3} isLoading={reject.isPending} onClick={() => reject.mutate(reason.trim(), { onSuccess: onClose })}>Reject receipt</AdminButton>}
         </div>
@@ -113,9 +113,9 @@ function Review({ proof, onClose }: { proof: PaymentProof; onClose: () => void }
               <Row label="Method">{methodLabel(proof.method)}</Row>
               <Row label="Transfer date">{proof.transferredAt ? formatDay(proof.transferredAt) : "Not given"}</Row>
               <Row label="Submitted">{formatDateTime(proof.createdAt)}</Row>
-              <Row label="Pays for">{proof.bookingId && proof.bookingRef
-                ? canSeeBooking ? <Link to={PATHS.B2B_BOOKING_DETAIL(proof.bookingId)} className={linkClass}>Booking {proof.bookingRef}</Link> : `Booking ${proof.bookingRef}`
-                : "Wallet top-up"}</Row>
+              <Row label="Pays for">{canSeeBooking
+                ? <Link to={PATHS.B2B_BOOKING_DETAIL(proof.bookingId)} className={linkClass}>Booking {proof.bookingRef}</Link>
+                : `Booking ${proof.bookingRef}`}</Row>
               {proof.note && <Row label="Agency note">{proof.note}</Row>}
               {proof.reviewNote && <Row label="Review note">{proof.reviewNote}</Row>}
             </dl>
@@ -129,7 +129,7 @@ function Review({ proof, onClose }: { proof: PaymentProof; onClose: () => void }
           </div>
         </div>
 
-        {proof.bookingId && canSeeBooking && (
+        {canSeeBooking && (
           <section aria-label={`Booking ${proof.bookingRef}`} className="space-y-3 border-t border-slate-100 pt-5">
             <h2 className="text-sm font-semibold text-slate-900">Booking {proof.bookingRef}</h2>
             {bookingQuery.error ? <Alert variant="warning" message={`The booking's balance could not be loaded: ${getErrorMessage(bookingQuery.error)}`} />

@@ -1,8 +1,8 @@
 import { Alert } from "@/components/ui/Alert";
-import { AdminButton, AdminCard, Pill, SectionTitle } from "@/components/b2b/admin-kit";
+import { AdminButton, AdminCard } from "@/components/b2b/admin-kit";
 import { TH_CLASS } from "@/components/b2b/admin-kit-styles";
 import { ExportButton, LoadingBlock, MoneyCard, PeriodPicker } from "@/components/b2b/ops-ui";
-import { BOOKING_STATUS_LABEL, LEDGER_TYPE_LABEL, daysAgo, formatDay, formatMoney, isoDay, periodProblem } from "@/components/b2b/b2b-helpers";
+import { BOOKING_STATUS_LABEL, daysAgo, formatMoney, formatTotals, isoDay, periodProblem } from "@/components/b2b/b2b-helpers";
 import { usePartnerStatement } from "@/hooks/queries/useB2BOps";
 import { useUrlFilters } from "@/hooks/useUrlFilters";
 import { getErrorMessage } from "@/lib/apiError";
@@ -10,7 +10,7 @@ import { b2bFinanceOps } from "@/services/b2b-ops.service";
 import { cn } from "@/utils";
 import type { BookingStatus, SettlementSummary } from "@/types/b2b";
 
-/** One agency's account for a period: opening and closing balance, what moved, and the CSV. */
+/** One agency's account for a period: bookings made, payments received, what it owes now, and the payments as CSV. */
 export function StatementPanel({ partner }: { partner: { id: string; partnerCode: string } }) {
   const url = useUrlFilters();
   const from = url.getDay("from", daysAgo(30));
@@ -33,41 +33,21 @@ export function StatementPanel({ partner }: { partner: { id: string; partnerCode
 
 function Statement({ s }: { s: SettlementSummary }) {
   const m = (v: string) => formatMoney(v, s.currency);
-  const p = s.position;
-  const movement = Number(p.movement.wallet);
   const statuses = (Object.keys(BOOKING_STATUS_LABEL) as BookingStatus[]).filter((k) => s.bookings.byStatus[k]);
+  const received = s.payments.reduce((n, p) => n + p.count, 0);
+  const unpaid = s.due.count + s.due.other.reduce((n, d) => n + d.count, 0);
   return (
     <>
-      <AdminCard className="p-6">
-        <SectionTitle title="Wallet for this period" description={`${formatDay(s.period.from)} to ${formatDay(s.period.to)}`}
-          action={<Pill tone={p.reconciles ? "emerald" : "red"}>{p.reconciles ? "Balances match" : "Balances don't match"}</Pill>} />
-        {!p.reconciles && <div className="mb-4"><Alert variant="error" message="The opening balance plus the movements doesn't equal the closing balance. Don't settle on this statement until it has been investigated." /></div>}
-        <dl className="grid gap-4 sm:grid-cols-3">
-          <div><dt className="text-xs text-slate-500">Opening balance</dt><dd className="mt-0.5 text-lg font-semibold tabular-nums">{m(p.opening.wallet)}</dd></div>
-          <div><dt className="text-xs text-slate-500">Net movement</dt><dd className="mt-0.5 text-lg font-semibold tabular-nums">{movement > 0 ? "+" : movement < 0 ? "−" : ""}{m(String(Math.abs(movement)))}</dd></div>
-          <div><dt className="text-xs text-slate-500">Closing balance</dt><dd className="mt-0.5 text-lg font-semibold tabular-nums">{m(p.closing.wallet)}</dd></div>
-        </dl>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <MoneyCard label="Booked in this period" value={m(s.bookings.totals.netPayable)} note={`${s.bookings.totals.count} ${s.bookings.totals.count === 1 ? "booking" : "bookings"} made; the price counts confirmed ones`} />
+        <MoneyCard label="Payments received" value={s.payments.length ? formatTotals(s.payments) : m("0")} note={`${received} verified in this period`} />
+        <MoneyCard label="Amount due now" value={formatTotals([{ currency: s.currency, amount: s.due.amount }, ...s.due.other])} tone={unpaid > 0 ? "amber" : undefined} note={unpaid > 0 ? `${unpaid} unpaid, all dates` : "Nothing owed"} />
+      </div>
+      <AdminCard className="overflow-hidden">
+        <h2 className="px-4 py-3 text-sm font-semibold text-slate-900">Bookings made in this period</h2>
+        <SimpleTable head={["Status", "Bookings", "Net price"]} empty="No bookings in this period."
+          rows={statuses.map((k) => [BOOKING_STATUS_LABEL[k], s.bookings.byStatus[k].count, m(s.bookings.byStatus[k].netPayable)])} />
       </AdminCard>
-
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <MoneyCard label="Top-ups" value={m(s.ledger.topUps)} />
-        <MoneyCard label="Paid for bookings" value={m(s.ledger.bookingDebits)} />
-        <MoneyCard label="Refunds" value={m(s.ledger.refunds)} note={Number(s.ledger.cancellationPenaltiesRetained) > 0 ? `${m(s.ledger.cancellationPenaltiesRetained)} kept as penalties` : undefined} />
-        <MoneyCard label="Commission paid out" value={m(s.ledger.commissionPayouts)} note={`${m(s.commission.net)} earned`} />
-      </div>
-
-      <div className="grid gap-6 xl:grid-cols-2">
-        <AdminCard className="overflow-hidden">
-          <h2 className="px-4 py-3 text-sm font-semibold text-slate-900">Wallet movements by type</h2>
-          <SimpleTable head={["Type", "Entries", "Total"]} empty="Nothing moved in this period."
-            rows={s.ledger.byType.map((r) => [`${LEDGER_TYPE_LABEL[r.entryType]} (${r.direction === "CREDIT" ? "in" : "out"})`, r.count, m(r.amount)])} />
-        </AdminCard>
-        <AdminCard className="overflow-hidden">
-          <h2 className="px-4 py-3 text-sm font-semibold text-slate-900">Bookings made in this period</h2>
-          <SimpleTable head={["Status", "Bookings", "Net price"]} empty="No bookings in this period."
-            rows={statuses.map((k) => [BOOKING_STATUS_LABEL[k], s.bookings.byStatus[k].count, m(s.bookings.byStatus[k].netPayable)])} />
-        </AdminCard>
-      </div>
     </>
   );
 }

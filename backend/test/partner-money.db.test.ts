@@ -25,14 +25,14 @@ let packageId = '';
 let n = 0;
 const tokens: Record<string, string> = {};
 
-const partner = (currency = 'USD', walletBalance = 0) =>
-  prisma.b2BPartner.create({ data: { partnerCode: `T-${RUN}-${++n}`, legalName: `Agency ${n}`, email: `a${n}@example.test`, country: 'Nepal', currency, walletBalance } });
+const partner = (currency = 'USD') =>
+  prisma.b2BPartner.create({ data: { partnerCode: `T-${RUN}-${++n}`, legalName: `Agency ${n}`, email: `a${n}@example.test`, country: 'Nepal', currency } });
 
 const booking = (b2bPartnerId: string, over: Record<string, unknown> = {}) =>
   prisma.booking.create({
     data: {
       packageId, startDate: days(20), endDate: days(25), numberOfTraveller: 2, fullName: 'Lead', email: 'lead@example.test', nationality: 'Nepal', countryCode: '+977',
-      paymentOptions: 'wallet', totalPrice: 100, netPayable: 100, currency: 'USD', channel: 'B2B', b2bPartnerId, b2bStatus: 'CONFIRMED', paymentStatus: 'UNPAID', ...over,
+      paymentOptions: 'B2B_TRANSFER', totalPrice: 100, netPayable: 100, currency: 'USD', channel: 'B2B', b2bPartnerId, b2bStatus: 'CONFIRMED', paymentStatus: 'UNPAID', ...over,
     } as never,
   });
 
@@ -89,33 +89,64 @@ after(async () => {
   await prisma.$disconnect();
 });
 
-const record = (id: string, body: Record<string, unknown>) => call('finance', 'POST', `/partners/${id}/settlements`, { kind: 'ADJUSTMENT', direction: 'CREDIT', description: 'Test credit', ...body });
-const wallet = async (id: string) => (await prisma.b2BPartner.findUniqueOrThrow({ where: { id } })).walletBalance.toString();
+const proof = (partnerId: string, bookingId: string, amount: number, currency = 'USD') =>
+  prisma.b2BPaymentProof.create({ data: { partnerId, bookingId, submittedById: 'u', method: 'ESEWA', referenceNo: `P-${RUN}-${++n}`, amount, currency, fileUrl: 'x', fileName: 'x' } });
+const approve = (id: string, body: Record<string, unknown> = {}) => call('finance', 'POST', `/payment-proofs/${id}/approve`, body);
+const pay = async (partnerId: string, bookingId: string, amount: number) => {
+  const res = await approve((await proof(partnerId, bookingId, amount)).id);
+  assert.equal(res.status, 200, res.text);
+};
+const read = (id: string) => prisma.booking.findUniqueOrThrow({ where: { id }, include: { invoice: true } });
 
-test('a credit recorded as a settlement pays off unpaid bookings, exactly once', opts, async () => {
+test('verified receipts pay a booking in instalments, each exactly once', opts, async () => {
   const p = await partner();
   const b = await booking(p.id);
-  const first = await record(p.id, { amount: '130', settlementRef: `ref-${p.id}` });
-  assert.equal(first.status, 201, first.text);
-  assert.equal(await wallet(p.id), '30');
-  const paid = await prisma.booking.findUniqueOrThrow({ where: { id: b.id } });
-  assert.equal(paid.paymentStatus, 'PAID');
-  assert.equal(paid.amountPaid.toString(), '100');
-
-  const again = await record(p.id, { amount: '130', settlementRef: `ref-${p.id}` });
-  assert.equal(again.status, 200);
-  assert.equal(await wallet(p.id), '30');
-  assert.equal(await prisma.b2BLedgerEntry.count({ where: { partnerId: p.id } }), 2);
+  const first = await proof(p.id, b.id, 60);
+  assert.equal((await approve(first.id, { receivedAmount: '40' })).status, 200);
+  assert.equal((await approve(first.id)).status, 409);
+  assert.deepEqual([(await read(b.id)).paymentStatus, (await read(b.id)).amountPaid.toString()], ['PARTIALLY_PAID', '40']);
+  assert.equal((await approve((await proof(p.id, b.id, 61)).id)).status, 409); // more than is due
+  await pay(p.id, b.id, 60);
+  assert.deepEqual([(await read(b.id)).paymentStatus, (await read(b.id)).amountPaid.toString()], ['PAID', '100']);
+  assert.equal(await prisma.b2BBookingPayment.count({ where: { bookingId: b.id } }), 2);
 });
 
-test('a reference already used for something else is refused, not reported as recorded', opts, async () => {
-  const [a, b] = [await partner(), await partner()];
-  const ref = `shared-${a.id}`;
-  assert.equal((await record(a.id, { amount: '10', settlementRef: ref })).status, 201);
-  assert.equal((await record(b.id, { amount: '10', settlementRef: ref })).status, 409);
-  assert.equal((await record(a.id, { amount: '11', settlementRef: ref })).status, 409);
-  assert.equal(await wallet(a.id), '10');
-  assert.equal(await wallet(b.id), '0');
+test('approving a request leaves the full price due', opts, async () => {
+  const p = await partner();
+  const departure = await prisma.departure.create({ data: { packageId, departureDate: days(20), departureCost: 100, departureStatus: 'available' } as never });
+  const b = await booking(p.id, { b2bStatus: 'PENDING_APPROVAL', departureId: departure.id });
+  const res = await call('ops', 'POST', `/bookings/${b.id}/approve`, {});
+  assert.equal(res.status, 200, res.text);
+  assert.equal(res.json.data.outstanding, '100');
+  assert.equal(res.json.data.invoice.invoiceStatus, 0);
+  await pay(p.id, b.id, 100);
+  assert.equal((await read(b.id)).invoice?.invoiceStatus, 1);
+});
+
+test('a custom request is approved at the agreed price', opts, async () => {
+  const p = await partner();
+  const c = await custom(p.id, 'Tara', { b2bStatus: 'PENDING_APPROVAL' });
+  assert.equal((await call('ops', 'POST', `/bookings/${c.id}/approve`, {})).status, 400);
+  const res = await call('ops', 'POST', `/bookings/${c.id}/approve`, { netPayable: '500' });
+  assert.equal(res.status, 200, res.text);
+  assert.deepEqual([res.json.data.b2bStatus, res.json.data.netPayable], ['CONFIRMED', '500']);
+});
+
+test('cancelling clears what is due and keeps the payment already received', opts, async () => {
+  const p = await partner();
+  const b = await booking(p.id);
+  await pay(p.id, b.id, 30);
+  const res = await call('ops', 'POST', `/bookings/${b.id}/cancel`, { reason: 'Client withdrew' });
+  assert.equal(res.status, 200, res.text);
+  assert.equal(res.json.data.outstanding, '0');
+  assert.equal(res.json.data.amountPaid, '30');
+  assert.equal((await call('finance', 'GET', `/partners/${p.id}/summary`)).json.data.finance.due.amount, '0');
+});
+
+test('a booking may be paid above its price after an amendment lowers it, and owes nothing', opts, async () => {
+  const p = await partner();
+  const b = await booking(p.id, { netPayable: 70, amountPaid: 100, paymentStatus: 'PAID' });
+  assert.equal((await call('ops', 'GET', `/bookings/${b.id}`)).json.data.outstanding, '0');
 });
 
 test('currency cannot change while a booking is unpaid, and can once nothing is open', opts, async () => {
@@ -132,30 +163,28 @@ test('currency cannot change while a booking is unpaid, and can once nothing is 
   assert.equal((await prisma.b2BPartner.findUniqueOrThrow({ where: { id: p.id } })).currency, 'NPR');
 });
 
-test('wallet summary and wallet list keep currencies apart', opts, async () => {
+test('settlement list and statement keep currencies apart', opts, async () => {
   const p = await partner('NPR');
   await booking(p.id, { netPayable: 5000, amountPaid: 1000, paymentStatus: 'PARTIALLY_PAID', currency: 'NPR' });
   await booking(p.id, { netPayable: 300 });
-  const one = (await call('finance', 'GET', `/partners/${p.id}/wallet`)).json.data;
-  const row = (await call('finance', 'GET', `/wallets?q=${p.partnerCode}`)).json.data.items.find((w: { id: string }) => w.id === p.id);
-  for (const w of [one, row]) {
-    assert.equal(w.amountDue, '4000');
-    assert.equal(w.dueBookings, 1);
-    assert.deepEqual(w.otherDues, [{ currency: 'USD', amount: '300', count: 1 }]);
-  }
+  const row = (await call('finance', 'GET', '/settlements?perPage=100')).json.data.items.find((w: { id: string }) => w.id === p.id);
+  assert.equal(row.amountDue, '4000');
+  assert.equal(row.dueBookings, 1);
+  assert.deepEqual(row.otherDues, [{ currency: 'USD', amount: '300', count: 1 }]);
+  const { due } = (await call('finance', 'GET', `/settlements?partnerId=${p.id}`)).json.data;
+  assert.deepEqual([due.amount, due.count, due.other], [row.amountDue, row.dueBookings, row.otherDues]);
 });
 
 test('partner summary: figures, overdue, next departure, and sections hidden by permission', opts, async () => {
-  const p = await partner('USD', 25);
+  const p = await partner('USD');
   await booking(p.id, { startDate: days(-10), endDate: days(-5), b2bStatus: 'COMPLETED' });
-  await booking(p.id, { netPayable: 50 });
+  const open = await booking(p.id, { netPayable: 50 });
   await booking(p.id, { b2bStatus: 'PENDING_APPROVAL' });
   const c1 = await custom(p.id, 'Maya');
-  await prisma.b2BPaymentProof.create({ data: { partnerId: p.id, submittedById: 'u', method: 'ESEWA', referenceNo: `R-${p.id}`, amount: 40, currency: 'USD', fileUrl: 'x', fileName: 'x' } as never });
+  await proof(p.id, open.id, 40);
 
   const fin = (await call('finance', 'GET', `/partners/${p.id}/summary`)).json.data;
   assert.equal(fin.bookings, null);
-  assert.equal(fin.finance.walletBalance, '25');
   assert.equal(fin.finance.due.amount, '150');
   assert.equal(fin.finance.due.count, 2);
   assert.equal(fin.finance.overdue.amount, '100');
@@ -171,26 +200,15 @@ test('partner summary: figures, overdue, next departure, and sections hidden by 
 
 test('statement CSV needs the finance permission and lists only that agency', opts, async () => {
   const [a, b] = [await partner(), await partner()];
-  await record(a.id, { amount: '12.5', description: 'Mine' });
-  await record(b.id, { amount: '99', description: 'Other agency' });
+  const [mine, other] = [await booking(a.id), await booking(b.id)];
+  await pay(a.id, mine.id, 12.5);
+  await pay(b.id, other.id, 99);
   assert.equal((await call('ops', 'GET', `/partners/${a.id}/settlements/export`)).status, 403);
   const res = await call('finance', 'GET', `/partners/${a.id}/settlements/export`);
   assert.equal(res.status, 200);
   assert.match(res.headers.get('content-type') ?? '', /text\/csv/);
-  assert.match(res.text, /12\.5.*Mine/);
-  assert.doesNotMatch(res.text, /Other agency/);
-});
-
-test('statement counts wallet instalments when a paid booking is cancelled', opts, async () => {
-  const p = await partner();
-  const b = await booking(p.id, { commissionAmount: 10 });
-  await record(p.id, { amount: '100' });
-  // Cancelled with half refunded: half is kept as penalty and half the commission is reversed.
-  await prisma.booking.update({ where: { id: b.id }, data: { b2bStatus: 'CANCELLED' } });
-  await prisma.b2BLedgerEntry.create({ data: { partnerId: p.id, direction: 'CREDIT', entryType: 'REFUND_CREDIT', amount: 50, currency: 'USD', balanceAfter: 50, referenceType: 'BOOKING', referenceId: b.id } });
-  const s = (await call('finance', 'GET', `/settlements?partnerId=${p.id}`)).json.data;
-  assert.equal(s.ledger.cancellationPenaltiesRetained, '50');
-  assert.equal(s.commission.reversed, '5');
+  assert.match(res.text, new RegExp(`BA-${mine.bookingNumber},12\\.5,USD`));
+  assert.doesNotMatch(res.text, new RegExp(`BA-${other.bookingNumber}\\b`));
 });
 
 test('custom booking filters: traveller, reference, package, dates, and filters that cannot match', opts, async () => {
@@ -236,13 +254,15 @@ test('booking decisions appear in the agency audit log, including entries writte
   assert.deepEqual(await keys(other.id), []);
 });
 
-test('statement counts completed bookings and bookings sent back for changes', opts, async () => {
+test('statement counts bookings by status and payments received', opts, async () => {
   const p = await partner();
-  await booking(p.id, { b2bStatus: 'COMPLETED', netPayable: 80, commissionAmount: 20 });
+  const done = await booking(p.id, { b2bStatus: 'COMPLETED', netPayable: 80 });
+  await pay(p.id, done.id, 50);
   await booking(p.id, { b2bStatus: 'CHANGES_REQUESTED' });
   const s = (await call('finance', 'GET', `/settlements?partnerId=${p.id}`)).json.data;
   assert.equal(s.bookings.byStatus.COMPLETED.count, 1);
   assert.equal(s.bookings.totals.count, 2);
   assert.equal(s.bookings.totals.netPayable, '80');
-  assert.equal(s.commission.earned, '20');
+  assert.deepEqual(s.payments, [{ currency: 'USD', count: 1, amount: '50' }]);
+  assert.equal(s.due.amount, '30');
 });

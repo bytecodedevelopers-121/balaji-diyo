@@ -8,7 +8,7 @@ export default function B2BPaymentProofsPage() {
   useEffect(() => { document.title = `B2B Payment Receipts | ${COMPANY_INFO.name} Admin`; }, []);
   return (
     <AdminCanvas>
-      <PageHead title="Payment receipts" description="Transfer receipts from agencies. Check each one against your bank statement, then approve it to pay the booking or credit the wallet." />
+      <PageHead title="Payment receipts" description="Transfer receipts from agencies. Check each one against your bank statement, then approve it to pay the booking." />
       <PaymentProofsPanel />
     </AdminCanvas>
   );

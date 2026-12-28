@@ -59,7 +59,7 @@ export class B2BReportService {
     return { currency: partner.currency, finance, bookings };
   }
 
-  private async partnerFinance(partner: { id: string; currency: string; walletBalance: Prisma.Decimal }) {
+  private async partnerFinance(partner: { id: string; currency: string }) {
     const today = new Date(`${day(new Date())}T00:00:00.000Z`);
     const [due, overdue, proofs] = await Promise.all([
       this.finance.groupPartnerDues(partner.id), this.finance.groupPartnerDues(partner.id, today), this.repository.partnerProofsPending(partner.id),
@@ -67,7 +67,6 @@ export class B2BReportService {
     const pending = new Totals();
     for (const p of proofs) pending.add(p.currency, d(p._sum.amount));
     return {
-      walletBalance: partner.walletBalance,
       due: splitDues(due, partner.currency),
       // No payment deadline is stored, so a due is overdue once its trip has started unpaid.
       overdue: splitDues(overdue, partner.currency),
@@ -106,7 +105,7 @@ export class B2BReportService {
       owedBy.set(key, (owedBy.get(key) ?? ZERO).plus(owed));
     }
     const collectedTotals = new Totals();
-    for (const c of collected) collectedTotals.add(c.currency, c.direction === 'IN' ? d(c._sum.amount) : d(c._sum.amount).negated());
+    for (const c of collected) collectedTotals.add(c.currency, d(c._sum.amount));
     const pendingTotals = new Totals();
     for (const p of pending) pendingTotals.add(p.currency, d(p._sum.amount));
 

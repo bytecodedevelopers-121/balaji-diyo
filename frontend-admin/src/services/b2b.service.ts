@@ -4,15 +4,10 @@ import type { ApiResponse, PaginatedResponse } from "@/types/api.types";
 import type {
   AdminPartnerDetail,
   AdminPartnerRow,
-  AdminLedgerEntry,
-  AdminWalletRow,
-  AdminWalletTotals,
-  LedgerEntryType,
   B2BPartnerStatus,
   KycDocument,
   PartnerContact,
   PartnerDecisionInput,
-  WalletSummary,
 } from "@/types/b2b";
 
 /** Login details for a new agency admin. `temporaryPassword` is present only when the welcome email could not be sent. */
@@ -67,28 +62,6 @@ export const b2bAdminService = {
 
 /** Opens a KYC file in a new tab. */
 export const openKycFile = openPrivateFile;
-
-export type WalletSort = "balance_desc" | "balance_asc" | "name" | "recent";
-export type WalletBalanceFilter = "positive" | "zero" | "negative";
-export interface WalletListParams {
-  page?: number; perPage?: number; q?: string; status?: B2BPartnerStatus; currency?: string; balance?: WalletBalanceFilter; sort?: WalletSort;
-}
-export interface GlobalLedgerParams {
-  page?: number; perPage?: number; q?: string; partnerId?: string; entryType?: LedgerEntryType; direction?: "DEBIT" | "CREDIT"; currency?: string;
-}
-
-/** Wallet console across every agency (read-only; needs read:b2b_finance). */
-export const b2bWalletAdminService = {
-  list: (params?: WalletListParams) =>
-    api.get<ApiResponse<PaginatedResponse<AdminWalletRow>>>("/admin/b2b/wallets", { params }).then((r) => r.data),
-  totals: () => api.get<ApiResponse<AdminWalletTotals>>("/admin/b2b/wallets/summary").then((r) => r.data),
-  ledger: (params?: GlobalLedgerParams) =>
-    api.get<ApiResponse<PaginatedResponse<AdminLedgerEntry>>>("/admin/b2b/ledger", { params }).then((r) => r.data),
-};
-
-export const b2bPartnerFinanceService = {
-  wallet: (partnerId: string) => api.get<ApiResponse<WalletSummary>>(`/admin/b2b/partners/${partnerId}/wallet`).then((r) => r.data),
-};
 
 const multipart = { headers: { "Content-Type": "multipart/form-data" } };
 

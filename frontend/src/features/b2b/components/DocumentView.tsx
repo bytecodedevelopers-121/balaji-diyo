@@ -67,7 +67,7 @@ function Confirmation({ b, p }: { b: B2BBooking; p: MyPartner }) {
 function Invoice({ b, p }: { b: B2BBooking; p: MyPartner }) {
   const cur = bookingCurrency(b);
   const list = Number(b.totalPrice) - Number(b.agentMarkup ?? 0);
-  const paid = (b.payments ?? []).filter((x) => x.direction === "IN");
+  const paid = b.payments ?? [];
   return (
     <Sheet>
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4 border-b border-neutral-200 pb-4">
@@ -87,7 +87,7 @@ function Invoice({ b, p }: { b: B2BBooking; p: MyPartner }) {
         <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-neutral-500">Payments received</h2>
         {paid.length === 0 ? <p className="text-sm text-neutral-500">None yet.</p> : (
           <table className="w-full text-left text-sm"><tbody>
-            {(b.payments ?? []).map((x) => <tr key={x.id} className="border-b border-neutral-100"><td className="py-1.5">{formatDate(x.createdAt)}</td><td className="font-mono text-xs">{x.receiptNo}</td><td>{x.source === "MANUAL" ? "Bank transfer" : "Wallet"}{x.direction === "OUT" ? " (refund)" : ""}</td><td className="text-right">{x.direction === "OUT" ? "−" : ""}{formatMoney(x.amount, x.currency)}</td></tr>)}
+            {paid.map((x) => <tr key={x.id} className="border-b border-neutral-100"><td className="py-1.5">{formatDate(x.createdAt)}</td><td className="font-mono text-xs">{x.receiptNo}</td><td className="text-right">{formatMoney(x.amount, x.currency)}</td></tr>)}
           </tbody></table>
         )}
         <dl className="mt-2"><Field label="Total paid" value={formatMoney(b.amountPaid, cur)} /><Field label="Balance due" value={<span className="text-base">{formatMoney(b.outstanding, cur)}</span>} /></dl>
@@ -103,19 +103,18 @@ function Receipt({ b, p, receiptNo }: { b: B2BBooking; p: MyPartner; receiptNo: 
   const pay = rows.find((x) => x.receiptNo === receiptNo || x.id === receiptNo);
   if (!pay) return <Alert variant="error">Receipt not found.</Alert>;
   const upTo = rows.filter((x) => x.createdAt <= pay.createdAt);
-  const paidThen = upTo.reduce((s, x) => s + (x.direction === "IN" ? Number(x.amount) : -Number(x.amount)), 0);
+  const paidThen = upTo.reduce((s, x) => s + Number(x.amount), 0);
   return (
     <Sheet>
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4 border-b border-neutral-200 pb-4">
         <div><p className="text-xl font-bold text-neutral-900">{COMPANY.name}</p><p className="text-sm text-neutral-600">{COMPANY.email}</p></div>
-        <div className="text-right"><p className="text-lg font-semibold">{pay.direction === "OUT" ? "Refund note" : "Payment receipt"}</p><p className="font-mono text-sm">{pay.receiptNo}</p><p className="text-sm text-neutral-600">{formatDate(pay.createdAt)}</p></div>
+        <div className="text-right"><p className="text-lg font-semibold">Payment receipt</p><p className="font-mono text-sm">{pay.receiptNo}</p><p className="text-sm text-neutral-600">{formatDate(pay.createdAt)}</p></div>
       </div>
       <dl>
-        <Field label={pay.direction === "OUT" ? "Returned to" : "Received from"} value={p.legalName} />
+        <Field label="Received from" value={p.legalName} />
         <Field label="Booking" value={<span className="font-mono">{b.reference}</span>} />
         <Field label="Trip" value={`${b.package?.title ?? "—"} · ${formatDate(b.startDate)}`} />
-        <Field label="Method" value={pay.source === "MANUAL" ? "Bank transfer (verified)" : "Wallet"} />
-        <Field label={pay.direction === "OUT" ? "Amount refunded to wallet" : "Amount received"} value={<span className="text-base">{formatMoney(pay.amount, pay.currency)}</span>} />
+        <Field label="Amount received" value={<span className="text-base">{formatMoney(pay.amount, pay.currency)}</span>} />
         <Field label="Total paid on this booking after this payment" value={formatMoney(paidThen, cur)} />
         <Field label="Booking total" value={formatMoney(b.netPayable ?? 0, cur)} />
         <Field label="Balance after this payment" value={formatMoney(Math.max(0, Number(b.netPayable ?? 0) - paidThen), cur)} />

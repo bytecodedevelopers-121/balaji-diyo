@@ -40,7 +40,7 @@ export function PartnerDueTab({ partnerId }: { partnerId: string }) {
   return (
     <AdminCard className="overflow-hidden">
       <div className="px-6 pb-1 pt-6">
-        <SectionTitle title="Amount due" description="Unpaid bookings, nearest travel date first. A booking is overdue once its trip has started. New wallet credit pays these off in the same order." />
+        <SectionTitle title="Amount due" description="Unpaid bookings, nearest travel date first. A booking is overdue once its trip has started." />
         <Totals partnerId={partnerId} />
       </div>
       <div className="border-t border-slate-200">

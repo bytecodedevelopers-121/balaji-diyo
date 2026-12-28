@@ -5,7 +5,7 @@ import { AdminButton, AdminCanvas, AdminCard, Pill } from "@/components/b2b/admi
 import { AdminTable, type DataColumn } from "@/components/b2b/data-table";
 import { DateField, ExportButton, PageHead, linkClass } from "@/components/b2b/ops-ui";
 import { CapacityDialog } from "@/components/b2b/SeatDialogs";
-import { FilterSelect } from "@/components/b2b/wallet-console";
+import { FilterSelect } from "@/components/b2b/filter-select";
 import { formatDay, formatMoney, isoDay, travelCountdown } from "@/components/b2b/b2b-helpers";
 import { useDepartureReport, usePackageOptions } from "@/hooks/queries/useB2BOps";
 import { usePermission } from "@/hooks/usePermission";

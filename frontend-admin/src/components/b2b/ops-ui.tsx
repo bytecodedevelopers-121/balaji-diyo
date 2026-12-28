@@ -4,7 +4,7 @@ import { Download, Loader2 } from "lucide-react";
 import { AdminButton, AdminCard, Pill, type PillTone } from "@/components/b2b/admin-kit";
 import { AgencyMark } from "@/components/b2b/b2b-ui";
 import { PROOF_STATUS_LABEL, daysAgo, isoDay } from "@/components/b2b/b2b-helpers";
-import { FilterSelect } from "@/components/b2b/wallet-console";
+import { FilterSelect } from "@/components/b2b/filter-select";
 import { getErrorMessage } from "@/lib/apiError";
 import { downloadCsv } from "@/lib/openFile";
 import { toast } from "@/lib/toast";

@@ -27,7 +27,7 @@ const formatDateTime = (iso: string) => new Date(iso).toLocaleString(undefined, 
 
 // Usual markets first, then every country.
 const COMMON_COUNTRIES = ["Nepal", "India", "Bangladesh", "Bhutan", "Sri Lanka", "China"];
-const COUNTRIES = [...COMMON_COUNTRIES, ...COUNTRY_NAMES.filter((c) => !COMMON_COUNTRIES.includes(c))];
+const COUNTRY_OPTIONS = [...COMMON_COUNTRIES, ...COUNTRY_NAMES.filter((c) => !COMMON_COUNTRIES.includes(c))].map((c) => ({ value: c, label: c }));
 
 const optional = (max: number) => z.string().trim().max(max, `Keep it under ${max} characters`);
 const schema = z.object({
@@ -36,7 +36,7 @@ const schema = z.object({
   email: z.string().trim().min(1, "Enter the agency email").email("Enter a valid email address").max(254),
   phone: optional(40).refine((v) => v === "" || isValidPhone(v), "Enter a valid phone number, e.g. +977 9801234567"),
   website: optional(200).refine((v) => v === "" || normalizeWebsite(v) !== null, "Enter a valid website, e.g. https://agency.com"),
-  country: z.string().trim().min(1, "Enter the country").max(100).refine((v) => canonicalCountry(v) !== null, "Choose a country from the list"),
+  country: z.string().trim().min(1, "Select a country").max(100).refine((v) => canonicalCountry(v) !== null, "Choose a country from the list"),
   city: optional(100),
   address: optional(300),
   taxOrRegNumber: optional(100),
@@ -214,13 +214,12 @@ export default function B2BPartnerCreatePage() {
                   </FormSection>
 
                   <FormSection title="Location">
-                    <Input label="Country" required list="b2b-countries" placeholder="Start typing…" error={errors.country?.message} {...register("country")} />
+                    <Select label="Country" required options={COUNTRY_OPTIONS} placeholder="Select country" error={errors.country?.message} {...register("country")} />
                     <Input label="City" placeholder="e.g. Kathmandu" error={errors.city?.message} {...register("city")} />
                     <div className="sm:col-span-2"><Textarea label="Address" rows={2} placeholder="Street, area, postal code" error={errors.address?.message} {...register("address")} /></div>
-                    <datalist id="b2b-countries">{COUNTRIES.map((c) => <option key={c} value={c} />)}</datalist>
                   </FormSection>
 
-                  <FormSection title="Commercial terms" description="The agency books, pays and holds its wallet in this one currency. Set its package prices in the same currency on the Pricing tab.">
+                  <FormSection title="Commercial terms" description="The agency books and pays in this one currency. Set its package prices in the same currency on the Pricing tab.">
                     <Select label="Settlement currency" required options={[{ value: "NPR", label: "NPR · Nepalese rupee" }, { value: "INR", label: "INR · Indian rupee" }, { value: "USD", label: "USD · US dollar" }]} hint="Can only be changed while the wallet balance is zero" error={errors.currency?.message} {...register("currency")} />
                   </FormSection>
                 </div>

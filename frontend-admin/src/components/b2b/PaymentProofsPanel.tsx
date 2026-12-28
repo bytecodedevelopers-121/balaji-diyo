@@ -7,7 +7,7 @@ import { SEARCH_CLASS } from "@/components/b2b/admin-kit-styles";
 import { AdminTable, type DataColumn } from "@/components/b2b/data-table";
 import { ProofReview } from "@/components/b2b/ProofReview";
 import { AgencyCell, ProofStatusPill, linkClass } from "@/components/b2b/ops-ui";
-import { FilterSelect } from "@/components/b2b/wallet-console";
+import { FilterSelect } from "@/components/b2b/filter-select";
 import { PROOF_STATUS_LABEL, formatDateTime, formatMoney, oneOf } from "@/components/b2b/b2b-helpers";
 import { methodLabel } from "@/components/b2b/booking-money";
 import { usePaymentProofs } from "@/hooks/queries/useB2BOps";
@@ -35,7 +35,7 @@ export function PaymentProofsPanel({ partnerId }: { partnerId?: string }) {
   const columns: DataColumn<PaymentProof>[] = [
     ...(partnerId ? [] : [{ key: "agency", label: "Agency", className: "min-w-[240px]", render: (p: PaymentProof) => <AgencyCell partner={p.partner} tab="payments" /> }]),
     { key: "ref", label: "Reference", render: (p) => <><p className="font-mono text-[13px] text-slate-900">{p.referenceNo}</p><p className="mt-0.5 text-xs text-slate-500">{methodLabel(p.method)}</p></> },
-    { key: "for", label: "Pays for", render: (p) => p.bookingId && p.bookingRef ? (canSeeBooking ? <Link to={PATHS.B2B_BOOKING_DETAIL(p.bookingId)} className={linkClass}>{p.bookingRef}</Link> : p.bookingRef) : <span className="text-slate-600">Wallet top-up</span> },
+    { key: "for", label: "Pays for", render: (p) => (canSeeBooking ? <Link to={PATHS.B2B_BOOKING_DETAIL(p.bookingId)} className={linkClass}>{p.bookingRef}</Link> : p.bookingRef) },
     { key: "sent", label: "Submitted", render: (p) => <span className="whitespace-nowrap tabular-nums text-slate-700">{formatDateTime(p.createdAt)}</span> },
     { key: "amount", label: "Amount", align: "right", render: (p) => (
       <>
@@ -62,7 +62,7 @@ export function PaymentProofsPanel({ partnerId }: { partnerId?: string }) {
         label="Payment receipts" columns={columns} rows={data?.items ?? []} isLoading={isLoading} isFetching={isFetching} error={error} onRetry={() => void refetch()}
         empty={status === "PENDING"
           ? { icon: <ReceiptText className="h-5 w-5" />, title: "Nothing to verify", body: "New transfer receipts from agencies appear here." }
-          : { icon: <ReceiptText className="h-5 w-5" />, title: "No receipts yet", body: "Receipts for bank and wallet transfers appear here once the agency submits them." }}
+          : { icon: <ReceiptText className="h-5 w-5" />, title: "No receipts yet", body: "Transfer receipts appear here once the agency submits them." }}
         onClearFilters={filtered ? () => url.set({ status: null, q: null }) : undefined}
         onRowClick={(p) => setReviewing(p.id)} meta={data?.meta} noun={["receipt", "receipts"]} onPageChange={(page) => url.set({ page })}
       />

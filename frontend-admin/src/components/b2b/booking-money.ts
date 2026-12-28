@@ -17,13 +17,13 @@ export function bookingBalance(b: B2BBooking, excludeProofId?: string): BookingB
   return {
     total: toCents(b.netPayable), paid: toCents(b.amountPaid), outstanding: toCents(b.outstanding),
     pending: waiting.reduce((s, p) => s + toCents(p.amount), 0), pendingCount: waiting.length,
-    installments: (b.payments ?? []).filter((p) => p.direction === "IN").length,
+    installments: (b.payments ?? []).length,
   };
 }
 
 export type HistoryRow = {
   key: string; id: string; at: string; title: string; ref: string; amount: string; currency: string; note: string | null;
-  kind: "payment" | "refund" | "pending" | "rejected";
+  kind: "payment" | "pending" | "rejected";
 };
 
 /** Every money movement on a booking, newest first. Approved receipts appear as the payment they created. */
@@ -31,8 +31,7 @@ export function paymentHistory(b: B2BBooking): HistoryRow[] {
   return [
     ...(b.payments ?? []).map((p): HistoryRow => ({
       key: `payment:${p.id}`, id: p.id, at: p.createdAt, ref: p.receiptNo, amount: p.amount, currency: p.currency, note: p.note,
-      kind: p.direction === "OUT" ? "refund" : "payment",
-      title: p.direction === "OUT" ? "Refund" : p.source === "WALLET" ? "Paid from wallet" : "Verified transfer",
+      kind: "payment", title: "Payment received",
     })),
     ...(b.proofs ?? []).filter((p) => p.status !== "APPROVED").map((p): HistoryRow => ({
       key: `proof:${p.id}`, id: p.id, at: p.createdAt, title: methodLabel(p.method), ref: p.referenceNo, amount: p.amount, currency: p.currency, note: p.reviewNote,
