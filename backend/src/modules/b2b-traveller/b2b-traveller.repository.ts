@@ -30,7 +30,7 @@ export class B2BTravellerRepository {
   }
 
   listDocuments(bookingId: string) {
-    return this.prisma.b2BTravellerDocument.findMany({ where: { bookingId }, orderBy: { createdAt: 'asc' }, select: { id: true, travellerId: true, docType: true, fileName: true, createdAt: true } });
+    return this.prisma.b2BTravellerDocument.findMany({ where: { bookingId }, orderBy: { createdAt: 'asc' }, select: { id: true, travellerId: true, docType: true, name: true, fileName: true, createdAt: true } });
   }
 
   countDocuments(travellerId: string) {
@@ -46,7 +46,7 @@ export class B2BTravellerRepository {
   }
 
   createDocument(data: Prisma.B2BTravellerDocumentUncheckedCreateInput) {
-    return this.prisma.b2BTravellerDocument.create({ data, select: { id: true, travellerId: true, docType: true, fileName: true, createdAt: true } });
+    return this.prisma.b2BTravellerDocument.create({ data, select: { id: true, travellerId: true, docType: true, name: true, fileName: true, createdAt: true } });
   }
 
   deleteDocuments(ids: string[]) {

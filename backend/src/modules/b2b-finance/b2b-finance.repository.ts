@@ -251,7 +251,7 @@ export class B2BFinanceRepository {
   }
 
   findTravellerDocsRead(bookingId: string) {
-    return this.prisma.b2BTravellerDocument.findMany({ where: { bookingId }, orderBy: { createdAt: 'asc' }, select: { id: true, travellerId: true, docType: true, fileName: true, createdAt: true } });
+    return this.prisma.b2BTravellerDocument.findMany({ where: { bookingId }, orderBy: { createdAt: 'asc' }, select: { id: true, travellerId: true, docType: true, name: true, fileName: true, createdAt: true } });
   }
 
   findBookingPaymentsRead(bookingId: string) {

@@ -6,7 +6,7 @@ import { portal, useQuery } from "../lib/api";
 import { COMPANY } from "../lib/company";
 import { formatDate, formatMoney, bookingCurrency } from "../lib/format";
 import { Alert, Btn, Centered, Spinner } from "./ui";
-import { TRAVELLER_DOC_LABELS, type AnyB2BBooking, type B2BBooking, type MyPartner } from "../types";
+import { travellerDocLabel, type AnyB2BBooking, type B2BBooking, type MyPartner } from "../types";
 
 type Kind = "confirmation" | "invoice" | "voucher" | "receipt";
 const TITLES: Record<Kind, string> = { confirmation: "Booking confirmation", invoice: "Invoice", voucher: "Travel voucher", receipt: "Payment receipt" };
@@ -79,7 +79,7 @@ function Invoice({ b, p }: { b: B2BBooking; p: MyPartner }) {
       <section className="mt-6">
         <dl>
           <Field label="Package price (list)" value={formatMoney(list, cur)} />
-          <Field label="Less agency commission" value={`− ${formatMoney(b.commissionAmount ?? 0, cur)}`} />
+          {Number(b.commissionAmount ?? 0) > 0 && <Field label="Less agency commission" value={`− ${formatMoney(b.commissionAmount ?? 0, cur)}`} />}
           <Field label="Net payable" value={<span className="text-base">{formatMoney(b.netPayable ?? 0, cur)}</span>} />
         </dl>
       </section>
@@ -136,7 +136,7 @@ function Voucher({ b, p }: { b: B2BBooking; p: MyPartner }) {
       {tripRows(b)}
       <Pilgrims b={b} />
       {b.travellers.some((t) => (t.documents?.length ?? 0) > 0) && (
-        <p className="mt-4 text-xs text-neutral-500">Documents on file: {[...new Set(b.travellers.flatMap((t) => (t.documents ?? []).map((d) => TRAVELLER_DOC_LABELS[d.docType])))].join(", ")}.</p>
+        <p className="mt-4 text-xs text-neutral-500">Documents on file: {[...new Set(b.travellers.flatMap((t) => (t.documents ?? []).map(travellerDocLabel)))].join(", ")}.</p>
       )}
       <section className="mt-6 rounded-lg border border-neutral-200 p-4 text-sm">
         <p className="font-semibold text-neutral-900">Operator</p>

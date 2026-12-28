@@ -20,9 +20,9 @@ import { toast } from "@/lib/toast";
 import { cn } from "@/utils";
 import { PATHS } from "@/constants/PATHS";
 import { COMPANY_INFO } from "@/constants";
-import { TRAVELLER_DOC_LABELS, type AnyB2BBooking, type BookingAmendment, type BookingTraveller } from "@/types/b2b";
+import { TRAVELLER_DOC_LABELS, travellerDocLabel, type AnyB2BBooking, type BookingAmendment, type BookingTraveller, type TravellerDocument } from "@/types/b2b";
 
-const openFile = (url: string) => { openPrivateFile(url).catch((e) => toast.error(getErrorMessage(e, "The file could not be opened."))); };
+const openFile = (url: string, filename?: string) => { openPrivateFile(url, filename).catch((e) => toast.error(getErrorMessage(e, "The file could not be opened."))); };
 
 const Field = ({ label, children }: { label: string; children: ReactNode }) => (
   <div className="min-w-0"><dt className="text-xs text-slate-500">{label}</dt><dd className="mt-0.5 break-words text-sm text-slate-900">{children}</dd></div>
@@ -185,7 +185,7 @@ function Traveller({ t, bookingId }: { t: BookingTraveller; bookingId: string | 
   const required = t.requiredDocs ?? [];
   // Extra uploads are shown as well, so nothing the agency sent is hidden from staff.
   const extra = (t.documents ?? []).filter((d) => !required.includes(d.docType));
-  const file = (docId: string) => openFile(b2bBookingOps.travellerDocUrl(bookingId as string, t.id, docId));
+  const file = (d: TravellerDocument) => openFile(b2bBookingOps.travellerDocUrl(bookingId as string, t.id, d.id), d.fileName);
   const chip = "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium";
   return (
     <li className="rounded-lg border border-slate-200 p-4">
@@ -207,10 +207,10 @@ function Traveller({ t, bookingId }: { t: BookingTraveller; bookingId: string | 
             {required.map((type) => {
               const doc = t.documents?.find((d) => d.docType === type);
               return doc
-                ? <button key={type} type="button" onClick={() => file(doc.id)} className={cn(chip, "bg-emerald-50 text-emerald-800 hover:underline")}><FileText aria-hidden className="h-3 w-3" />{TRAVELLER_DOC_LABELS[type]}</button>
+                ? <button key={type} type="button" onClick={() => file(doc)} className={cn(chip, "bg-emerald-50 text-emerald-800 hover:underline")}><FileText aria-hidden className="h-3 w-3" />{TRAVELLER_DOC_LABELS[type]}</button>
                 : <span key={type} className={cn(chip, "bg-slate-100 text-slate-600")}>{TRAVELLER_DOC_LABELS[type]}: missing</span>;
             })}
-            {extra.map((d) => <button key={d.id} type="button" onClick={() => file(d.id)} className={cn(chip, "bg-slate-100 text-slate-700 hover:underline")}><FileText aria-hidden className="h-3 w-3" />{TRAVELLER_DOC_LABELS[d.docType] ?? d.fileName}</button>)}
+            {extra.map((d) => <button key={d.id} type="button" onClick={() => file(d)} title={d.fileName} className={cn(chip, "break-words text-left", "bg-slate-100 text-slate-700 hover:underline")}><FileText aria-hidden className="h-3 w-3 shrink-0" />{travellerDocLabel(d)}</button>)}
             {required.length === 0 && extra.length === 0 && <span className="text-xs text-slate-500">No documents required</span>}
           </div>
         </div>

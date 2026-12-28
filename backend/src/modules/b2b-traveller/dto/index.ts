@@ -23,7 +23,12 @@ export const UpdateTravellerDto = z
 export type UpdateTravellerDtoType = z.infer<typeof UpdateTravellerDto>;
 
 export const DOC_TYPES = ['PASSPORT_FRONT', 'PASSPORT_BACK', 'PHOTO', 'ID_PROOF', 'MEDICAL_CERT', 'OTHER'] as const;
-export const UploadDocumentDto = z.object({ docType: z.enum(DOC_TYPES) });
+/** The fixed types name themselves; an OTHER document needs the agency's own name for it. */
+export const UploadDocumentDto = z
+  .object({ docType: z.enum(DOC_TYPES), name: text(100).optional() })
+  .refine((v) => v.docType !== 'OTHER' || !!v.name, { message: 'Enter a document name', path: ['name'] })
+  .transform((v) => ({ docType: v.docType, name: v.docType === 'OTHER' ? v.name ?? null : null }));
+export type UploadDocumentDtoType = z.infer<typeof UploadDocumentDto>;
 
 const id = z.string().min(1).max(64);
 export const TravellerParamsDto = z.object({ id, travellerId: id });

@@ -6,14 +6,16 @@ import { formatDate } from "../lib/format";
 import { Alert, Badge, Btn, Card, Input, Modal, Select } from "./ui";
 import { CountryFields } from "./CountryFields";
 import { TravellerDetailFields } from "./TravellerFields";
-import { TRAVELLER_DOC_LABELS, type B2BBooking, type BookingTraveller, type TravellerDocType, type TravellerInput } from "../types";
+import { DOC_NAME_MAX, MAX_DOC_BYTES } from "./TravellerDocuments";
+import { TRAVELLER_DOC_LABELS, travellerDocLabel, type B2BBooking, type BookingTraveller, type TravellerDocType, type TravellerInput } from "../types";
 
-const MAX_BYTES = 10 * 1024 * 1024;
 const ACCEPT = "application/pdf,image/jpeg,image/png,image/webp";
 const day = (iso?: string | null) => (iso ? iso.slice(0, 10) : "");
 
 function UploadModal({ bookingId, t, initial, onClose, onDone }: { bookingId: string; t: BookingTraveller; initial: TravellerDocType; onClose: () => void; onDone: () => void }) {
   const [docType, setDocType] = useState<TravellerDocType>(initial);
+  const [name, setName] = useState("");
+  const custom = docType === "OTHER";
   const [file, setFile] = useState<File | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const send = useAction((form: FormData) => portal.upload(`bookings/${bookingId}/travellers/${t.id}/documents`, form), { success: "Document uploaded" });
@@ -21,10 +23,12 @@ function UploadModal({ bookingId, t, initial, onClose, onDone }: { bookingId: st
 
   const submit = async () => {
     setFormError(null);
+    if (custom && !name.trim()) return setFormError("Enter a document name.");
     if (!file) return setFormError("Choose a file.");
-    if (file.size > MAX_BYTES) return setFormError("The file is larger than 10 MB.");
+    if (file.size > MAX_DOC_BYTES) return setFormError("The file is larger than 10 MB.");
     const form = new FormData();
     form.append("docType", docType);
+    if (custom) form.append("name", name.trim());
     form.append("file", file);
     if (await send.run(form)) { onDone(); onClose(); }
   };
@@ -32,11 +36,12 @@ function UploadModal({ bookingId, t, initial, onClose, onDone }: { bookingId: st
     <Modal open onClose={onClose} title={`Upload for ${t.fullName}`} footer={<div className="flex justify-end gap-2"><Btn variant="secondary" onClick={onClose}>Cancel</Btn><Btn onClick={submit} loading={send.pending}>Upload</Btn></div>}>
       <div className="space-y-3">
         {(formError ?? send.error) && <Alert variant="error">{formError ?? send.error}</Alert>}
-        <Select label="Document" value={docType} options={options} onChange={(e) => setDocType(e.target.value as TravellerDocType)} hint="Uploading the same type again replaces the earlier file." />
+        <Select label="Document" value={docType} options={options} onChange={(e) => setDocType(e.target.value as TravellerDocType)} hint={custom ? undefined : "Uploading the same type again replaces the earlier file."} />
+        {custom && <Input label="Document name" required maxLength={DOC_NAME_MAX} placeholder="e.g. Travel insurance" value={name} onChange={(e) => setName(e.target.value)} />}
         <div>
           <label htmlFor="trav-doc" className="mb-1.5 block text-sm font-medium text-neutral-700">File</label>
-          <input id="trav-doc" type="file" accept={ACCEPT} onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="block w-full text-sm text-neutral-700 file:mr-3 file:rounded-lg file:border-0 file:bg-neutral-100 file:px-3 file:py-2 file:text-sm file:font-medium hover:file:bg-neutral-200" />
-          <p className="mt-1 text-xs text-neutral-500">PDF, JPG, PNG or WebP · max 10 MB</p>
+          <input id="trav-doc" type="file" accept={custom ? undefined : ACCEPT} onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="block w-full text-sm text-neutral-700 file:mr-3 file:rounded-lg file:border-0 file:bg-neutral-100 file:px-3 file:py-2 file:text-sm file:font-medium hover:file:bg-neutral-200" />
+          <p className="mt-1 text-xs text-neutral-500">{custom ? "Any file type" : "PDF, JPG, PNG or WebP"} · max 10 MB</p>
         </div>
       </div>
     </Modal>
@@ -128,7 +133,11 @@ export function TravellerPanel({ b, canEdit, onChanged }: { b: B2BBooking; canEd
                   );
                 })}
                 {(t.documents ?? []).filter((d) => !(t.requiredDocs ?? []).includes(d.docType)).map((d) => (
-                  <li key={d.id} className="flex items-center gap-1 rounded-full bg-neutral-100 px-2.5 py-1 text-neutral-700">{TRAVELLER_DOC_LABELS[d.docType]}<button type="button" className="ml-1 underline" onClick={() => void view(t.id, d.id)}>View</button></li>
+                  <li key={d.id} className="flex items-center gap-1 rounded-full bg-neutral-100 px-2.5 py-1 text-neutral-700">
+                    {travellerDocLabel(d)}
+                    <button type="button" className="ml-1 underline" onClick={() => void view(t.id, d.id)}>View</button>
+                    {canEdit && <button type="button" className="text-red-600 hover:underline" onClick={async () => { await remove.run(t.id, d.id); onChanged(); }}>Remove</button>}
+                  </li>
                 ))}
               </ul>
             </li>

@@ -3,6 +3,8 @@ import { Request, Response } from 'express';
 import { UserService } from './user.service';
 import { CreateUserDto, UpdateUserDto, UpdateProfileDto, ChangePasswordDto, ResetPasswordDto } from './dto';
 import { SuccessResponseDto } from '../../common/dto/success-response.dto';
+import { signRefreshToken } from '../../common/utils/jwt';
+import { REFRESH_TOKEN_COOKIE, refreshCookieOptions } from '../../common/utils/refresh-cookie';
 
 export class UserController {
   constructor(private service: UserService) {}
@@ -138,7 +140,11 @@ export class UserController {
 
   changePassword = async (req: Request, res: Response) => {
     const dto = ChangePasswordDto.parse(req.body);
-    await this.service.changePassword(req.user!.userId, dto);
+    const changedAt = await this.service.changePassword(req.user!.userId, dto);
+
+    // The change ends every earlier session; this one continues on a new refresh token.
+    const { userId, email, role, isSuperAdmin } = req.user!;
+    res.cookie(REFRESH_TOKEN_COOKIE, signRefreshToken({ userId, email, role, isSuperAdmin }, changedAt), refreshCookieOptions);
 
     SuccessResponseDto.send(res, {
       message: 'Password changed successfully',

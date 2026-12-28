@@ -45,6 +45,16 @@ export class KycStorage {
     if (!ext || !hasValidSignature(file.mimetype, file.buffer)) {
       throw new ApiError(400, 'Invalid file. Allowed: PDF, JPG, PNG, WebP');
     }
+    return this.write(partnerId, file, ext);
+  }
+
+  /** Stores a file of any type. Callers must serve it as a download unless its extension is a known safe one. */
+  async saveAnyType(partnerId: string, file: Express.Multer.File): Promise<StoredKycFile> {
+    const ext = path.extname(file.originalname).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 10) || 'bin';
+    return this.write(partnerId, file, ext);
+  }
+
+  private async write(partnerId: string, file: Express.Multer.File, ext: string): Promise<StoredKycFile> {
     const key = `${sanitizePathSegment(partnerId)}/${randomUUID()}.${ext}`;
     const resolved = this.resolve(key);
     await fs.mkdir(path.dirname(resolved), { recursive: true });

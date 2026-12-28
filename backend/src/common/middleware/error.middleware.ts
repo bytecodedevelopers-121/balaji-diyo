@@ -38,8 +38,11 @@ export const errorHandler = (
     statusCode = 404;
     message = 'Record not found';
   } else if (typeof err.code === 'string' && err.code.startsWith('P')) {
-    statusCode = 400;
-    message = err.message || 'Database error';
+    // Prisma's own text names tables, columns and source lines, so it is logged and never sent.
+    const isOutage = err.code.startsWith('P1');
+    statusCode = isOutage ? 503 : 400;
+    message = isOutage ? 'Service temporarily unavailable' : 'The request could not be processed';
+    process.stderr.write(`Database error ${err.code}: ${err.message}\n`);
   } else if (err.statusCode || err.status) {
     statusCode = err.statusCode || err.status;
     message = err.message || message;

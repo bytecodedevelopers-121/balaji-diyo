@@ -7,10 +7,12 @@ import asyncHandler from '../../common/utils/asyncHandler';
 
 // Partner routes — mounted at /api/b2b (per-route guards: the prefix also hosts the public registration route).
 export const partnerBookingRoutes = Router();
-partnerBookingRoutes.post('/bookings/instant', ...partnerOperational('create:portal_booking'), asyncHandler(b2bBookingController.instant));
+// Finance users reach bookings too: the Payments page lists the ones with a balance.
+const viewBookings = partnerOperational('read:portal_booking', 'read:portal_finance', 'create:portal_finance');
+// Every agency booking starts as a request: staff approve it before it is confirmed.
 partnerBookingRoutes.post('/bookings/on-request', ...partnerOperational('create:portal_booking'), asyncHandler(b2bBookingController.onRequest));
-partnerBookingRoutes.get('/bookings', ...partnerOperational(), asyncHandler(b2bBookingController.list));
-partnerBookingRoutes.get('/bookings/:id', ...partnerOperational(), asyncHandler(b2bBookingController.get));
+partnerBookingRoutes.get('/bookings', ...viewBookings, asyncHandler(b2bBookingController.list));
+partnerBookingRoutes.get('/bookings/:id', ...viewBookings, asyncHandler(b2bBookingController.get));
 partnerBookingRoutes.patch('/bookings/:id', ...partnerOperational('update:portal_booking'), asyncHandler(b2bBookingController.update));
 partnerBookingRoutes.post('/bookings/:id/cancel', ...partnerOperational('update:portal_booking'), asyncHandler(b2bBookingController.cancel));
 partnerBookingRoutes.post('/bookings/:id/resubmit', ...partnerOperational('update:portal_booking'), asyncHandler(b2bBookingController.resubmit));

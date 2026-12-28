@@ -12,7 +12,8 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { Textarea } from "@/components/ui/Textarea";
-import { PartnerContactsEditor, cleanContacts, validateContacts } from "@/components/b2b/PartnerContactsEditor";
+import { PartnerContactsEditor } from "@/components/b2b/PartnerContactsEditor";
+import { cleanContacts, validateContacts } from "@/lib/partner-contacts";
 import { AgencyMark, CopyField } from "@/components/b2b/b2b-ui";
 import { useCreatePartner } from "@/hooks/queries/useB2B";
 import { usePermission } from "@/hooks/usePermission";
@@ -40,14 +41,13 @@ const schema = z.object({
   city: optional(100),
   address: optional(300),
   taxOrRegNumber: optional(100),
-  currency: z.enum(["NPR", "INR", "USD"]),
   adminFirstName: z.string().trim().min(1, "Enter a first name").max(80),
   adminLastName: z.string().trim().min(1, "Enter a last name").max(80),
   adminEmail: z.string().trim().min(1, "Enter the login email").email("Enter a valid email address").max(254),
 });
 type FormValues = z.infer<typeof schema>;
 
-const DEFAULTS: FormValues = { legalName: "", tradeName: "", email: "", phone: "", website: "", country: "", city: "", address: "", taxOrRegNumber: "", currency: "USD", adminFirstName: "", adminLastName: "", adminEmail: "" };
+const DEFAULTS: FormValues = { legalName: "", tradeName: "", email: "", phone: "", website: "", country: "", city: "", address: "", taxOrRegNumber: "", adminFirstName: "", adminLastName: "", adminEmail: "" };
 
 /** The admin layout scrolls <main>, not the window. */
 const scrollToTop = () => document.querySelector("main")?.scrollTo({ top: 0, behavior: "smooth" });
@@ -109,7 +109,7 @@ function SuccessView({ created, onAnother }: { created: Created; onAnother: () =
 
 function NextSteps() {
   const steps = [
-    { icon: Building2, title: "Agency is created as Active", body: "It can book straight away. Documents can be added later." },
+    { icon: Building2, title: "Agency is created as Active", body: "It can send bookings straight away; your team approves each one. Documents can be added later." },
     { icon: Mail, title: "Admin gets a welcome email", body: "With their login email and a temporary password (valid 72 hours). They set their own password at first sign-in." },
     { icon: ShieldCheck, title: "Admin invites their team", body: "Booking agents, finance and others are added from the partner portal." },
   ];
@@ -168,7 +168,6 @@ export default function B2BPartnerCreatePage() {
         legalName: v.legalName, email: v.email, country: canonicalCountry(v.country) ?? v.country,
         adminFirstName: v.adminFirstName, adminLastName: v.adminLastName, adminEmail: v.adminEmail,
         tradeName: opt(v.tradeName), phone: opt(v.phone), website: v.website.trim() ? normalizeWebsite(v.website) ?? undefined : undefined, city: opt(v.city), address: opt(v.address), taxOrRegNumber: opt(v.taxOrRegNumber),
-        currency: v.currency,
         ...(cleaned.length ? { contacts: cleaned.map((c) => ({ name: c.name.trim(), designation: c.designation.trim(), phone: opt(c.phone), email: opt(c.email), isPrimary: c.isPrimary })) } : {}),
       },
       {
@@ -217,10 +216,6 @@ export default function B2BPartnerCreatePage() {
                     <Select label="Country" required options={COUNTRY_OPTIONS} placeholder="Select country" error={errors.country?.message} {...register("country")} />
                     <Input label="City" placeholder="e.g. Kathmandu" error={errors.city?.message} {...register("city")} />
                     <div className="sm:col-span-2"><Textarea label="Address" rows={2} placeholder="Street, area, postal code" error={errors.address?.message} {...register("address")} /></div>
-                  </FormSection>
-
-                  <FormSection title="Commercial terms" description="The agency books and pays in this one currency. Set its package prices in the same currency on the Pricing tab.">
-                    <Select label="Settlement currency" required options={[{ value: "NPR", label: "NPR · Nepalese rupee" }, { value: "INR", label: "INR · Indian rupee" }, { value: "USD", label: "USD · US dollar" }]} hint="Can only be changed while the wallet balance is zero" error={errors.currency?.message} {...register("currency")} />
                   </FormSection>
                 </div>
               </PageCard>

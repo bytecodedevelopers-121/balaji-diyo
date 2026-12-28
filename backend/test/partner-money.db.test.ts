@@ -266,3 +266,27 @@ test('statement counts bookings by status and payments received', opts, async ()
   assert.deepEqual(s.payments, [{ currency: 'USD', count: 1, amount: '50' }]);
   assert.equal(s.due.amount, '30');
 });
+
+test('an agency booking always waits for staff approval, which takes the seats and makes it due', opts, async () => {
+  const jwt = (await import('jsonwebtoken')).default;
+  const p = await partner();
+  await prisma.b2BPartner.update({ where: { id: p.id }, data: { status: 'ACTIVE' } });
+  const permission = await prisma.permission.upsert({ where: { name: 'create:portal_booking' }, update: {}, create: { action: 'create', subject: 'portal_booking', name: 'create:portal_booking' } });
+  const role = await prisma.role.create({ data: { name: `agent-${RUN}`, permissions: { connect: { id: permission.id } } } as never });
+  const user = await prisma.user.create({ data: { email: `agent-${RUN}@example.test`, password: 'x', firstName: 'A', lastName: 'T', roleId: role.id, isActive: true, b2bPartnerId: p.id } as never });
+  tokens.agent = jwt.sign({ userId: user.id, email: user.email }, 'test-only', { expiresIn: '10m' });
+  await prisma.package.update({ where: { id: packageId }, data: { b2bNetPrice: 100 } as never });
+  const departure = await prisma.departure.create({ data: { packageId, departureDate: days(20), departureCost: 100, departureStatus: 'available', totalSeats: 5 } as never });
+  const body = { departureId: departure.id, paxCount: 1, travellers: [{ fullName: 'Guest', email: 'g@example.test', nationality: 'Nepal', countryCode: '+977' }] };
+
+  assert.equal((await call('agent', 'POST', '/../../b2b/bookings/instant', body)).status, 404);
+  const made = await call('agent', 'POST', '/../../b2b/bookings/on-request', { kind: 'DEPARTURE', ...body });
+  assert.equal(made.status, 201, made.text);
+  assert.deepEqual([made.json.data.b2bStatus, made.json.data.outstanding], ['PENDING_APPROVAL', '0']);
+  const seats = async () => (await prisma.booking.findUniqueOrThrow({ where: { id: made.json.data.id } })).seatsTaken;
+  const before = await seats();
+  const approved = await call('ops', 'POST', `/bookings/${made.json.data.id}/approve`, {});
+  assert.equal(approved.status, 200, approved.text);
+  assert.deepEqual([approved.json.data.b2bStatus, approved.json.data.outstanding], ['CONFIRMED', '100']);
+  assert.deepEqual([before ?? 0, await seats()], [0, 1]);
+});

@@ -43,7 +43,6 @@ import {
   AmendBookingDtoType,
   ApproveBookingDtoType,
   CancelBookingDtoType,
-  InstantBookingDtoType,
   ListBookingsQueryDtoType,
   OnRequestBookingDtoType,
   RejectBookingDtoType,
@@ -144,6 +143,16 @@ const assertTravellerRules = (
       );
   });
 };
+
+/** Staff may approve onto a full or closed departure, but never onto one that was cancelled or has left. */
+const assertDepartureRuns = (dep: LockedDeparture, now: Date): void => {
+  if (/^cancell?ed$/i.test(dep.departureStatus.trim()))
+    throw new ApiError(409, "This departure has been cancelled");
+  if (dep.departureDate.getTime() <= now.getTime())
+    throw new ApiError(409, "This departure has already left");
+};
+
+const startOfTodayUtc = (): number => new Date().setUTCHours(0, 0, 0, 0);
 
 const createdBetween = (dto: { from?: string; to?: string }) =>
   dto.from || dto.to
@@ -304,7 +313,6 @@ export class B2BBookingService {
     rate: RateResult;
     pax: number;
     travellers: TravellerRow[];
-    status: "CONFIRMED" | "PENDING_APPROVAL";
     pickupDetails?: string | null;
     createdById?: string | null;
   }): Prisma.BookingUncheckedCreateInput {
@@ -333,7 +341,7 @@ export class B2BBookingService {
       payablePercentage: 100,
       channel: "B2B",
       b2bPartnerId: a.partnerId,
-      b2bStatus: a.status,
+      b2bStatus: "PENDING_APPROVAL", // staff approve every agency booking
       b2bCreatedById: a.createdById ?? null,
       commissionAmount: ZERO, // legacy column: B2B prices are NET
       netPayable: a.rate.netPayable,
@@ -521,95 +529,6 @@ export class B2BBookingService {
     );
   }
 
-  // ═════════════════════════════ instant booking ═════════════════════════════
-
-  async createInstant(
-    partnerId: string,
-    userId: string,
-    dto: InstantBookingDtoType,
-  ) {
-    const departureId = dto.departureId;
-    // Rates are fetched before the transaction: no network call while rows are locked.
-    const fx = await tryGetUsdRates();
-    const bookingId = await this.repository.withTransaction(async (tx) => {
-      const now = new Date();
-      const locks = await this.lockDepartures(tx, [departureId]);
-      const { dep, allotments } = locks.get(departureId) as LockedDeparturePair;
-      const partner = await this.lockActivePartner(tx, partnerId);
-
-      const pax = dto.paxCount;
-      if (dto.travellers.length !== pax)
-        throw ApiError.badRequest(
-          `Provide details for exactly ${pax} traveller(s)`,
-        );
-
-      // Price is always computed here, never taken from the client.
-      const { rate, inputs } = await this.priceFor(
-        tx,
-        partner,
-        dep,
-        pax,
-        now,
-        fx,
-      );
-      failOnPolicy(rate.reasons);
-      assertSettlesIn(partner, rate.currency, "This price");
-      const pkgInfo = inputs.pkg as NonNullable<typeof inputs.pkg>;
-      assertTravellerRules(
-        toTravellerRows(dto.travellers),
-        endDateFor(dep.departureDate, pkgInfo.duration, pkgInfo.durationType),
-        pkgInfo.title,
-      );
-
-      const avail = computeAvailability(dep, allotments, partnerId, now);
-      if (avail.available !== null && avail.available < pax)
-        throw new ApiError(
-          409,
-          `Only ${avail.available} seat(s) available on this departure`,
-        );
-
-      const booking = await tx.createBooking(
-        this.bookingData({
-          partnerId,
-          dep,
-          pkg: inputs.pkg as NonNullable<typeof inputs.pkg>,
-          rate,
-          pax,
-          travellers: toTravellerRows(dto.travellers),
-          status: "CONFIRMED",
-          pickupDetails: dto.pickupDetails,
-          createdById: userId,
-        }),
-      );
-
-      await this.takeBookingSeats(tx, booking.id, dep.id, avail.allotmentId, pax);
-
-      await tx.upsertInvoice(booking.id, {
-        invoiceAmount: rate.netPayable,
-        invoicePayType: B2B_PAY_TYPE,
-        invoiceStatus: 0,
-        invoiceNote: `${rate.netPayable.toString()} due`,
-        transactionCode: `B2B-${booking.id}`,
-      });
-      await this.audit(
-        tx,
-        { kind: "partner", partnerId, userId },
-        "booking.instant_confirmed",
-        "B2B booking confirmed",
-        booking.id,
-        {
-          partnerId,
-          reference: bookingRef(booking.bookingNumber),
-          departureId: dep.id,
-          pax,
-          netPayable: rate.netPayable.toString(),
-        },
-      );
-      return booking.id;
-    });
-    return this.getPartnerBooking(partnerId, bookingId);
-  }
-
   // ═════════════════════════════ on-request / custom ═════════════════════════════
 
   async createOnRequest(
@@ -666,7 +585,6 @@ export class B2BBookingService {
           rate,
           pax: dto.paxCount,
           travellers: toTravellerRows(dto.travellers),
-          status: "PENDING_APPROVAL",
           createdById: userId,
           pickupDetails:
             [
@@ -703,14 +621,18 @@ export class B2BBookingService {
     userId: string,
     dto: Extract<OnRequestBookingDtoType, { kind: "CUSTOM" }>,
   ) {
+    if (dto.startDate.getTime() < startOfTodayUtc())
+      throw ApiError.badRequest("Choose a start date that is not in the past");
     const id = await this.repository.withTransaction(async (tx) => {
       await this.lockActivePartner(tx, partnerId);
       const inputs = await tx.findPricingInputs(partnerId, dto.packageId);
       if (!inputs.pkg) throw new ApiError(404, "Package not found");
+      const endDate = endDateFor(dto.startDate, inputs.pkg.duration, inputs.pkg.durationType);
+      assertTravellerRules(toTravellerRows(dto.travellers), endDate, inputs.pkg.title);
       const custom = await tx.createCustomBooking({
         packageId: dto.packageId,
         startDate: dto.startDate,
-        endDate: endDateFor(dto.startDate, inputs.pkg.duration, inputs.pkg.durationType),
+        endDate,
         numberOfTraveller: dto.travellers.length,
         specialRequirement: dto.specialRequirement ?? null,
         channel: "B2B",
@@ -771,6 +693,7 @@ export class B2BBookingService {
       const booking = await tx.findBooking(pre.id);
       if (!booking || booking.b2bStatus !== "PENDING_APPROVAL")
         throw new ApiError(409, "Booking is not awaiting approval");
+      assertDepartureRuns(dep, now);
       assertSettlesIn(partner, booking.currency, "This booking");
       const pax = booking.numberOfTraveller;
       const net = new Dec((booking.netPayable ?? ZERO).toString());
@@ -832,6 +755,8 @@ export class B2BBookingService {
       const custom = await tx.findCustomBooking(id);
       if (!custom || custom.b2bStatus !== "PENDING_APPROVAL")
         throw new ApiError(409, "Custom booking is not awaiting approval");
+      if (custom.startDate.getTime() < startOfTodayUtc())
+        throw new ApiError(409, "The requested start date has passed");
       await tx.updateCustomBooking(id, {
         b2bStatus: "CONFIRMED",
         netPayable: net,
@@ -1341,32 +1266,28 @@ export class B2BBookingService {
         await this.takeBookingSeats(tx, id, newDepartureId, allotmentId, newPax);
       }
       let orphanFiles: string[] = [];
+      const pkg = inputs.pkg as NonNullable<typeof inputs.pkg>;
+      const endDate = endDateFor(
+        depPair.dep.departureDate,
+        pkg.duration,
+        pkg.durationType,
+      );
+      // Moving to a later trip can leave a passport that was fine before too close to its expiry.
+      if (!payload.travellers && newDepartureId !== b.departureId)
+        assertTravellerRules(b.travellers, endDate, pkg.title);
       if (payload.travellers) {
         const rows = toTravellerRows(payload.travellers);
-        assertTravellerRules(
-          rows,
-          endDateFor(
-            depPair.dep.departureDate,
-            (inputs.pkg as NonNullable<typeof inputs.pkg>).duration,
-            (inputs.pkg as NonNullable<typeof inputs.pkg>).durationType,
-          ),
-          (inputs.pkg as NonNullable<typeof inputs.pkg>).title,
-        );
+        assertTravellerRules(rows, endDate, pkg.title);
         orphanFiles = await tx.findTravellerDocKeys(id); // uploaded documents belong to the old traveller rows
         await tx.replaceTravellers(id, rows);
       }
 
-      const pkg = inputs.pkg as NonNullable<typeof inputs.pkg>;
       await tx.updateBooking(id, {
         b2bStatus: "CONFIRMED",
         numberOfTraveller: newPax,
         departureId: newDepartureId,
         startDate: depPair.dep.departureDate,
-        endDate: endDateFor(
-          depPair.dep.departureDate,
-          pkg.duration,
-          pkg.durationType,
-        ),
+        endDate,
         totalPrice: rate.netPayable.plus(legacyMarkup),
         commissionAmount: ZERO,
         netPayable: newNet,

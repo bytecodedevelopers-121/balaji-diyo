@@ -26,15 +26,6 @@ export const CustomTravellerDto = TravellerDto.extend({ gender: z.string().trim(
 
 const travellerList = z.array(TravellerDto).min(1).max(500);
 
-export const InstantBookingDto = z
-  .object({
-    departureId: id,
-    paxCount: z.number().int().min(1).max(500),
-    travellers: travellerList,
-    pickupDetails: text(500).optional(),
-  });
-export type InstantBookingDtoType = z.infer<typeof InstantBookingDto>;
-
 export const OnRequestBookingDto = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('DEPARTURE'),

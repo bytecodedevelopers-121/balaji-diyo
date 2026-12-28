@@ -120,7 +120,7 @@ export class UserService {
     return this.repository.update(userId, dto);
   }
 
-  async changePassword(userId: string, dto: ChangePasswordDtoType) {
+  async changePassword(userId: string, dto: ChangePasswordDtoType): Promise<Date> {
     const target = await this.repository.findByIdWithPassword(userId);
     if (!target) throw new ApiError(404, 'User not found');
 
@@ -134,6 +134,6 @@ export class UserService {
     }
 
     const hashedPassword = await bcrypt.hash(dto.newPassword, 12);
-    await this.repository.completePasswordChange(userId, hashedPassword);
+    return this.repository.completePasswordChange(userId, hashedPassword);
   }
 }

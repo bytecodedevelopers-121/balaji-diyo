@@ -14,11 +14,20 @@ export async function getPrivateBlob(url: string, params?: object) {
   }
 }
 
-/** Opens a private file in a new tab. */
-export async function openPrivateFile(url: string): Promise<void> {
+/** Types the browser may render from our origin; any other upload is saved to disk instead of opened. */
+const VIEWABLE = /^(application\/pdf|image\/(jpeg|png|webp))\b/;
+
+/** Opens a private file in a new tab, or saves it as `filename` when the browser can't safely show it. */
+export async function openPrivateFile(url: string, filename = "document"): Promise<void> {
   const res = await getPrivateBlob(url);
   const objectUrl = URL.createObjectURL(res.data);
-  window.open(objectUrl, "_blank", "noopener");
+  if (VIEWABLE.test(res.data.type)) window.open(objectUrl, "_blank", "noopener");
+  else {
+    const a = document.createElement("a");
+    a.href = objectUrl;
+    a.download = filename;
+    a.click();
+  }
   setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
 }
 

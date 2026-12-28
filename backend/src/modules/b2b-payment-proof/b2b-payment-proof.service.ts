@@ -45,7 +45,37 @@ export class B2BPaymentProofService {
     if (!partner) throw new ApiError(404, 'Partner not found');
     if (partner.status !== 'ACTIVE') throw new ApiError(403, 'Partner account is not active');
 
-    const b = await this.repository.findBookingForProof(partnerId, dto.bookingId, owner);
+    const stored = await this.storage.save(partnerId, file);
+    try {
+      return await this.repository.withTransaction(async (proofs, tx) => {
+        // Receipts sent at the same moment queue on these locks (same order as every writer: partner, then booking),
+        // so each one is checked against those already accepted.
+        await tx.lockPartner(partnerId);
+        await tx.lockBooking(dto.bookingId);
+        const b = await this.assertPayable(proofs, partner, dto, owner);
+        const proof = await proofs.create({
+          partnerId, bookingId: b.id, submittedById: actor.userId, method: dto.method, referenceNo: dto.referenceNo,
+          amount: dto.amount.toString(), currency: partner.currency, transferredAt: dto.transferredAt ?? null, note: dto.note ?? null,
+          fileUrl: stored.fileUrl, fileName: stored.fileName,
+        });
+        await tx.audit(buildAuditEntry({
+          actorType: 'user', actorId: actor.userId, action: 'payment_proof.submitted', title: 'Payment proof submitted',
+          category: 'b2b_payment', categoryId: partnerId, data: { proofId: proof.id, method: dto.method, referenceNo: dto.referenceNo, amount: dto.amount.toString(), bookingId: b.id },
+        }));
+        const { fileUrl: _key, ...view } = proof;
+        return { ...view, hasReceipt: true, bookingRef: `BA-${b.bookingNumber}` };
+      });
+    } catch (e) {
+      await this.storage.removeQuietly([stored.fileUrl]);
+      // Lost a race with the unique index: same message as the pre-check.
+      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') throw new ApiError(409, 'This transaction reference has already been submitted');
+      throw e;
+    }
+  }
+
+  /** The booking a receipt is for, once every rule on what may still be paid has passed. */
+  private async assertPayable(proofs: B2BPaymentProofRepository, partner: { id: string; currency: string }, dto: SubmitProofDtoType, owner?: string) {
+    const b = await proofs.findBookingForProof(partner.id, dto.bookingId, owner);
     if (!b) throw new ApiError(404, 'Booking not found');
     if (!(DUE_STATUSES as readonly string[]).includes(b.b2bStatus ?? '')) throw new ApiError(409, 'This booking does not accept payments');
     assertSettlesIn(partner, b.currency, 'This booking');
@@ -53,39 +83,20 @@ export class B2BPaymentProofService {
     if (dto.amount.gt(outstanding)) throw new ApiError(409, `Only ${outstanding.toFixed(2)} ${b.currency ?? partner.currency} is still due on this booking`);
     // Installments: receipts still awaiting verification already cover part of the balance, so a new one may only
     // cover what is left after them — otherwise two pending receipts could together overpay the booking.
-    const pending = new Dec(await this.repository.sumPendingForBooking(b.id));
+    const pending = new Dec(await proofs.sumPendingForBooking(b.id));
     const payable = outstanding.minus(pending);
     if (pending.gt(0) && dto.amount.gt(payable)) {
       throw new ApiError(409, payable.lte(0)
         ? `Payments of ${pending.toFixed(2)} ${b.currency ?? partner.currency} already awaiting verification cover the full balance of this booking`
         : `${pending.toFixed(2)} ${b.currency ?? partner.currency} is already awaiting verification on this booking; you can submit at most ${payable.toFixed(2)} more`);
     }
-    if ((await this.repository.countPending(partnerId)) >= MAX_PENDING_PER_PARTNER) {
+    if ((await proofs.countPending(partner.id)) >= MAX_PENDING_PER_PARTNER) {
       throw new ApiError(429, `You already have ${MAX_PENDING_PER_PARTNER} payments awaiting verification. Please wait for them to be reviewed.`);
     }
-    if (await this.repository.findLiveDuplicate(dto.method, dto.referenceNo)) {
+    if (await proofs.findLiveDuplicate(dto.method, dto.referenceNo)) {
       throw new ApiError(409, 'This transaction reference has already been submitted');
     }
-
-    const stored = await this.storage.save(partnerId, file);
-    try {
-      const proof = await this.repository.create({
-        partnerId, bookingId: b.id, submittedById: actor.userId, method: dto.method, referenceNo: dto.referenceNo,
-        amount: dto.amount.toString(), currency: partner.currency, transferredAt: dto.transferredAt ?? null, note: dto.note ?? null,
-        fileUrl: stored.fileUrl, fileName: stored.fileName,
-      });
-      await this.finance.writeAudit(buildAuditEntry({
-        actorType: 'user', actorId: actor.userId, action: 'payment_proof.submitted', title: 'Payment proof submitted',
-        category: 'b2b_payment', categoryId: partnerId, data: { proofId: proof.id, method: dto.method, referenceNo: dto.referenceNo, amount: dto.amount.toString(), bookingId: b.id },
-      }));
-      const { fileUrl: _key, ...view } = proof;
-      return { ...view, hasReceipt: true, bookingRef: `BA-${b.bookingNumber}` };
-    } catch (e) {
-      await this.storage.removeQuietly([stored.fileUrl]);
-      // Lost a race with the unique index: same message as the pre-check.
-      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') throw new ApiError(409, 'This transaction reference has already been submitted');
-      throw e;
-    }
+    return b;
   }
 
   async listMine(partnerId: string, query: ProofListQueryDtoType) {

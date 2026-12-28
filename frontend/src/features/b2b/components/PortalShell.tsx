@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 import { portal } from "../lib/api";
 import { SessionProvider, userCan, usePortalUser } from "./session";
 
-interface NavItem { href: string; label: string; icon: LucideIcon; needsActive?: boolean; /** Permission needed to see the item. */ perm?: string }
+interface NavItem { href: string; label: string; icon: LucideIcon; needsActive?: boolean; /** The item shows to users holding any of these permissions. */ perms?: string[] }
 interface NavGroup { title?: string; items: NavItem[] }
 
 const NAV: NavGroup[] = [
@@ -20,22 +20,22 @@ const NAV: NavGroup[] = [
     title: "Sales",
     items: [
       { href: "/b2b/packages", label: "Packages", icon: Package, needsActive: true },
-      { href: "/b2b/bookings", label: "Bookings", icon: BookOpenText, needsActive: true },
-      { href: "/b2b/clients", label: "Clients", icon: Contact, needsActive: true },
+      { href: "/b2b/bookings", label: "Bookings", icon: BookOpenText, needsActive: true, perms: ["read:portal_booking"] },
+      { href: "/b2b/clients", label: "Clients", icon: Contact, needsActive: true, perms: ["read:portal_booking"] },
     ],
   },
   {
     title: "Money",
     items: [
-      { href: "/b2b/payments", label: "Payments", icon: Banknote, needsActive: true },
-      { href: "/b2b/settlements", label: "Settlements", icon: ReceiptText, needsActive: true, perm: "read:portal_finance" },
+      { href: "/b2b/payments", label: "Payments", icon: Banknote, needsActive: true, perms: ["read:portal_booking", "read:portal_finance", "create:portal_finance"] },
+      { href: "/b2b/settlements", label: "Settlements", icon: ReceiptText, needsActive: true, perms: ["read:portal_finance"] },
     ],
   },
   {
     title: "Account",
     items: [
-      { href: "/b2b/team", label: "Users", icon: Users, needsActive: true, perm: "read:portal_team" },
-      { href: "/b2b/roles", label: "Roles", icon: ShieldCheck, needsActive: true, perm: "read:portal_team" },
+      { href: "/b2b/team", label: "Users", icon: Users, needsActive: true, perms: ["read:portal_team"] },
+      { href: "/b2b/roles", label: "Roles", icon: ShieldCheck, needsActive: true, perms: ["read:portal_team"] },
       { href: "/b2b/audit-log", label: "Audit log", icon: History, needsActive: true },
       { href: "/b2b/profile", label: "Profile", icon: Building2 },
     ],
@@ -60,7 +60,7 @@ function Sidebar({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: (
   const isCurrent = (href: string) => (href === "/b2b" ? pathname === "/b2b" : pathname.startsWith(href));
   const groups = NAV.map((g) => ({
     ...g,
-    items: g.items.filter((n) => (!n.needsActive || active) && (!n.perm || userCan(user, n.perm))),
+    items: g.items.filter((n) => (!n.needsActive || active) && (!n.perms || n.perms.some((p) => userCan(user, p)))),
   })).filter((g) => g.items.length > 0);
 
   return (

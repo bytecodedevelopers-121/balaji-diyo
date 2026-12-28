@@ -157,7 +157,8 @@ export type TravellerDocType = "PASSPORT_FRONT" | "PASSPORT_BACK" | "PHOTO" | "I
 export const TRAVELLER_DOC_LABELS: Record<TravellerDocType, string> = {
   PASSPORT_FRONT: "Passport (photo page)", PASSPORT_BACK: "Passport (back page)", PHOTO: "Photo (white background)", ID_PROOF: "ID proof (Aadhaar / voter ID)", MEDICAL_CERT: "Medical certificate", OTHER: "Other document",
 };
-export interface TravellerDocument { id: string; travellerId: string; docType: TravellerDocType; fileName: string; createdAt: string }
+export interface TravellerDocument { id: string; travellerId: string; docType: TravellerDocType; /** The agency's own name for an OTHER document. */ name?: string | null; fileName: string; createdAt: string }
+export const travellerDocLabel = (d: Pick<TravellerDocument, "docType" | "name">): string => d.name || TRAVELLER_DOC_LABELS[d.docType];
 
 export interface SavedClient {
   id: string;
@@ -255,13 +256,6 @@ export interface TravellerInput {
   mobileNumber?: string;
   passportNo?: string;
   isLead?: boolean;
-}
-
-export interface InstantBookingInput {
-  departureId: string;
-  paxCount: number;
-  travellers: TravellerInput[];
-  pickupDetails?: string;
 }
 
 export type OnRequestInput =

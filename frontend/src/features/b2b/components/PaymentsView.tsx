@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { portal, useQuery, type Page } from "../lib/api";
 import { bookingCurrency, formatDate, formatMoney } from "../lib/format";
-import { Btn, DataTable, PageHeader, Pager, type Column } from "./ui";
+import { Alert, Btn, DataTable, PageHeader, Pager, type Column } from "./ui";
 import { useCan } from "./session";
 import { ProofHistory, SubmitProofModal } from "./PaymentProofs";
 import { DueStats } from "./DueStats";
@@ -37,6 +37,7 @@ export function PaymentsView() {
       <DueStats refreshKey={refreshKey} />
       <div className="space-y-3">
         <h2 className="text-lg font-semibold text-neutral-900">Bookings to pay</h2>
+        {dues.error && <Alert variant="error">{dues.error}</Alert>}
         <DataTable columns={columns} rows={dues.data?.items ?? []} loading={dues.loading} empty="Nothing due" />
         {dues.data && <Pager page={dues.data.meta.currentPage} totalPages={dues.data.meta.totalPages} onChange={setPage} />}
       </div>

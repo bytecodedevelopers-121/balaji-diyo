@@ -1,12 +1,19 @@
+import path from 'path';
 import { Request, Response } from 'express';
 import { B2BTravellerService } from './b2b-traveller.service';
 import { UpdateTravellerDto, ClientParamsDto, ClientsQueryDto, DocumentParamsDto, TravellerParamsDto, UploadDocumentDto } from './dto';
 import { SuccessResponseDto } from '../../common/dto/success-response.dto';
 import { partnerScope } from '../../common/guards/b2b.guard';
 
+/** Types a browser can show safely. Agencies can upload any file, so the rest (HTML, SVG, Office…) is download-only. */
+const INLINE_EXT = new Set(['.pdf', '.jpg', '.jpeg', '.png', '.webp']);
+
 const sendFile = (res: Response, file: { absolutePath: string; fileName: string }) => {
   res.setHeader('Cache-Control', 'private, no-store');
-  res.sendFile(file.absolutePath, { headers: { 'Content-Disposition': `inline; filename="${file.fileName}"` } });
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  const inline = INLINE_EXT.has(path.extname(file.absolutePath).toLowerCase());
+  if (!inline) res.setHeader('Content-Type', 'application/octet-stream');
+  res.sendFile(file.absolutePath, { headers: { 'Content-Disposition': `${inline ? 'inline' : 'attachment'}; filename="${file.fileName}"` } });
 };
 
 export class B2BTravellerController {
@@ -22,9 +29,9 @@ export class B2BTravellerController {
   upload = async (req: Request, res: Response) => {
     const s = partnerScope(req.user);
     const { id, travellerId } = TravellerParamsDto.parse(req.params);
-    const { docType } = UploadDocumentDto.parse(req.body);
+    const doc = UploadDocumentDto.parse(req.body);
     const file = Array.isArray(req.files) ? req.files[0] : req.file;
-    const data = await this.service.uploadDocument(s.partnerId, s.userId, id, travellerId, docType, file);
+    const data = await this.service.uploadDocument(s.partnerId, s.userId, id, travellerId, doc, file);
     SuccessResponseDto.created(res, { message: 'Document uploaded', data, req });
   };
 

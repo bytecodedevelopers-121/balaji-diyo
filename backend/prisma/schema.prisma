@@ -1329,6 +1329,7 @@ model B2BTravellerDocument {
   bookingId    String
   partnerId    String
   docType      B2BTravellerDocType
+  name         String?             @db.VarChar(100) // what the agency called it; set for OTHER
   fileUrl      String
   fileName     String
   uploadedById String?

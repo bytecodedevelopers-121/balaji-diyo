@@ -1,7 +1,7 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { ACCESS_COOKIE, REFRESH_COOKIE, accessCookieOptions, backendUrl, refreshAccessToken } from "./session";
+import { ACCESS_COOKIE, REFRESH_COOKIE, accessCookieOptions, backendUrl, readRefreshToken, refreshAccessToken, refreshCookieOptions } from "./session";
 import { requireCsrfHeader } from "./csrf";
 
 // Only these backend areas are reachable from the browser through the portal.
@@ -70,5 +70,8 @@ export async function proxyToBackend(request: Request, segments: string[], scope
   headers.set("Cache-Control", "private, no-store");
   const res = new NextResponse(upstream.body, { status: upstream.status, headers });
   if (refreshed && upstream.status !== 401) res.cookies.set(ACCESS_COOKIE, refreshed, accessCookieOptions());
+  // A password change ends earlier sessions and hands back a new refresh token for this one.
+  const rotated = upstream.ok ? readRefreshToken(upstream) : null;
+  if (rotated) res.cookies.set(REFRESH_COOKIE, rotated, refreshCookieOptions());
   return res;
 }
