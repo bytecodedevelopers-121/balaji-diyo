@@ -12,7 +12,7 @@ const BACK = "/b2b/roles";
 
 const PERM_LABEL: Record<string, string> = {
   "read:portal_booking": "View catalogue, bookings and clients", "create:portal_booking": "Create bookings", "update:portal_booking": "Edit, cancel, resubmit and amend bookings",
-  "read:portal_finance": "View wallet, ledger, settlements and payments", "create:portal_finance": "Top up wallet and upload payment proofs", "update:portal_finance": "Pay bookings",
+  "read:portal_finance": "View settlements and payments", "create:portal_finance": "Pay bookings and upload payment proofs", "update:portal_finance": "Pay bookings",
   "read:portal_team": "View team and roles", "create:portal_team": "Invite members and create roles", "update:portal_team": "Change roles, deactivate members, edit roles",
   "read:portal_audit": "View the audit log of every user in the agency (everyone can view their own)",
   "update:portal_account": "Manage agency profile and documents", "create:portal_traveller": "Edit, archive and restore clients; add traveller details and documents", "delete:portal_traveller": "Permanently delete archived clients",

@@ -1,20 +1,13 @@
 import api from "@/lib/axios";
+import { openPrivateFile } from "@/lib/openFile";
 import type { ApiResponse, PaginatedResponse } from "@/types/api.types";
 import type {
   AdminPartnerDetail,
   AdminPartnerRow,
-  AdminLedgerEntry,
-  AdminWalletRow,
-  AdminWalletTotals,
-  LedgerEntryType,
   B2BPartnerStatus,
-  BookingStatus,
-  AnyB2BBooking,
   KycDocument,
-  LedgerEntry,
   PartnerContact,
   PartnerDecisionInput,
-  WalletSummary,
 } from "@/types/b2b";
 
 /** Login details for a new agency admin. `temporaryPassword` is present only when the welcome email could not be sent. */
@@ -67,37 +60,8 @@ export const b2bAdminService = {
     api.patch<ApiResponse<AdminPartnerDetail>>(`/admin/b2b/partners/${partnerId}/decision`, data).then((r) => r.data),
 };
 
-/** Fetches a KYC file with the bearer token (an <a href> can't send it) and opens it in a new tab. */
-export async function openKycFile(url: string): Promise<void> {
-  const res = await api.get<Blob>(url, { responseType: "blob" });
-  const objectUrl = URL.createObjectURL(res.data);
-  window.open(objectUrl, "_blank", "noopener");
-  setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
-}
-
-export type WalletSort = "balance_desc" | "balance_asc" | "name" | "recent";
-export type WalletBalanceFilter = "positive" | "zero" | "negative";
-export interface WalletListParams {
-  page?: number; perPage?: number; q?: string; status?: B2BPartnerStatus; currency?: string; balance?: WalletBalanceFilter; sort?: WalletSort;
-}
-export interface GlobalLedgerParams {
-  page?: number; perPage?: number; q?: string; partnerId?: string; entryType?: LedgerEntryType; direction?: "DEBIT" | "CREDIT"; currency?: string;
-}
-
-/** Wallet console across every agency (read-only; needs read:b2b_finance). */
-export const b2bWalletAdminService = {
-  list: (params?: WalletListParams) =>
-    api.get<ApiResponse<PaginatedResponse<AdminWalletRow>>>("/admin/b2b/wallets", { params }).then((r) => r.data),
-  totals: () => api.get<ApiResponse<AdminWalletTotals>>("/admin/b2b/wallets/summary").then((r) => r.data),
-  ledger: (params?: GlobalLedgerParams) =>
-    api.get<ApiResponse<PaginatedResponse<AdminLedgerEntry>>>("/admin/b2b/ledger", { params }).then((r) => r.data),
-};
-
-export const b2bPartnerFinanceService = {
-  wallet: (partnerId: string) => api.get<ApiResponse<WalletSummary>>(`/admin/b2b/partners/${partnerId}/wallet`).then((r) => r.data),
-  ledger: (partnerId: string, params?: { page?: number; perPage?: number }) =>
-    api.get<ApiResponse<PaginatedResponse<LedgerEntry>>>(`/admin/b2b/partners/${partnerId}/ledger`, { params }).then((r) => r.data),
-};
+/** Opens a KYC file in a new tab. */
+export const openKycFile = openPrivateFile;
 
 const multipart = { headers: { "Content-Type": "multipart/form-data" } };
 
@@ -155,9 +119,3 @@ export interface PackageAgentPriceRow {
   partner: { partnerCode: string; legalName: string; currency: string };
 }
 export interface PackageAgentPriceInput { partnerId: string; priceUsd: string | null }
-
-/** Staff-side list of B2B bookings (GET /admin/b2b/bookings) — used by the dashboard's "to approve" count. */
-export const b2bAdminBookingService = {
-  list: (params?: { page?: number; perPage?: number; status?: BookingStatus }) =>
-    api.get<ApiResponse<PaginatedResponse<AnyB2BBooking>>>("/admin/b2b/bookings", { params }).then((r) => r.data),
-};

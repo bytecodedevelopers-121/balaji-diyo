@@ -35,7 +35,7 @@ export function LoginForm() {
       <div className="mb-6 text-center">
         <Image src="/design/logo.png" alt="" width={56} height={56} className="mx-auto mb-3" />
         <h1 className="text-xl font-bold text-neutral-900">Partner sign in</h1>
-        <p className="mt-1 text-sm text-neutral-500">For partner agencies and Balaji Diyo staff.</p>
+        <p className="mt-1 text-sm text-neutral-500">For Balaji Diyo partner agencies.</p>
       </div>
       <form onSubmit={submit} className="space-y-4" noValidate>
         {error && <Alert variant="error">{error}</Alert>}

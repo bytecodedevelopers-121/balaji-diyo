@@ -3,6 +3,9 @@ import { Prisma, PrismaClient, B2BPartnerStatus, B2BUserRole } from '@prisma/cli
 import { buildAuditEntry } from '../b2b-common/b2b-audit';
 import { kycDocumentSelect, partnerDetailInclude, teamUserSelect } from '../b2b-common/b2b-partner.mapper';
 
+/** Money still tied to an agency's current currency, read with its row locked so no booking or payment can slip in. */
+export interface CurrencyLocks { unpaidBookings: number; pendingProofs: number }
+
 export interface DecisionPlan {
   expectedStatus: B2BPartnerStatus;
   data: Prisma.B2BPartnerUncheckedUpdateManyInput;
@@ -116,7 +119,7 @@ export class B2BAdminRepository {
   findPartnerCore(id: string) {
     return this.prisma.b2BPartner.findFirst({
       where: { id, deletedAt: null },
-      select: { id: true, status: true, currency: true, walletBalance: true, kycVerifiedAt: true },
+      select: { id: true, status: true, currency: true, kycVerifiedAt: true },
     });
   }
 
@@ -169,10 +172,19 @@ export class B2BAdminRepository {
   /**
    * Compare-and-set on status: the update only applies if the partner is still
    * in the status the service validated the transition against. Returns false
-   * (nothing written, no audit rows) if an admin changed it concurrently.
+   * (nothing written, no audit rows) if an admin changed it concurrently. For a currency change,
+   * `assertCurrencyFree` is called with the agency locked; throwing rolls everything back.
    */
-  applyDecision(partnerId: string, plan: DecisionPlan): Promise<boolean> {
+  applyDecision(partnerId: string, plan: DecisionPlan, assertCurrencyFree: (locks: CurrencyLocks) => void): Promise<boolean> {
     return this.prisma.$transaction(async (tx) => {
+      if (plan.data.currency) {
+        await tx.$queryRaw`SELECT id FROM b2b_partners WHERE id = ${partnerId} FOR UPDATE`;
+        const unpaidBookings = await tx.booking.count({
+          where: { b2bPartnerId: partnerId, channel: 'B2B', b2bStatus: { not: 'CANCELLED' }, paymentStatus: { in: ['UNPAID', 'PARTIALLY_PAID'] } },
+        });
+        const pendingProofs = await tx.b2BPaymentProof.count({ where: { partnerId, status: 'PENDING' } });
+        assertCurrencyFree({ unpaidBookings, pendingProofs });
+      }
       const { count } = await tx.b2BPartner.updateMany({
         where: { id: partnerId, status: plan.expectedStatus, deletedAt: null },
         data: plan.data,

@@ -12,11 +12,6 @@ export const docTypeLabel = (value: string): string =>
 
 export const ROLE_LABELS = { AGENCY_ADMIN: "Agency Admin", BOOKING_AGENT: "Booking Agent", FINANCE_MANAGER: "Finance Manager", SALES_MARKETING: "Sales & Marketing", TOUR_OPERATOR: "Tour Operator" } as const;
 
-export const LEDGER_TYPE_LABEL = {
-  WALLET_TOPUP: "Top-up", BOOKING_DEBIT: "Booking",
-  REFUND_CREDIT: "Refund", COMMISSION_CREDIT: "Commission", ADJUSTMENT: "Adjustment",
-} as const;
-
 export const PROOF_STATUS = { PENDING: { label: "Awaiting verification", color: "yellow" }, APPROVED: { label: "Verified", color: "green" }, REJECTED: { label: "Rejected", color: "red" } } as const;
 
 export const formatDateTime = (iso: string): string =>

@@ -1,6 +1,8 @@
 import { Request, Response } from 'express';
 import { B2BReportService } from './b2b-report.service';
-import { BookingsExportQueryDto, DepartureParamsDto, DepartureReportQueryDto, ReportPeriodDto } from './dto';
+import { BookingsExportQueryDto, DepartureParamsDto, DepartureReportQueryDto, PartnerSummaryParamsDto, ReportPeriodDto } from './dto';
+import { ApiError } from '../../common/exceptions/api-error';
+import { hasPermission } from '../../common/guards/permission.guard';
 import { SuccessResponseDto } from '../../common/dto/success-response.dto';
 
 const sendCsv = (res: Response, filename: string, csv: string, truncated = false) => {
@@ -16,6 +18,13 @@ export class B2BReportController {
 
   overview = async (req: Request, res: Response) => {
     SuccessResponseDto.send(res, { message: 'Overview retrieved', data: await this.service.overview(ReportPeriodDto.parse(req.query)), req });
+  };
+
+  partnerSummary = async (req: Request, res: Response) => {
+    if (!req.user) throw new ApiError(401, 'Authentication required');
+    const { id } = PartnerSummaryParamsDto.parse(req.params);
+    const access = { finance: hasPermission(req.user, 'read:b2b_finance'), bookings: hasPermission(req.user, 'read:b2b_booking') };
+    SuccessResponseDto.send(res, { message: 'Partner summary retrieved', data: await this.service.partnerSummary(id, access), req });
   };
 
   departures = async (req: Request, res: Response) => {

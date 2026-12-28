@@ -48,7 +48,7 @@ function PriceNote() {
   return (
     <div className="flex items-start gap-2 rounded-xl bg-blue-50/70 p-3 text-xs text-blue-900 ring-1 ring-inset ring-blue-100">
       <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-      <p>Custom trips are priced by our team after review. You&apos;ll see the price on the booking before anything is charged to your wallet.</p>
+      <p>Custom trips are priced by our team after review. You&apos;ll see the agreed price on the booking.</p>
     </div>
   );
 }
@@ -157,7 +157,7 @@ export function CustomBookingClients() {
     const r = await submit.run({
       kind: "CUSTOM", packageId: draft.packageId, startDate: draft.startDate,
       ...(draft.specialRequirement.trim() ? { specialRequirement: draft.specialRequirement.trim() } : {}),
-      fundingMethod: "WALLET", travellers: cleanTravellers(rows),
+      travellers: cleanTravellers(rows),
     });
     if (r) { sessionStorage.removeItem(KEY); router.push(`/b2b/bookings/${r.id}`); }
   };

@@ -49,8 +49,6 @@ const PAYMENT_STATUS: Record<PaymentStatus, { label: string; variant: BadgeVaria
   UNPAID: { label: "Unpaid", variant: "gray" },
   PARTIALLY_PAID: { label: "Partly paid", variant: "orange" },
   PAID: { label: "Paid", variant: "green" },
-  PARTIALLY_REFUNDED: { label: "Partly refunded", variant: "purple" },
-  REFUNDED: { label: "Refunded", variant: "purple" },
 };
 
 /** Money status, kept apart from the booking status. */

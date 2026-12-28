@@ -222,7 +222,7 @@ async function seedSuperAdminRole(permissions: Permission[]): Promise<Role> {
 // Ready-made staff roles for the B2B desk. Editable afterwards in the role editor; re-seeding only adds permissions.
 const B2B_STAFF_ROLES: Record<string, { description: string; permissions: string[] }> = {
   "B2B Finance": {
-    description: "Verifies payments, manages ledger and settlements",
+    description: "Verifies payments, and reviews dues and settlements",
     permissions: ["read:b2b_partner", "read:b2b_contract", "read:b2b_booking", "read:b2b_finance", "update:b2b_finance"],
   },
   "B2B Operations": {

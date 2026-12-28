@@ -6,8 +6,7 @@ import { KycStorage } from '../b2b-common/b2b-kyc-storage';
 import { B2BFinanceRepository } from '../b2b-finance/b2b-finance.repository';
 import { B2BTravellerRepository } from './b2b-traveller.repository';
 import { maskId, travellerIssues } from './traveller.rules';
-import type { ClientsQueryDtoType, UpdateTravellerDtoType } from './dto';
-import type { B2BTravellerDocType } from '@prisma/client';
+import type { ClientsQueryDtoType, UpdateTravellerDtoType, UploadDocumentDtoType } from './dto';
 
 /** Anything still open can be completed; a finished or cancelled booking is read-only. */
 const EDITABLE = new Set(['PENDING_APPROVAL', 'CHANGES_REQUESTED', 'CONFIRMED', 'AMENDMENT_REQUESTED']);
@@ -62,18 +61,18 @@ export class B2BTravellerService {
     return { id: travellerId };
   }
 
-  async uploadDocument(partnerId: string, userId: string, bookingId: string, travellerId: string, docType: B2BTravellerDocType, file: Express.Multer.File | undefined, owner?: string) {
-    if (!file) throw new ApiError(400, 'Attach a file (PDF, JPG, PNG or WebP)');
+  async uploadDocument(partnerId: string, userId: string, bookingId: string, travellerId: string, { docType, name }: UploadDocumentDtoType, file: Express.Multer.File | undefined, owner?: string) {
+    if (!file) throw new ApiError(400, 'Attach a file');
     await this.editableBooking(partnerId, bookingId, owner);
     const t = await this.repository.findTraveller(bookingId, travellerId);
     if (!t) throw new ApiError(404, 'Traveller not found');
     if ((await this.repository.countDocuments(travellerId)) >= MAX_DOCS_PER_TRAVELLER) throw new ApiError(409, `A traveller can have at most ${MAX_DOCS_PER_TRAVELLER} documents`);
 
-    const stored = await this.storage.save(partnerId, file);
+    const stored = docType === 'OTHER' ? await this.storage.saveAnyType(partnerId, file) : await this.storage.save(partnerId, file);
     try {
       // One current file per type (except OTHER): uploading again replaces the old one.
       const old = docType === 'OTHER' ? [] : await this.repository.findDocumentsOfType(travellerId, docType);
-      const doc = await this.repository.createDocument({ travellerId, bookingId, partnerId, docType, fileUrl: stored.fileUrl, fileName: stored.fileName, uploadedById: userId });
+      const doc = await this.repository.createDocument({ travellerId, bookingId, partnerId, docType, name, fileUrl: stored.fileUrl, fileName: stored.fileName, uploadedById: userId });
       if (old.length > 0) {
         await this.repository.deleteDocuments(old.map((o) => o.id));
         await this.storage.removeQuietly(old.map((o) => o.fileUrl));

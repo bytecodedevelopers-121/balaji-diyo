@@ -1,4 +1,5 @@
-import rateLimit from "express-rate-limit";
+import type { Request } from "express";
+import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import slowDown from "express-slow-down";
 
 const rateLimitResponse = (message: string) => ({
@@ -15,7 +16,10 @@ export const globalLimiter = rateLimit({
   message: rateLimitResponse("Too many requests, please try again later."),
 });
 
-/** Applied only to /api/auth — tighter cap, skips successful requests */
+/**
+ * Sign-in: 20 failed attempts per account and address. Keyed on the email too because every partner-portal
+ * sign-in reaches the API from the Next.js server's address, so an address-only limit would lock out all agencies.
+ */
 export const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 20,
@@ -23,6 +27,10 @@ export const authLimiter = rateLimit({
   legacyHeaders: false,
   message: rateLimitResponse("Too many auth attempts, please try again later."),
   skipSuccessfulRequests: true,
+  keyGenerator: (req: Request) => {
+    const email: unknown = req.body?.email;
+    return `${ipKeyGenerator(req.ip ?? "")}|${typeof email === "string" ? email.trim().toLowerCase() : ""}`;
+  },
 });
 
 /** Progressive slow-down before the hard block kicks in */

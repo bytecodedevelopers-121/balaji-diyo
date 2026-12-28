@@ -5,7 +5,7 @@ import { FullPageSpinner } from "@/components/ui/FullPageSpinner";
 
 /**
  * Guards routes that should only be visible to signed-out visitors (e.g.
- * /login). Redirects to /dashboard if a session already exists.
+ * /login). Redirects to Packages if a session already exists.
  */
 export function PublicRoute() {
   const isLoading = useAuthStore((s) => s.isLoading);

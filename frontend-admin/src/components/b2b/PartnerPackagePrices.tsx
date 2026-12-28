@@ -5,9 +5,8 @@ import { AdminButton, AdminCard, SectionTitle } from "@/components/b2b/admin-kit
 import { TH_CLASS } from "@/components/b2b/admin-kit-styles";
 import { usePartnerEffectivePrices, usePartnerPackagePrices, useSavePartnerPackagePrices } from "@/hooks/queries/useB2B";
 import { formatMoney } from "@/components/b2b/b2b-helpers";
-import { usePackages } from "@/hooks/queries/usePackages";
 import { usePermission } from "@/hooks/usePermission";
-import { getDetailedErrorMessage } from "@/lib/apiError";
+import { getDetailedErrorMessage, getErrorMessage } from "@/lib/apiError";
 import { toast } from "@/lib/toast";
 import { cn } from "@/utils";
 import type { PartnerEffectivePrice, PartnerPackagePriceInput } from "@/services/b2b.service";
@@ -23,8 +22,7 @@ const norm = (v: string) => {
 const SOURCE_LABEL: Record<string, string> = { AGENT_PRICE: "This agency's price", PACKAGE_B2B_NET: "All-agents price" };
 
 /** What the agency pays now for one package, with where that price comes from; "Not bookable" when it has no price in its currency. */
-function AppliesNow({ e }: { e: PartnerEffectivePrice | undefined }) {
-  if (!e) return <span className="text-slate-400">—</span>;
+function AppliesNow({ e }: { e: PartnerEffectivePrice }) {
   const missing = e.rate.reasons.some((r) => r.code === "NO_PRICE_IN_CURRENCY" || r.code === "NO_AGENT_PRICE");
   if (missing) return <div className="text-right"><p className="font-medium text-amber-700">Not bookable</p><p className="text-[11px] text-slate-500">No price set</p></div>;
   if (e.rate.reasons.some((r) => r.code === "FX_UNAVAILABLE")) return <div className="text-right"><p className="font-medium text-amber-700">Not bookable</p><p className="text-[11px] text-slate-500">No exchange rate</p></div>;
@@ -45,17 +43,16 @@ export function PartnerPackagePrices({ partnerId, currency }: { partnerId: strin
   const canRead = usePermission("read:b2b_contract");
   const canEdit = usePermission("update:b2b_contract");
   const prices = usePartnerPackagePrices(partnerId, canRead);
-  const packages = usePackages({ isActive: true, perPage: 100 });
   const save = useSavePartnerPackagePrices(partnerId);
   const effective = usePartnerEffectivePrices(partnerId, canRead);
-  const effectiveById = useMemo(() => new Map((effective.data?.data ?? []).map((e) => [e.packageId, e])), [effective.data]);
 
   const fx = prices.data?.data.fx;
   const saved = useMemo(() => new Map((prices.data?.data.items ?? []).map((r) => [r.packageId, String(Number(r.priceUsd))])), [prices.data]);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
 
-  const items = packages.data?.data.items ?? [];
+  // Every active package, priced for this agency. It needs only the contract permission, unlike the package list.
+  const items = effective.data?.data ?? [];
 
   // Changed cells only (a draft typed back to the saved value is not a change).
   const changes = useMemo(() => {
@@ -88,7 +85,8 @@ export function PartnerPackagePrices({ partnerId, currency }: { partnerId: strin
     });
   };
 
-  const loading = prices.isLoading || packages.isLoading;
+  const loading = prices.isLoading || effective.isLoading;
+  const loadError = prices.error ?? effective.error;
 
   return (
     <AdminCard className="overflow-clip">
@@ -109,6 +107,11 @@ export function PartnerPackagePrices({ partnerId, currency }: { partnerId: strin
               {["USD", ...FX_CURRENCIES].map((c) => <div key={c} className="h-9 w-32 animate-pulse rounded-lg bg-slate-100" />)}
             </div>
           ))}
+        </div>
+      ) : loadError ? (
+        <div className="space-y-3 px-6 pb-6">
+          <Alert variant="error" message={`Prices could not be loaded: ${getErrorMessage(loadError)}`} />
+          <AdminButton variant="secondary" size="sm" onClick={() => { void prices.refetch(); void effective.refetch(); }}>Try again</AdminButton>
         </div>
       ) : items.length === 0 ? (
         <div className="mx-6 mb-6 flex flex-col items-center rounded-lg border border-dashed border-slate-200 py-10 text-center">
@@ -132,17 +135,17 @@ export function PartnerPackagePrices({ partnerId, currency }: { partnerId: strin
             </thead>
             <tbody className="divide-y divide-slate-100">
               {items.map((pkg) => (
-                <tr key={pkg.id} className="transition-colors hover:bg-slate-50/50">
+                <tr key={pkg.packageId} className="transition-colors hover:bg-slate-50/50">
                   <td className="py-2.5 pl-6 pr-4 font-medium text-slate-900">{pkg.title}</td>
-                  <td className="px-4 py-2.5"><AppliesNow e={effectiveById.get(pkg.id)} /></td>
+                  <td className="px-4 py-2.5"><AppliesNow e={pkg} /></td>
                   <td className="px-4 py-2.5">
                     {(() => {
-                      const cell = changed.get(pkg.id);
+                      const cell = changed.get(pkg.packageId);
                       return (
                         <div className="relative ml-auto w-32">
                           <span aria-hidden className="pointer-events-none absolute inset-y-0 left-2.5 flex items-center text-xs font-medium text-slate-400">$</span>
                           <input
-                            id={`price-${pkg.id}`}
+                            id={`price-${pkg.packageId}`}
                             type="text"
                             inputMode="decimal"
                             autoComplete="off"
@@ -151,8 +154,8 @@ export function PartnerPackagePrices({ partnerId, currency }: { partnerId: strin
                             title={cell?.invalid ? "Use a non-negative amount with at most 2 decimals" : undefined}
                             disabled={!canEdit || save.isPending}
                             placeholder="Not set"
-                            value={value(pkg.id)}
-                            onChange={(e) => setDrafts((d) => ({ ...d, [pkg.id]: e.target.value }))}
+                            value={value(pkg.packageId)}
+                            onChange={(e) => setDrafts((d) => ({ ...d, [pkg.packageId]: e.target.value }))}
                             onKeyDown={(e) => { if (e.key === "Enter") submit(); }}
                             className={cn(
                               "h-9 w-full rounded-lg border bg-white pl-7 pr-2.5 text-right text-sm tabular-nums text-slate-900 shadow-xs outline-none transition-[border-color,box-shadow]",
@@ -168,7 +171,7 @@ export function PartnerPackagePrices({ partnerId, currency }: { partnerId: strin
                     })()}
                   </td>
                   {FX_CURRENCIES.map((c) => {
-                    const n = previewConversion(value(pkg.id), c, fx ?? null);
+                    const n = previewConversion(value(pkg.packageId), c, fx ?? null);
                     return (
                       <td key={c} className="px-4 py-2.5 text-right tabular-nums last:pr-6">
                         {n === null ? <span className="text-slate-400">—</span> : <span className={cn(c === currency ? "font-medium text-slate-900" : "text-slate-600")}>{formatRupees(n, c)}</span>}

@@ -1,7 +1,7 @@
-import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/queryKeys";
 import { useSafeMutation } from "@/hooks/useSafeMutation";
-import { b2bAdminService, b2bKycService, b2bPackagePriceService, b2bPartnerFinanceService, b2bWalletAdminService, type GlobalLedgerParams, type WalletListParams, type PackageAgentPriceInput, type PartnerPackagePriceInput, type PartnerListParams, type PartnerDetailsInput, type PartnerUserInput } from "@/services/b2b.service";
+import { b2bAdminService, b2bKycService, b2bPackagePriceService, type PackageAgentPriceInput, type PartnerPackagePriceInput, type PartnerListParams, type PartnerDetailsInput, type PartnerUserInput } from "@/services/b2b.service";
 import type { PartnerContact, PartnerDecisionInput } from "@/types/b2b";
 
 export const useAdminPartners = (params?: PartnerListParams) =>
@@ -49,23 +49,6 @@ export const useCreatePartner = () => {
   const qc = useQueryClient();
   return useSafeMutation({ mutationFn: b2bAdminService.createPartner, onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.b2b.all }) });
 };
-
-// Read-only view of an agency's wallet and ledger (balance changes are made in the B2B portal).
-export const usePartnerWallet = (partnerId: string) =>
-  useQuery({ queryKey: queryKeys.b2b.partnerWallet(partnerId), queryFn: () => b2bPartnerFinanceService.wallet(partnerId), enabled: !!partnerId });
-
-export const usePartnerLedger = (partnerId: string, params?: { page?: number; perPage?: number }) =>
-  useQuery({ queryKey: queryKeys.b2b.partnerLedger(partnerId, params), queryFn: () => b2bPartnerFinanceService.ledger(partnerId, params), enabled: !!partnerId });
-
-// Wallet console across all agencies (read-only).
-export const useAdminWallets = (params?: WalletListParams, enabled = true) =>
-  useQuery({ queryKey: queryKeys.b2b.adminWallets(params), queryFn: () => b2bWalletAdminService.list(params), placeholderData: keepPreviousData, enabled });
-
-export const useAdminWalletTotals = () =>
-  useQuery({ queryKey: queryKeys.b2b.adminWalletTotals, queryFn: b2bWalletAdminService.totals });
-
-export const useAdminLedger = (params?: GlobalLedgerParams) =>
-  useQuery({ queryKey: queryKeys.b2b.adminLedger(params), queryFn: () => b2bWalletAdminService.ledger(params), placeholderData: keepPreviousData });
 
 export const usePartnerPackagePrices = (partnerId: string, enabled = true) =>
   useQuery({ queryKey: queryKeys.b2b.partnerPackagePrices(partnerId), queryFn: () => b2bPackagePriceService.list(partnerId), enabled: !!partnerId && enabled });

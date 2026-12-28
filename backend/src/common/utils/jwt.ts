@@ -20,9 +20,17 @@ export const verifyAccessToken = (token: string): TokenPayload => {
   }
 };
 
-export const verifyRefreshToken = (token: string): TokenPayload => {
+/** Which password a session was started with: a refresh token stops working once the user's password changes. */
+export const passwordVersion = (passwordChangedAt: Date | null): number => passwordChangedAt?.getTime() ?? 0;
+
+type RefreshPayload = TokenPayload & { pwv?: number };
+
+export const signRefreshToken = (payload: TokenPayload, passwordChangedAt: Date | null): string =>
+  jwt.sign({ ...payload, pwv: passwordVersion(passwordChangedAt) }, process.env.JWT_REFRESH_SECRET!, { expiresIn: '7d' });
+
+export const verifyRefreshToken = (token: string): RefreshPayload => {
   try {
-    return jwt.verify(token, process.env.JWT_REFRESH_SECRET!) as TokenPayload;
+    return jwt.verify(token, process.env.JWT_REFRESH_SECRET!) as RefreshPayload;
   } catch (error: any) {
     throw new ApiError(401, 'Invalid or expired refresh token');
   }

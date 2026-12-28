@@ -33,6 +33,8 @@ export async function POST(request: Request) {
   const me = await fetch(backendUrl("/auth/me"), { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" });
   const meBody = (await me.json().catch(() => ({}))) as Envelope<Me>;
   if (!me.ok || !meBody.data) return fail(401, "Invalid email or password");
+  // Staff work in the admin app. No cookie is set, so the session just issued is dropped here.
+  if (!meBody.data.b2bPartnerId) return fail(403, "This sign-in is for partner agencies. Balaji Diyo staff sign in to the admin app.");
 
   const res = NextResponse.json({ status: "success", statusCode: 200, message: "Signed in", data: { user: meBody.data } });
   res.cookies.set(ACCESS_COOKIE, accessToken, accessCookieOptions());

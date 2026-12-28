@@ -12,3 +12,5 @@ adminReportRoutes.get('/reports/overview', ...staff, authorize('read:b2b_finance
 adminReportRoutes.get('/reports/departures', ...staff, authorize('read:b2b_booking'), asyncHandler(c.departures));
 adminReportRoutes.get('/reports/departures/:id/manifest.csv', ...staff, authorize('read:b2b_booking'), asyncHandler(c.manifest));
 adminReportRoutes.get('/reports/bookings.csv', ...staff, authorize('read:b2b_booking'), asyncHandler(c.bookingsCsv));
+// Finance and booking figures are each left out (null) unless the viewer also holds that read permission.
+adminReportRoutes.get('/partners/:id/summary', ...staff, authorize('read:b2b_partner'), asyncHandler(c.partnerSummary));

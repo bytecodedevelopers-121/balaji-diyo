@@ -1,4 +1,5 @@
 import { Prisma, PrismaClient } from '@prisma/client';
+import { DUE_STATUSES } from '../b2b-finance/b2b-finance.repository';
 
 const OPEN = ['CONFIRMED', 'AMENDMENT_REQUESTED'] as const;
 
@@ -13,15 +14,15 @@ export class B2BReportRepository {
     return this.prisma.booking.groupBy({ by: ['b2bStatus', 'currency'], where: { channel: 'B2B', createdAt: { gte: from, lte: to } }, _count: { _all: true }, _sum: { numberOfTraveller: true, netPayable: true } });
   }
 
-  /** Payment rows by direction and currency (agencies settle in different currencies; never summed across them). */
+  /** Payments received by currency (agencies settle in different currencies; never summed across them). */
   collected(from: Date, to: Date) {
-    return this.prisma.b2BBookingPayment.groupBy({ by: ['direction', 'currency'], where: { createdAt: { gte: from, lte: to } }, _sum: { amount: true } });
+    return this.prisma.b2BBookingPayment.groupBy({ by: ['currency'], where: { createdAt: { gte: from, lte: to } }, _sum: { amount: true } });
   }
 
-  /** What agencies still owe on open bookings. */
+  /** What agencies still owe, on the same bookings every "amount due" counts (a trip can finish before it is paid for). */
   openReceivables() {
     return this.prisma.booking.findMany({
-      where: { channel: 'B2B', b2bStatus: { in: [...OPEN] }, paymentStatus: { in: ['UNPAID', 'PARTIALLY_PAID'] } },
+      where: { channel: 'B2B', b2bStatus: { in: [...DUE_STATUSES] }, paymentStatus: { in: ['UNPAID', 'PARTIALLY_PAID'] } },
       select: { b2bPartnerId: true, netPayable: true, amountPaid: true, currency: true, b2bStatus: true, numberOfTraveller: true, b2bPartner: { select: { legalName: true, partnerCode: true } } },
     });
   }
@@ -34,6 +35,37 @@ export class B2BReportRepository {
     return this.prisma.booking.groupBy({
       by: ['b2bPartnerId'], where: { channel: 'B2B', b2bStatus: { in: ['CONFIRMED', 'COMPLETED', 'AMENDMENT_REQUESTED'] }, createdAt: { gte: from, lte: to } },
       _sum: { numberOfTraveller: true, netPayable: true, amountPaid: true }, _count: { _all: true }, orderBy: { _sum: { numberOfTraveller: 'desc' } }, take: 8,
+    });
+  }
+
+  // ── one agency ──────────────────────────────────────────────────────────
+  partnerProofsPending(partnerId: string) {
+    return this.prisma.b2BPaymentProof.groupBy({ by: ['currency'], where: { partnerId, status: 'PENDING' }, _count: { _all: true }, _sum: { amount: true } });
+  }
+
+  async partnerBookingsToDecide(partnerId: string): Promise<{ approvals: number; amendments: number }> {
+    const where = { b2bPartnerId: partnerId, channel: 'B2B' } as const;
+    const [bookings, customs, amendments] = await Promise.all([
+      this.prisma.booking.count({ where: { ...where, b2bStatus: 'PENDING_APPROVAL' } }),
+      this.prisma.customBooking.count({ where: { ...where, b2bStatus: 'PENDING_APPROVAL' } }),
+      this.prisma.booking.count({ where: { ...where, b2bStatus: 'AMENDMENT_REQUESTED' } }),
+    ]);
+    return { approvals: bookings + customs, amendments };
+  }
+
+  partnerNextBooking(partnerId: string, from: Date) {
+    return this.prisma.booking.findFirst({
+      where: { b2bPartnerId: partnerId, channel: 'B2B', b2bStatus: { in: [...OPEN] }, startDate: { gte: from } },
+      orderBy: [{ startDate: 'asc' }, { createdAt: 'asc' }],
+      select: { id: true, bookingNumber: true, startDate: true, numberOfTraveller: true, package: { select: { title: true } } },
+    });
+  }
+
+  partnerNextCustomBooking(partnerId: string, from: Date) {
+    return this.prisma.customBooking.findFirst({
+      where: { b2bPartnerId: partnerId, channel: 'B2B', b2bStatus: { in: [...OPEN] }, startDate: { gte: from } },
+      orderBy: [{ startDate: 'asc' }, { createdAt: 'asc' }],
+      select: { id: true, startDate: true, numberOfTraveller: true, package: { select: { title: true } } },
     });
   }
 

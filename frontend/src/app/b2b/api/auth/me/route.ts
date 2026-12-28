@@ -18,8 +18,13 @@ export async function GET() {
     if (refreshed) res = await call(refreshed);
   }
   if (!res.ok) return unauth();
-  const body = (await res.json()) as { data?: unknown };
-  if (!body.data) return unauth();
+  const body = (await res.json()) as { data?: { b2bPartnerId?: string | null } };
+  // A staff session left over from when staff worked in the portal ends here; staff now use the admin app.
+  if (!body.data?.b2bPartnerId) {
+    const ended = unauth();
+    for (const name of [ACCESS_COOKIE, REFRESH_COOKIE]) ended.cookies.set(name, "", { path: "/b2b", maxAge: 0 });
+    return ended;
+  }
   const out = NextResponse.json(body);
   if (refreshed) out.cookies.set(ACCESS_COOKIE, refreshed, accessCookieOptions());
   return out;

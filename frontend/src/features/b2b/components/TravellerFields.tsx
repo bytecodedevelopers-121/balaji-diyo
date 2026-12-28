@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { portal, useQuery, type Page } from "../lib/api";
 import { Input, Select } from "./ui";
 import { CountryFields } from "./CountryFields";
+import { TravellerDocuments, draftProblem } from "./TravellerDocuments";
 import type { IdType, SavedClient, TravellerInput } from "../types";
 
 export const ID_TYPES: { value: IdType; label: string }[] = [
@@ -22,7 +23,7 @@ export function resizeTravellers(list: TravellerInput[], count: number): Travell
   return next;
 }
 
-export type TravellerField = "fullName" | "email" | "nationality" | "countryCode" | "gender";
+export type TravellerField = "fullName" | "email" | "nationality" | "countryCode" | "gender" | "documents";
 export type TravellerErrors = Partial<Record<TravellerField, string>>[];
 
 /** Per-field problems for each traveller (empty objects when a traveller is complete). */
@@ -34,11 +35,12 @@ export function travellerErrors(list: TravellerInput[], opts: { requireGender?: 
     if (t.nationality.trim().length < 2) e.nationality = "Nationality is required";
     if (!t.countryCode.trim()) e.countryCode = "Country code is required";
     if (opts.requireGender && !t.gender?.trim()) e.gender = "Gender is required";
+    if (t.documents?.some(draftProblem)) e.documents = "Give each document a name and a file up to 10 MB";
     return e;
   });
 }
 
-const FIELD_LABEL: Record<TravellerField, string> = { fullName: "full name", email: "email", nationality: "nationality", countryCode: "country code", gender: "gender" };
+const FIELD_LABEL: Record<TravellerField, string> = { fullName: "full name", email: "email", nationality: "nationality", countryCode: "country code", gender: "gender", documents: "a document name or valid file" };
 
 /** First problem as one sentence ("Traveller 2: email is required."), or null when every traveller is complete. */
 export function validateTravellers(list: TravellerInput[], opts: { requireGender?: boolean } = {}): string | null {
@@ -116,7 +118,7 @@ const isComplete = (e: Partial<Record<TravellerField, string>> | undefined) => !
  * One card per traveller: required contact fields up front, passport / ID details folded away.
  * Pass `errors` (from travellerErrors) once the user has tried to submit, to show problems under each field.
  */
-export function TravellerFields({ travellers, onChange, disabled, errors, requireGender }: { travellers: TravellerInput[]; onChange: (n: TravellerInput[]) => void; disabled?: boolean; errors?: TravellerErrors; requireGender?: boolean }) {
+export function TravellerFields({ travellers, onChange, disabled, errors, requireGender, withDocuments }: { travellers: TravellerInput[]; onChange: (n: TravellerInput[]) => void; disabled?: boolean; errors?: TravellerErrors; requireGender?: boolean; /** Show the per-traveller documents section; the caller uploads them. */ withDocuments?: boolean }) {
   const update = (i: number, patch: Partial<TravellerInput>) => onChange(travellers.map((t, j) => (j === i ? { ...t, ...patch } : t)));
   const setLead = (i: number) => onChange(travellers.map((t, j) => ({ ...t, isLead: j === i })));
   const lead = travellers.find((t) => t.isLead);
@@ -164,6 +166,7 @@ export function TravellerFields({ travellers, onChange, disabled, errors, requir
                 </summary>
                 <div className="border-t border-dashed border-(--b2b-hairline) p-3"><TravellerDetailFields t={tr} disabled={disabled} onChange={(p) => update(i, p)} /></div>
               </details>
+              {withDocuments && <TravellerDocuments documents={tr.documents ?? []} disabled={disabled} showErrors={!!errors} onChange={(documents) => update(i, { documents })} />}
             </div>
           </fieldset>
         );

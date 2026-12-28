@@ -3,9 +3,8 @@ import bcrypt from 'bcrypt';
 import { AuthRepository } from './auth.repository';
 import { AccessTokenResponse, AuthResponse, TokenPayload } from './types';
 import { ApiError } from '../../common/exceptions/api-error';
-import { RegisterDtoType } from './dto/register.dto';
 import { LoginDtoType } from './dto/login.dto';
-import { verifyRefreshToken } from '../../common/utils/jwt';
+import { passwordVersion, signRefreshToken, verifyRefreshToken } from '../../common/utils/jwt';
 import { TEMP_PASSWORD_EXPIRED_MESSAGE } from '../../common/guards/jwt.guard';
 
 /** A temporary password that was never replaced stops working at its expiry. */
@@ -14,15 +13,6 @@ const tempPasswordExpired = (u: { mustChangePassword: boolean; tempPasswordExpir
 
 export class AuthService {
   constructor(private repository: AuthRepository) {}
-
-  async register(dto: RegisterDtoType): Promise<AuthResponse> {
-    const existing = await this.repository.findByEmail(dto.email);
-    if (existing) throw new ApiError(409, 'User already exists');
-
-    const user = await this.repository.createUser(dto);
-
-    return this.buildAuthResponse(user);
-  }
 
   async login(dto: LoginDtoType, ip?: string): Promise<AuthResponse> {
     const user = await this.repository.findByEmail(dto.email);
@@ -78,6 +68,10 @@ export class AuthService {
     if (!user) throw new ApiError(401, 'User not found');
     if (!user.isActive) throw new ApiError(403, 'Account is inactive');
     if (tempPasswordExpired(user)) throw new ApiError(401, TEMP_PASSWORD_EXPIRED_MESSAGE);
+    // A password change or reset ends every session started before it.
+    if ((payload.pwv ?? 0) !== passwordVersion(user.passwordChangedAt)) {
+      throw new ApiError(401, 'Your password was changed. Please sign in again.');
+    }
 
     const freshPayload = this.buildPayload(user);
 
@@ -92,7 +86,7 @@ export class AuthService {
 
     return {
       accessToken: this.signAccessToken(payload),
-      refreshToken: this.signRefreshToken(payload),
+      refreshToken: signRefreshToken(payload, user.passwordChangedAt),
       user: payload,
     };
   }
@@ -109,12 +103,6 @@ export class AuthService {
   private signAccessToken(payload: TokenPayload): string {
     return jwt.sign(payload, process.env.JWT_SECRET!, {
       expiresIn: '15m',
-    });
-  }
-
-  private signRefreshToken(payload: TokenPayload): string {
-    return jwt.sign(payload, process.env.JWT_REFRESH_SECRET!, {
-      expiresIn: '7d',
     });
   }
 }

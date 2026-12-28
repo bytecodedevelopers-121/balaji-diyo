@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, CalendarDays, Clock, Info, Users, Wallet, Zap } from "lucide-react";
+import { AlertTriangle, CalendarDays, Clock, Info, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { portal, useAction, useQuery } from "../lib/api";
 import { formatBookBy, formatDate, formatLabelledMoney, priceSourceLabel } from "../lib/format";
@@ -11,11 +11,13 @@ import { BookingStatusBadge } from "./badges";
 import { Alert, Btn, Textarea } from "./ui";
 import { FlowDone, FlowHeader, Stepper, FlowLayout, FlowSection, SummaryCard, SummaryRow, SummaryRows, tripEndDate } from "./BookingFlow";
 import { TravellerFields, cleanTravellers, resizeTravellers, travellerErrors, validateTravellers } from "./TravellerFields";
-import type { AnyB2BBooking, CatalogPackageDetail, Quote, TravellerInput, WalletSummary } from "../types";
+import { uploadDraftDocuments } from "./TravellerDocuments";
+import { useCan } from "./session";
+import type { AnyB2BBooking, CatalogPackageDetail, Quote, TravellerInput } from "../types";
 
-const STEPS = ["Departure", "Travellers", "Confirmed"];
+const STEPS = ["Departure", "Travellers", "Submitted"];
 
-/** Checkout for a direct booking (?departureId=&packageId=&pax=). The server re-prices on confirm. */
+/** Checkout for a departure (?departureId=&packageId=&pax=). Every booking is a request that staff approve; the server prices it on submit. */
 export function Checkout() {
   const params = useSearchParams();
   const router = useRouter();
@@ -26,16 +28,17 @@ export function Checkout() {
 
   const quoteA = useAction((body: Record<string, unknown>) => portal.send<Quote>("POST", "pricing/quote", body));
   const pkgQ = useQuery<CatalogPackageDetail>(ready ? `catalog-detail:${packageId}` : null, () => portal.get(`packages/${packageId}`));
-  const walletQ = useQuery<WalletSummary>("checkout-wallet", () => portal.get("wallet/summary"));
-  const instantA = useAction((body: Record<string, unknown>) => portal.send<AnyB2BBooking>("POST", "bookings/instant", body));
   const requestA = useAction((body: Record<string, unknown>) => portal.send<AnyB2BBooking>("POST", "bookings/on-request", body));
 
   const [quote, setQuote] = useState<Quote | null>(null);
   const [travellers, setTravellers] = useState<TravellerInput[]>([]);
-  const [asRequest, setAsRequest] = useState(false);
   const [note, setNote] = useState("");
   const [tried, setTried] = useState(false);
   const [result, setResult] = useState<AnyB2BBooking | null>(null);
+
+  const canDocuments = useCan("create:portal_traveller"); // same permission the upload endpoint requires
+  const [uploading, setUploading] = useState(false);
+  const [failedDocs, setFailedDocs] = useState<string[]>([]);
 
   const runQuote = quoteA.run;
   useEffect(() => {
@@ -58,22 +61,16 @@ export function Checkout() {
     );
   }
 
-  const wallet = walletQ.data;
   const pkg = pkgQ.data;
   const cur = quote?.currency ?? "USD";
-  const net = Number(quote?.netPayable ?? 0);
-  // A short balance never blocks a booking: the wallet pays what it can and the rest is added to the amount due.
-  const fromWallet = wallet ? Math.min(Math.max(Number(wallet.walletBalance), 0), net) : 0;
-  const dueLater = Math.max(net - fromWallet, 0);
 
   const blockers = quote?.reasons ?? [];
   const seatShortage = blockers.length > 0 && blockers.every((b) => b.code === "INSUFFICIENT_SEATS");
-  const canInstant = !!quote && blockers.length === 0;
-  const mustRequest = !canInstant && seatShortage;
-  const requestMode = asRequest || mustRequest;
-  const shownBlockers = blockers.filter((b) => !(requestMode && b.code === "INSUFFICIENT_SEATS"));
-  const busy = instantA.pending || requestA.pending;
-  const serverError = instantA.error ?? requestA.error ?? quoteA.error;
+  // A full departure can still be requested: the team may be able to make room.
+  const canSubmit = !!quote && (blockers.length === 0 || seatShortage);
+  const shownBlockers = blockers.filter((b) => !(seatShortage && b.code === "INSUFFICIENT_SEATS"));
+  const busy = requestA.pending || uploading;
+  const serverError = requestA.error ?? quoteA.error;
   const travellerProblem = tried ? validateTravellers(rows) : null;
   const backHref = `/b2b/packages/${packageId}`;
 
@@ -83,11 +80,15 @@ export function Checkout() {
       document.querySelector("[aria-invalid='true']")?.scrollIntoView({ behavior: "smooth", block: "center" });
       return;
     }
-    const base = { travellers: cleanTravellers(rows), fundingMethod: "WALLET" as const };
-    const r = requestMode
-      ? await requestA.run({ kind: "DEPARTURE", departureId, paxCount: pax, ...(note.trim() ? { specialRequirement: note.trim() } : {}), ...base })
-      : await instantA.run({ departureId, paxCount: pax, ...base });
-    if (r) { setResult(r); document.getElementById("portal-main")?.scrollTo({ top: 0 }); }
+    const base = { travellers: cleanTravellers(rows) };
+    const r = await requestA.run({ kind: "DEPARTURE", departureId, paxCount: pax, ...(note.trim() ? { specialRequirement: note.trim() } : {}), ...base });
+    if (!r) return;
+    if (r.kind === "BOOKING" && rows.some((t) => t.documents?.length)) {
+      setUploading(true);
+      setFailedDocs(await uploadDraftDocuments(r.id, rows, r.travellers));
+      setUploading(false);
+    }
+    setResult(r); document.getElementById("portal-main")?.scrollTo({ top: 0 });
   };
 
   if (result) {
@@ -96,6 +97,12 @@ export function Checkout() {
     return (
       <>
         <div className="flex justify-center pt-2"><Stepper steps={STEPS} current={2} /></div>
+        {failedDocs.length > 0 && (
+          <div className="mx-auto mt-6 max-w-xl"><Alert variant="warning" title="Some documents were not uploaded">
+            Your request itself went through. Add these again from the booking page:
+            <ul className="mt-1 list-disc pl-5">{failedDocs.map((f, i) => <li key={i}>{f}</li>)}</ul>
+          </Alert></div>
+        )}
         <FlowDone
           tone={confirmed ? "success" : "pending"}
           title={confirmed ? "Booking confirmed" : "Request submitted"}
@@ -104,10 +111,8 @@ export function Checkout() {
           actions={<><Btn onClick={() => router.push(`/b2b/bookings/${result.id}`)}>View booking</Btn><Btn variant="outline" onClick={() => router.push("/b2b/packages")}>Book another package</Btn></>}
         >
           {result.b2bStatus === "PENDING_APPROVAL"
-            ? "Our operations team will review this request. Your wallet isn't charged and no seats are held until it's approved — we'll notify you either way."
-            : isBooking && Number(result.outstanding) > 0
-              ? <>{formatLabelledMoney(result.outstanding, cur)} is still due on this booking. Top up your wallet or pay it by bank transfer from the <Link href="/b2b/wallet" className="font-medium text-neutral-900 underline">Wallet</Link> page.</>
-              : <>{formatLabelledMoney(result.netPayable ?? 0, cur)} was paid from your wallet. Travellers can add passport and ID details from the booking page any time before departure.</>}
+            ? "Our operations team will review this request. Nothing is due and no seats are held until it's approved. You can follow its status under Bookings."
+            : <>{isBooking && Number(result.outstanding) > 0 && <>{formatLabelledMoney(result.outstanding, cur)} is due. Pay it by bank transfer from the <Link href="/b2b/payments" className="font-medium text-neutral-900 underline">Payments</Link> page. </>}Travellers can add passport and ID details from the booking page any time before departure.</>}
         </FlowDone>
       </>
     );
@@ -118,12 +123,12 @@ export function Checkout() {
       <FlowHeader
         back={{ href: backHref, label: pkg?.title ?? quote?.packageTitle ?? "Back to package" }}
         title="Checkout"
-        subtitle="Add your travellers, then confirm. Prices are re-checked when you confirm."
+        subtitle="Add your travellers, then send the booking to our team for approval."
         steps={STEPS}
         current={1}
       />
 
-      {serverError && <div className="mb-6"><Alert variant="error" onClose={() => { instantA.clearError(); requestA.clearError(); quoteA.clearError(); }}>{serverError}</Alert></div>}
+      {serverError && <div className="mb-6"><Alert variant="error" onClose={() => { requestA.clearError(); quoteA.clearError(); }}>{serverError}</Alert></div>}
 
       <FlowLayout
         aside={
@@ -133,11 +138,11 @@ export function Checkout() {
             footer={
               <>
                 {travellerProblem && <p role="alert" className="flex items-start gap-2 text-xs text-red-700"><AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />{travellerProblem}</p>}
-                <Btn className="w-full py-2.5" onClick={submit} loading={busy} disabled={!quote || (!canInstant && !mustRequest)}>
-                  {requestMode ? "Submit request" : dueLater > 0 ? "Confirm booking" : quote ? `Confirm & pay ${formatLabelledMoney(quote.netPayable, cur)}` : "Confirm booking"}
+                <Btn className="w-full py-2.5" onClick={submit} loading={busy} disabled={!canSubmit}>
+                  Submit request
                 </Btn>
                 <p className="text-center text-xs text-neutral-500">
-                  {requestMode ? "Nothing is charged until our team approves the request." : "Seats are reserved and your wallet is charged when you confirm."}
+                  Our team reviews every booking. Seats are reserved and payment is due once it&apos;s approved.
                 </p>
               </>
             }
@@ -155,15 +160,7 @@ export function Checkout() {
                   <SummaryRow label={`${formatLabelledMoney(quote.unitPrice, cur)} × ${quote.paxCount}`} value={formatLabelledMoney(quote.netPayable, cur)} />
                   <SummaryRow strong label="Total (net)" value={formatLabelledMoney(quote.netPayable, cur)} />
                 </SummaryRows>
-                <p className="-mt-2 text-xs text-neutral-500">{priceSourceLabel(quote)} · charged in {cur}</p>
-                {!requestMode && wallet && (
-                  <div className="rounded-xl bg-neutral-50 p-3 ring-1 ring-inset ring-(--b2b-hairline)">
-                    <SummaryRows>
-                      <SummaryRow icon={Wallet} label="Paid from wallet now" value={formatLabelledMoney(fromWallet, cur)} tone="good" />
-                      {dueLater > 0 && <SummaryRow label="Added to amount due" value={formatLabelledMoney(dueLater, cur)} tone="warn" />}
-                    </SummaryRows>
-                  </div>
-                )}
+                <p className="-mt-2 text-xs text-neutral-500">{priceSourceLabel(quote)} · payable in {cur}</p>
                 {(shownBlockers.length > 0 || quote.warnings.length > 0) && (
                   <ul className="space-y-1.5">
                     {shownBlockers.map((b) => <li key={b.code} className="flex items-start gap-2 text-xs text-red-700"><AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />{b.message}</li>)}
@@ -181,58 +178,22 @@ export function Checkout() {
           description={`Enter details for all ${pax} ${pax === 1 ? "traveller" : "travellers"}. The lead traveller is the main contact for this booking.`}
           action={<span className={cn("rounded-full px-2.5 py-1 text-xs font-medium tabular-nums", completeCount === pax ? "bg-green-100 text-green-800" : "bg-neutral-100 text-neutral-600")}>{completeCount} / {pax} complete</span>}
         >
-          <TravellerFields travellers={rows} onChange={setTravellers} disabled={busy} errors={tried ? errors : undefined} />
+          <TravellerFields travellers={rows} onChange={setTravellers} disabled={busy} errors={tried ? errors : undefined} withDocuments={canDocuments} />
         </FlowSection>
 
-        {quote && (canInstant || mustRequest) && (
-          <FlowSection step={2} title="Booking type">
-            {mustRequest && <div className="mb-4"><Alert variant="warning" title="Not enough seats for an instant booking">You can still send it as an on-request booking. Our team will try to make room and confirm.</Alert></div>}
-            <div role="radiogroup" aria-label="Booking type" className="grid gap-3 sm:grid-cols-2">
-              <TypeOption
-                selected={!requestMode} disabled={!canInstant} onSelect={() => setAsRequest(false)} icon={Zap}
-                title="Instant booking" text={canInstant ? "Confirmed now. Seats are reserved and the wallet is charged." : "Not available for this departure."}
-              />
-              <TypeOption
-                selected={requestMode} onSelect={() => setAsRequest(true)} icon={Clock}
-                title="On request" text="Our team reviews it first. Nothing is charged until it's approved."
-              />
-            </div>
-            {requestMode && <div className="mt-4"><Textarea label="Special requests (optional)" placeholder="Room sharing, dietary needs, pickup point…" value={note} disabled={busy} onChange={(e) => setNote(e.target.value)} /></div>}
-          </FlowSection>
-        )}
+        <FlowSection step={2} title="Special requests">
+          {seatShortage && <div className="mb-4"><Alert variant="warning" title="Not enough seats left on this departure">You can still send this booking. Our team will try to make room.</Alert></div>}
+          <Textarea label="Anything we should know? (optional)" placeholder="Room sharing, dietary needs, pickup point…" value={note} maxLength={2000} disabled={busy} onChange={(e) => setNote(e.target.value)} />
+        </FlowSection>
 
-        <FlowSection step={quote && (canInstant || mustRequest) ? 3 : 2} title="Payment" description="Bookings are paid from your agency's prepaid wallet.">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-(--b2b-accent)/40 bg-(--b2b-accent)/5 p-4">
-            <div className="flex items-center gap-3">
-              <span aria-hidden="true" className="flex size-10 items-center justify-center rounded-lg bg-white text-(--b2b-accent) ring-1 ring-(--b2b-accent)/20"><Wallet className="size-5" /></span>
-              <div>
-                <p className="text-sm font-semibold text-neutral-900">Agency wallet</p>
-                <p className="text-xs text-neutral-600">{wallet ? <>Balance <span className="font-medium tabular-nums text-neutral-900">{formatLabelledMoney(wallet.walletBalance, wallet.currency)}</span></> : "Loading balance…"}</p>
-              </div>
-            </div>
-            <Link href="/b2b/wallet" className="rounded-lg border border-(--b2b-hairline) bg-white px-3 py-1.5 text-xs font-medium text-neutral-800 hover:bg-neutral-50">Add funds</Link>
-          </div>
-          {quote && !requestMode && dueLater > 0 && (
-            <p className="mt-3 text-xs text-amber-800">
-              Your balance doesn&apos;t cover the full amount. {fromWallet > 0 ? `${formatLabelledMoney(fromWallet, cur)} is paid now and ` : ""}{formatLabelledMoney(dueLater, cur)} is added to your amount due. You can still confirm and pay the rest later.
-            </p>
-          )}
-          {requestMode && <p className="mt-3 text-xs text-neutral-500">Once approved, the wallet pays what it can and any remainder is added to your amount due.</p>}
+        <FlowSection step={3} title="Payment" description="Pay by bank transfer after approval, in full or in installments.">
+          <p className="text-sm text-neutral-600">
+            {quote ? <>Once approved, <span className="font-medium tabular-nums text-neutral-900">{formatLabelledMoney(quote.netPayable, cur)}</span> is added to your amount due.</> : "Once approved, the price is added to your amount due."}
+            {" "}Upload each transfer receipt from the booking or the Payments page and our finance team verifies it.
+          </p>
         </FlowSection>
       </FlowLayout>
     </>
-  );
-}
-
-function TypeOption({ selected, disabled, onSelect, icon: Icon, title, text }: { selected: boolean; disabled?: boolean; onSelect: () => void; icon: React.ComponentType<{ className?: string }>; title: string; text: string }) {
-  return (
-    <button
-      type="button" role="radio" aria-checked={selected} disabled={disabled} onClick={onSelect}
-      className={cn("flex items-start gap-3 rounded-xl border p-4 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50", selected ? "border-(--b2b-accent) bg-(--b2b-accent)/5 ring-1 ring-(--b2b-accent)" : "border-(--b2b-hairline) hover:bg-neutral-50")}
-    >
-      <span aria-hidden="true" className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg", selected ? "bg-(--b2b-accent) text-white" : "bg-neutral-100 text-neutral-600")}><Icon className="size-4" /></span>
-      <span><span className="block text-sm font-semibold text-neutral-900">{title}</span><span className="mt-0.5 block text-xs text-neutral-600">{text}</span></span>
-    </button>
   );
 }
 

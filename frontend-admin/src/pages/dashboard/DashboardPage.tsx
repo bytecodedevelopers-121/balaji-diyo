@@ -98,7 +98,7 @@ export default function DashboardPage() {
         {canTravel && <StatCard label="Packages" value={packages.data?.data.meta.total} isLoading={packages.isLoading} to="/packages" />}
         {canBookings && <StatCard label="Bookings" value={bookings.data?.data.meta.total} isLoading={bookings.isLoading} to="/bookings" />}
         {canContacts && <StatCard label="Unread enquiries" value={contacts.data?.data.meta.total} isLoading={contacts.isLoading} to="/contacts" />}
-        {canB2B && <StatCard label="B2B bookings to approve" value={b2b.data?.data.meta.total} isLoading={b2b.isLoading} to="/b2b/bookings" />}
+        {canB2B && <StatCard label="B2B bookings to approve" value={b2b.data} isLoading={b2b.isLoading} to="/b2b/bookings" />}
       </div>
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">

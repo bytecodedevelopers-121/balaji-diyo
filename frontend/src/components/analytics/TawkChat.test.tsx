@@ -16,7 +16,7 @@ describe("TawkChat", () => {
     expect(window.Tawk_API?.customStyle).toEqual({
       visibility: {
         desktop: { position: "bl", xOffset: 20, yOffset: 20 },
-        mobile: { position: "br", xOffset: 12, yOffset: 96 },
+        mobile: { position: "bl", xOffset: 12, yOffset: 20 },
       },
     });
     expect(document.getElementById("tawk-to-script")).toHaveAttribute(

@@ -32,3 +32,6 @@ export function adminButtonClass(variant: AdminButtonVariant = "primary", size: 
 
 /** Light table header cell. */
 export const TH_CLASS = "whitespace-nowrap px-4 py-2.5 text-xs font-medium uppercase tracking-wider text-slate-500";
+
+/** Search box look for the shared SearchInput (`inputClassName`). */
+export const SEARCH_CLASS = "h-9 border-slate-200 bg-white text-slate-900 shadow-xs placeholder:text-slate-400 focus:border-slate-400 focus:ring-4 focus:ring-slate-900/5";

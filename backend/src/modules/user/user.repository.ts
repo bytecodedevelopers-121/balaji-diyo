@@ -110,18 +110,20 @@ export class UserRepository {
   async updatePassword(id: string, hashedPassword: string) {
     return this.prisma.user.update({
       where: { id },
-      data: { password: hashedPassword },
+      data: { password: hashedPassword, passwordChangedAt: new Date() },
       select: userSelect,
     });
   }
 
-  /** The user chose their own password: any temporary-password requirement ends here. */
-  async completePasswordChange(id: string, hashedPassword: string) {
-    return this.prisma.user.update({
+  /** The user chose their own password: any temporary-password requirement ends here. Returns when it changed. */
+  async completePasswordChange(id: string, hashedPassword: string): Promise<Date> {
+    const passwordChangedAt = new Date();
+    await this.prisma.user.update({
       where: { id },
-      data: { password: hashedPassword, mustChangePassword: false, tempPasswordExpiresAt: null, passwordChangedAt: new Date() },
-      select: userSelect,
+      data: { password: hashedPassword, mustChangePassword: false, tempPasswordExpiresAt: null, passwordChangedAt },
+      select: { id: true },
     });
+    return passwordChangedAt;
   }
 
   async delete(id: string) {

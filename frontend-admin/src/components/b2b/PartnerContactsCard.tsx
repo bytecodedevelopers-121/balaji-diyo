@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { AdminButton, AdminCard, Pill } from "@/components/b2b/admin-kit";
 import { Alert } from "@/components/ui/Alert";
-import { PartnerContactsEditor, cleanContacts, validateContacts } from "@/components/b2b/PartnerContactsEditor";
+import { PartnerContactsEditor } from "@/components/b2b/PartnerContactsEditor";
+import { cleanContacts, validateContacts } from "@/lib/partner-contacts";
 import { useSavePartnerContacts } from "@/hooks/queries/useB2B";
 import { getDetailedErrorMessage } from "@/lib/apiError";
 import type { PartnerContact } from "@/types/b2b";

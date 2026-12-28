@@ -1,8 +1,8 @@
 import { Request, Response } from 'express';
 import { B2BBookingService } from './b2b-booking.service';
 import {
-  InstantBookingDto, OnRequestBookingDto, ListBookingsQueryDto, BookingParamsDto, CancelBookingDto, AmendBookingDto,
-  ApproveBookingDto, RejectBookingDto, ResolveAmendmentDto, AdminCancelDto, PayBookingDto, RequestChangesDto, ResubmitBookingDto, UpdateBookingDto,
+  OnRequestBookingDto, ListBookingsQueryDto, BookingParamsDto, CancelBookingDto, AmendBookingDto,
+  ApproveBookingDto, RejectBookingDto, ResolveAmendmentDto, AdminCancelDto, RequestChangesDto, ResubmitBookingDto, UpdateBookingDto,
 } from './dto';
 import { SuccessResponseDto } from '../../common/dto/success-response.dto';
 import { ApiError } from '../../common/exceptions/api-error';
@@ -10,12 +10,6 @@ import { partnerScope } from '../../common/guards/b2b.guard';
 
 export class B2BBookingController {
   constructor(private service: B2BBookingService) {}
-
-  instant = async (req: Request, res: Response) => {
-    const { partnerId, userId } = partnerScope(req.user);
-    const data = await this.service.createInstant(partnerId, userId, InstantBookingDto.parse(req.body));
-    SuccessResponseDto.created(res, { message: 'replayed' in data && data.replayed ? 'Booking already confirmed' : 'Booking confirmed', data, req });
-  };
 
   onRequest = async (req: Request, res: Response) => {
     const { partnerId, userId } = partnerScope(req.user);
@@ -40,13 +34,6 @@ export class B2BBookingController {
     const { id } = BookingParamsDto.parse(req.params);
     const data = await this.service.cancel({ kind: 'partner', partnerId, userId }, id, CancelBookingDto.parse(req.body ?? {}));
     SuccessResponseDto.send(res, { message: 'Booking cancelled', data, req });
-  };
-
-  pay = async (req: Request, res: Response) => {
-    const scope = partnerScope(req.user);
-    const { id } = BookingParamsDto.parse(req.params);
-    const data = await this.service.payFromWallet(scope.partnerId, scope.userId, id, PayBookingDto.parse(req.body));
-    SuccessResponseDto.send(res, { message: 'Payment recorded', data, req });
   };
 
   update = async (req: Request, res: Response) => {

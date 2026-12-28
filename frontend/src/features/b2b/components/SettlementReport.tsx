@@ -1,5 +1,5 @@
-import { formatMoney } from "../lib/format";
-import { Badge, Card } from "./ui";
+import { formatMoney, formatTotals } from "../lib/format";
+import { Card } from "./ui";
 import type { SettlementSummary } from "../types";
 
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
@@ -10,39 +10,22 @@ const pretty = (k: string) => k.replace(/_/g, " ").toLowerCase().replace(/^\w/, 
 
 export function SettlementReport({ s }: { s: SettlementSummary }) {
   const m = (v: string) => formatMoney(v, s.currency);
-  const p = s.position;
+  const payments = s.payments.reduce((n, p) => n + p.count, 0);
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-3">
         <Stat label="Bookings" value={String(s.bookings.totals.count)} hint={`Active net ${m(s.bookings.totals.netPayable)}`} />
-        <Stat label="Paid for bookings" value={m(s.ledger.bookingDebits)} />
-        <Stat label="Refunds" value={m(s.ledger.refunds)} hint={Number(s.ledger.cancellationPenaltiesRetained) > 0 ? `Penalties retained ${m(s.ledger.cancellationPenaltiesRetained)}` : undefined} />
-        <Stat label="Wallet balance" value={m(p.current.wallet)} hint={`Top-ups ${m(s.ledger.topUps)}`} />
+        <Stat label="Payments received" value={s.payments.length ? formatTotals(s.payments) : m("0")} hint={`${payments} payment${payments === 1 ? "" : "s"} verified in this period`} />
+        <Stat label="Amount due now" value={formatTotals([{ currency: s.currency, amount: s.due.amount }, ...s.due.other])} hint={`On ${s.due.count + s.due.other.reduce((n, d) => n + d.count, 0)} unpaid booking(s), all dates`} />
       </div>
       <Card>
         <h2 className="mb-3 font-semibold text-neutral-900">Bookings by status</h2>
         <table className="w-full text-left text-sm">
           <thead><tr className="text-xs uppercase tracking-wide text-neutral-500"><th className="py-2">Status</th><th>Count</th><th>Net payable</th></tr></thead>
           <tbody className="divide-y divide-neutral-100">
-            {["CONFIRMED", "AMENDMENT_REQUESTED", "PENDING_APPROVAL", "CANCELLED"].map((k) => { const r = s.bookings.byStatus[k]; return <tr key={k}><td className="py-2">{pretty(k)}</td><td>{r?.count ?? 0}</td><td>{m(r?.netPayable ?? "0")}</td></tr>; })}
+            {["PENDING_APPROVAL", "CHANGES_REQUESTED", "CONFIRMED", "AMENDMENT_REQUESTED", "COMPLETED", "CANCELLED"].map((k) => { const r = s.bookings.byStatus[k]; return <tr key={k}><td className="py-2">{pretty(k)}</td><td>{r?.count ?? 0}</td><td>{m(r?.netPayable ?? "0")}</td></tr>; })}
           </tbody>
         </table>
-      </Card>
-      <Card>
-        <div className="mb-3 flex items-center justify-between"><h2 className="font-semibold text-neutral-900">Wallet</h2><Badge label={p.reconciles ? "Reconciled" : "Does not reconcile"} color={p.reconciles ? "green" : "red"} /></div>
-        <table className="w-full text-left text-sm">
-          <thead><tr className="text-xs uppercase tracking-wide text-neutral-500"><th className="py-2">Opening</th><th>Movement</th><th>Closing</th></tr></thead>
-          <tbody><tr><td className="py-2">{m(p.opening.wallet)}</td><td>{m(p.movement.wallet)}</td><td className="font-medium">{m(p.closing.wallet)}</td></tr></tbody>
-        </table>
-      </Card>
-      <Card>
-        <h2 className="mb-3 font-semibold text-neutral-900">Wallet activity</h2>
-        {s.ledger.byType.length === 0 ? <p className="text-sm text-neutral-500">No wallet movements in this period.</p> : (
-          <table className="w-full text-left text-sm">
-            <thead><tr className="text-xs uppercase tracking-wide text-neutral-500"><th className="py-2">Type</th><th>Entries</th><th>Total</th></tr></thead>
-            <tbody className="divide-y divide-neutral-100">{s.ledger.byType.map((r, i) => <tr key={i}><td className="py-2">{pretty(r.entryType)} <span className="text-neutral-400">({r.direction === "CREDIT" ? "in" : "out"})</span></td><td>{r.count}</td><td>{m(r.amount)}</td></tr>)}</tbody>
-          </table>
-        )}
       </Card>
     </div>
   );

@@ -1,7 +1,7 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { ACCESS_COOKIE, REFRESH_COOKIE, accessCookieOptions, backendUrl, refreshAccessToken } from "./session";
+import { ACCESS_COOKIE, REFRESH_COOKIE, accessCookieOptions, backendUrl, readRefreshToken, refreshAccessToken, refreshCookieOptions } from "./session";
 import { requireCsrfHeader } from "./csrf";
 
 // Only these backend areas are reachable from the browser through the portal.
@@ -9,10 +9,8 @@ const PUBLIC_PATHS = new Set(["auth/reset-password"]);
 const PASS_HEADERS = ["content-type", "content-disposition", "cache-control", "x-export-truncated", "retry-after"];
 
 /** Which backend area a proxy route reaches and, optionally, exactly which `path → methods` it may call. */
-export interface ProxyScope { base: string; allow?: Record<string, readonly string[]>; /** GET-only path prefixes outside `base`, e.g. read-only lookups. Value is the backend path prefix. */ lookups?: Record<string, string>; /** Single-method rewrites to backend paths outside `base`; `$1` is the captured id. */ rewrites?: { pattern: RegExp; method: string; to: string }[] }
+export interface ProxyScope { base: string; allow?: Record<string, readonly string[]>; }
 export const PARTNER_SCOPE: ProxyScope = { base: "/b2b" };
-/** Internal-staff operations: the B2B admin API plus read-only package/departure lookups. The backend still enforces each permission. */
-export const STAFF_SCOPE: ProxyScope = { base: "/admin/b2b", lookups: { "lookup/packages": "/packages", "lookup/departures": "/departures" }, rewrites: [{ pattern: /^departure-capacity\/([A-Za-z0-9_-]+)$/, method: "PATCH", to: "/admin/departures/$1/capacity" }] };
 /** The signed-in user's own profile and password only — never another user's. */
 export const ACCOUNT_SCOPE: ProxyScope = { base: "/users/me", allow: { profile: ["GET", "PATCH"], password: ["PATCH"] } };
 
@@ -33,13 +31,7 @@ export async function proxyToBackend(request: Request, segments: string[], scope
     return NextResponse.json({ status: "error", statusCode: 404, message: "Not found" }, { status: 404 });
   }
   const url = new URL(request.url);
-  const lookup = scope.lookups?.[path];
-  if (scope.lookups && path.startsWith("lookup/") && (!lookup || request.method !== "GET")) {
-    return NextResponse.json({ status: "error", statusCode: 404, message: "Not found" }, { status: 404 });
-  }
-  const rewrite = scope.rewrites?.map((r) => ({ r, m: r.pattern.exec(path) })).find((x) => x.m);
-  if (rewrite && rewrite.r.method !== request.method) return NextResponse.json({ status: "error", statusCode: 404, message: "Not found" }, { status: 404 });
-  const target = backendUrl(rewrite?.m ? `${rewrite.r.to.replace("$1", rewrite.m[1] as string)}${url.search}` : lookup ? `${lookup}${url.search}` : `${scope.base}/${path}${url.search}`);
+  const target = backendUrl(`${scope.base}/${path}${url.search}`);
   const isPublic = PUBLIC_PATHS.has(path);
 
   const jar = await cookies();
@@ -78,5 +70,8 @@ export async function proxyToBackend(request: Request, segments: string[], scope
   headers.set("Cache-Control", "private, no-store");
   const res = new NextResponse(upstream.body, { status: upstream.status, headers });
   if (refreshed && upstream.status !== 401) res.cookies.set(ACCESS_COOKIE, refreshed, accessCookieOptions());
+  // A password change ends earlier sessions and hands back a new refresh token for this one.
+  const rotated = upstream.ok ? readRefreshToken(upstream) : null;
+  if (rotated) res.cookies.set(REFRESH_COOKIE, rotated, refreshCookieOptions());
   return res;
 }

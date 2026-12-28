@@ -6,7 +6,7 @@ import { errorMessage, portal, useQuery } from "../lib/api";
 import { docTypeLabel, formatDate } from "../lib/format";
 import { PartnerStatusBadge, RoleBadge } from "./badges";
 import { Alert, Badge, Btn, Card, Centered, EntityHeader, PageHeader, Spinner } from "./ui";
-import { WalletStats } from "./WalletStats";
+import { DueStats } from "./DueStats";
 import { useIsPartnerAdmin } from "./session";
 import type { MyPartner } from "../types";
 
@@ -27,8 +27,6 @@ export function ProfileView() {
 
   if (loading) return <Centered><Spinner /></Centered>;
   if (error || !p) return <Alert variant="error">{error ?? "Could not load your profile"}</Alert>;
-
-  const w = p.wallet;
 
   return (
     <div className="space-y-6">
@@ -63,7 +61,7 @@ export function ProfileView() {
       {p.status === "ACTIVE" && (
         <Card>
           <h2 className="mb-4 font-semibold text-neutral-900">Account</h2>
-          <WalletStats w={w} />
+          <DueStats />
         </Card>
       )}
 

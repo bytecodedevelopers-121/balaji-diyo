@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft } from "lucide-react";
 import { cn } from "@/utils";
@@ -15,13 +15,16 @@ interface PageModalProps {
 
 const WIDTH: Record<ModalSize, string> = { sm: "max-w-xl", md: "max-w-2xl", lg: "max-w-3xl", xl: "max-w-5xl" };
 
+// The slot is part of the dashboard layout and never moves; React re-reads it after mount, once the layout is in the page.
+const noSubscription = () => () => {};
+const findSlot = () => document.getElementById("admin-page-slot");
+
 /**
  * Drop-in replacement for <Modal> that shows the content as a page in the dashboard's content
  * area (sidebar and navbar stay) instead of a popup. Falls back to a popup outside the dashboard.
  */
 export function PageModal({ isOpen, onClose, title, size = "md", children, footer }: PageModalProps) {
-  const [slot, setSlot] = useState<HTMLElement | null>(null);
-  useEffect(() => { setSlot(document.getElementById("admin-page-slot")); }, []);
+  const slot = useSyncExternalStore(noSubscription, findSlot);
   useEffect(() => {
     if (!isOpen) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();

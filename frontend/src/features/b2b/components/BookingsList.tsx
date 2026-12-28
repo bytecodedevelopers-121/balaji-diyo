@@ -6,7 +6,7 @@ import { portal, useQuery, type Page } from "../lib/api";
 import { formatDate, formatMoney, bookingCurrency } from "../lib/format";
 import { BookingStatusBadge, PaymentStatusBadge } from "./badges";
 import { Eye, Pencil, XCircle } from "lucide-react";
-import { DataTable, PageHeader, RowActions, SearchInput, Pager, Select, TableToolbar, type Column } from "./ui";
+import { Alert, DataTable, PageHeader, RowActions, SearchInput, Pager, Select, TableToolbar, type Column } from "./ui";
 import { CancelBookingDialog } from "./CancelBookingDialog";
 import { useCan } from "./session";
 import { isOpenBooking } from "../lib/booking-rules";
@@ -27,7 +27,7 @@ export function BookingsList() {
   const [text, setText] = useState("");
   const [q, setQ] = useState("");
   useEffect(() => { const t = setTimeout(() => { setQ(text.trim()); setPage(1); }, 350); return () => clearTimeout(t); }, [text]);
-  const { data, loading, reload } = useQuery<Page<AnyB2BBooking>>(`bookings:${page}:${perPage}:${kind}:${status}:${q}`, () => portal.get("bookings", { page, perPage, kind, status, q }));
+  const { data, error, loading, reload } = useQuery<Page<AnyB2BBooking>>(`bookings:${page}:${perPage}:${kind}:${status}:${q}`, () => portal.get("bookings", { page, perPage, kind, status, q }));
 
   const columns: Column<AnyB2BBooking>[] = [
     { key: "ref", header: "Reference", render: (b) => <span className="font-mono font-medium text-neutral-900">{bookingRef(b)}</span> },
@@ -56,6 +56,7 @@ export function BookingsList() {
   return (
     <div>
       <PageHeader title="Bookings" />
+      {error && <div className="mb-4"><Alert variant="error">{error}</Alert></div>}
       <TableToolbar
         search={<SearchInput className="w-full sm:w-72" placeholder="Search BA number, name, email…" value={text} onChange={setText} />}
         filters={<>

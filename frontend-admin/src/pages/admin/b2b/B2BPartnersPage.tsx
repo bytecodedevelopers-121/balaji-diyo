@@ -1,7 +1,6 @@
 import { useEffect } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { Building2, ChevronRight, ExternalLink, MapPin, Plus, RefreshCw, SearchX, WalletMinimal } from "lucide-react";
-import { B2B_OPS_URL } from "@/lib/partnerPortal";
+import { Building2, ChevronRight, MapPin, Plus, RefreshCw, SearchX, ReceiptText } from "lucide-react";
 import { Alert } from "@/components/ui/Alert";
 import { SearchInput } from "@/components/table/SearchInput";
 import { AdminButton, AdminCanvas, AdminCard, TablePager, UnderlineTabs, type UnderlineTab } from "@/components/b2b/admin-kit";
@@ -66,7 +65,7 @@ export default function B2BPartnersPage() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const canCreate = usePermission("create:b2b_partner");
-  const canSeeWallets = usePermission("read:b2b_finance");
+  const canSeeFinance = usePermission("read:b2b_finance");
 
   // Filters live in the URL so a filtered view survives refresh and can be shared.
   const rawStatus = params.get("status") ?? "";
@@ -105,12 +104,9 @@ export default function B2BPartnersPage() {
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <a href={B2B_OPS_URL} target="_blank" rel="noreferrer" className={adminButtonClass("ghost", "md", "hidden lg:inline-flex")}>
-            Operations portal <ExternalLink className="h-3.5 w-3.5" />
-          </a>
-          {canSeeWallets && (
-            <Link to={PATHS.B2B_WALLETS} className={adminButtonClass("secondary", "md")}>
-              <WalletMinimal className="h-4 w-4" />Wallets
+          {canSeeFinance && (
+            <Link to={PATHS.B2B_SETTLEMENTS} className={adminButtonClass("secondary", "md")}>
+              <ReceiptText className="h-4 w-4" />Amounts due
             </Link>
           )}
           <AdminButton variant="secondary" onClick={() => void refetch()} disabled={isFetching} aria-label="Refresh list" title="Refresh">

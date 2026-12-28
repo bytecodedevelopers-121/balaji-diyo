@@ -25,22 +25,6 @@ export type TravellerDtoType = z.infer<typeof TravellerDto>;
 export const CustomTravellerDto = TravellerDto.extend({ gender: z.string().trim().min(1).max(20) });
 
 const travellerList = z.array(TravellerDto).min(1).max(500);
-// Agencies pay from the wallet only. TRANSFER is kept in the union so existing transfer bookings and the internal funding
-// type still compile; anything but WALLET is refused at the API.
-const walletOnly = (v: string): boolean => v === 'WALLET'; // explicit boolean: a type guard would narrow the DTO type
-const WALLET_ONLY_MESSAGE = 'Bookings are paid from the wallet only';
-const FundingEnum = z.enum(['WALLET', 'TRANSFER']).refine(walletOnly, WALLET_ONLY_MESSAGE);
-const PayFundingEnum = z.enum(['WALLET']);
-
-export const InstantBookingDto = z
-  .object({
-    departureId: id,
-    paxCount: z.number().int().min(1).max(500),
-    travellers: travellerList,
-    fundingMethod: FundingEnum.default('WALLET'),
-    pickupDetails: text(500).optional(),
-  });
-export type InstantBookingDtoType = z.infer<typeof InstantBookingDto>;
 
 export const OnRequestBookingDto = z.discriminatedUnion('kind', [
   z.object({
@@ -48,7 +32,6 @@ export const OnRequestBookingDto = z.discriminatedUnion('kind', [
     departureId: id,
     paxCount: z.number().int().min(1).max(500),
     travellers: travellerList,
-    fundingMethod: FundingEnum.default('WALLET'),
     pickupDetails: text(500).optional(),
     specialRequirement: text(2000).optional(),
   }),
@@ -59,7 +42,6 @@ export const OnRequestBookingDto = z.discriminatedUnion('kind', [
     startDate: dateInput,
     travellers: z.array(CustomTravellerDto).min(1).max(500),
     specialRequirement: text(2000).optional(),
-    fundingMethod: FundingEnum.default('WALLET'),
   }),
 ]);
 export type OnRequestBookingDtoType = z.infer<typeof OnRequestBookingDto>;
@@ -84,7 +66,7 @@ export const ListBookingsQueryDto = z.object({
   perPage: z.coerce.number().int().min(1).max(100).default(10),
   kind: z.enum(['BOOKING', 'CUSTOM']).default('BOOKING'),
   status: z.enum(['PENDING_APPROVAL', 'CHANGES_REQUESTED', 'CONFIRMED', 'AMENDMENT_REQUESTED', 'CANCELLED', 'COMPLETED']).optional(),
-  paymentStatus: z.enum(['UNPAID', 'PARTIALLY_PAID', 'PAID', 'PARTIALLY_REFUNDED', 'REFUNDED']).optional(),
+  paymentStatus: z.enum(['UNPAID', 'PARTIALLY_PAID', 'PAID']).optional(),
   due: z.enum(['true', 'false']).transform((v) => v === 'true').optional(), // only bookings that still owe money
   partnerId: id.optional(), // admin only; ignored for partner calls
   packageId: id.optional(),
@@ -97,17 +79,10 @@ export type ListBookingsQueryDtoType = z.infer<typeof ListBookingsQueryDto>;
 
 export const BookingParamsDto = z.object({ id });
 
-export const PayBookingDto = z.object({
-  amount: moneyInput.refine((d) => d.gt(0), 'Amount must be greater than zero'),
-  fundingMethod: PayFundingEnum.default('WALLET'),
-});
-export type PayBookingDtoType = z.infer<typeof PayBookingDto>;
-
 export const ApproveBookingDto = z.object({
   note: text(1000).optional(),
   // Custom itineraries have no catalog price: the agreed net amount is set here.
   netPayable: moneyInput.refine((d) => d.gt(0), 'netPayable must be greater than zero').optional(),
-  fundingMethod: FundingEnum.optional(),
 });
 export type ApproveBookingDtoType = z.infer<typeof ApproveBookingDto>;
 
@@ -126,9 +101,4 @@ export type RejectBookingDtoType = z.infer<typeof RejectBookingDto>;
 export const ResolveAmendmentDto = z.object({ action: z.enum(['APPROVE', 'REJECT']), note: text(1000).optional() });
 export type ResolveAmendmentDtoType = z.infer<typeof ResolveAmendmentDto>;
 
-export const AdminCancelDto = z.object({
-  reason: z.string().trim().min(3).max(1000),
-  // Explicit override of the schedule-based penalty (0 = full refund).
-  penaltyAmount: moneyInput.optional(),
-});
-export type AdminCancelDtoType = z.infer<typeof AdminCancelDto>;
+export const AdminCancelDto = z.object({ reason: z.string().trim().min(3).max(1000) });

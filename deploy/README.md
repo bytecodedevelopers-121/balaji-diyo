@@ -62,12 +62,18 @@ fill in real production values). **Never commit any of these.**
   pointing at the `erp_user`/`boundless` DB above, and `ALLOWED_ORIGINS`
   set to `https://boundlessadventure.com,https://www.boundlessadventure.com,https://admin.boundlessadventure.com`
   (comma-separated, no spaces — see `backend/src/config/cors.ts`; without
-  this, the browser gets CORS errors calling the API).
+  this, the browser gets CORS errors calling the API). For the partner portal also set
+  `PUBLIC_SITE_URL` and `B2B_PORTAL_URL` to `https://boundlessadventure.com` (used in the password
+  links emailed to agencies) and `B2B_PAYMENT_INSTRUCTIONS` (bank details shown on the payment form).
 - `frontend/.env.production` — `NEXT_PUBLIC_SITE_URL=https://boundlessadventure.com`,
   `NEXT_PUBLIC_API_URL=https://api.boundlessadventure.com/api`,
   `API_URL=https://api.boundlessadventure.com/api`,
+  `ADMIN_URL=https://admin.boundlessadventure.com` (old staff links under `/b2b/ops`
+  redirect there; read at build time, so rebuild after changing it),
   `NEXT_PUBLIC_APP_ENV=production`, real Turnstile site key, and
-  `REVALIDATION_SECRET` matching the backend's.
+  `REVALIDATION_SECRET` matching the backend's. Set `NEXT_PUBLIC_COMPANY_NAME`, `_EMAIL`, `_PHONE`,
+  `_ADDRESS` and `_EMERGENCY` too: they are printed on agency invoices, receipts and vouchers
+  (read at build time; without them documents show `info@example.com`).
 - `frontend-admin/.env.production` — just `VITE_API_URL=https://api.boundlessadventure.com/api`.
   (Its `.env.example` also lists `VITE_SUPABASE_*` vars — checked, they're
   dead: the only component using Supabase isn't imported anywhere in the

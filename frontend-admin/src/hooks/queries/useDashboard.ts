@@ -3,7 +3,7 @@ import { bookingService } from "@/services/booking.service";
 import { contactService } from "@/services/contact.service";
 import { departureService } from "@/services/departure.service";
 import { packageService } from "@/services/package.service";
-import { b2bAdminBookingService } from "@/services/b2b.service";
+import { b2bBookingOps } from "@/services/b2b-ops.service";
 
 /** Each dashboard panel loads only when the signed-in user may read that data. */
 export const useDashboardPackages = (enabled: boolean) =>
@@ -19,4 +19,8 @@ export const useDashboardUpcomingDepartures = (enabled: boolean) =>
   useQuery({ queryKey: ["dashboard", "departures-upcoming"], queryFn: () => departureService.getAll({ page: 1, perPage: 5, upcoming: true }), enabled });
 
 export const useDashboardPendingB2B = (enabled: boolean) =>
-  useQuery({ queryKey: ["dashboard", "b2b-pending"], queryFn: () => b2bAdminBookingService.list({ page: 1, perPage: 1, status: "PENDING_APPROVAL" }), enabled });
+  useQuery({
+    queryKey: ["dashboard", "b2b-pending"], enabled,
+    // Departure bookings and custom requests are counted by separate calls.
+    queryFn: () => Promise.all((["BOOKING", "CUSTOM"] as const).map((kind) => b2bBookingOps.count({ kind, status: "PENDING_APPROVAL" }))).then(([a, b]) => a + b),
+  });

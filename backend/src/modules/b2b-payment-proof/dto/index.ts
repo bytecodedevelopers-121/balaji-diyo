@@ -16,8 +16,7 @@ export const SubmitProofDto = z.object({
     .transform((v) => (v ? new Date(v) : undefined))
     .refine((d) => d === undefined || (!Number.isNaN(d.getTime()) && d.getTime() <= Date.now() + 24 * 3600_000), 'Transfer date is invalid or in the future'),
   note: z.string().trim().max(500).optional().transform((v) => v || undefined),
-  // Pays this booking directly instead of topping up the wallet.
-  bookingId: z.string().trim().max(64).optional().transform((v) => v || undefined),
+  bookingId: z.string().trim().min(1, 'Choose the booking this payment is for').max(64),
 });
 export type SubmitProofDtoType = z.infer<typeof SubmitProofDto>;
 

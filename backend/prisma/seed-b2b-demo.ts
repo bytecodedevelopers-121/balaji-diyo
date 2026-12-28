@@ -6,7 +6,7 @@ import "dotenv/config";
 import fs from "fs";
 import path from "path";
 import bcrypt from "bcrypt";
-import { PrismaClient, B2BUserRole, Prisma } from "@prisma/client";
+import { PrismaClient, B2BUserRole } from "@prisma/client";
 import { ensurePartnerRole } from "../src/modules/b2b-common/b2b-permissions";
 import { PrismaPg } from "@prisma/adapter-pg";
 
@@ -54,14 +54,14 @@ async function ensureDemoPackage() {
 
 interface DemoPartner {
   code: string; legalName: string; tradeName: string; email: string; status: "ACTIVE" | "SUSPENDED";
-  wallet: string; verifiedKyc: boolean;
+  verifiedKyc: boolean;
   users: { email: string; first: string; last: string; role: B2BUserRole }[];
 }
 
 const partners: DemoPartner[] = [
   {
     code: "DEMO-ACTIVE", legalName: "Himalaya Travels Pvt. Ltd. (demo)", tradeName: "Himalaya Travels", email: "info@himalaya-travels.example",
-    status: "ACTIVE", wallet: "10000", verifiedKyc: true,
+    status: "ACTIVE", verifiedKyc: true,
     users: [
       { email: "admin@himalaya-travels.example", first: "Asha", last: "Admin", role: "AGENCY_ADMIN" },
       { email: "agent@himalaya-travels.example", first: "Bikash", last: "Agent", role: "BOOKING_AGENT" },
@@ -72,7 +72,7 @@ const partners: DemoPartner[] = [
   },
   {
     code: "DEMO-SUSPENDED", legalName: "Everest New Agency (demo)", tradeName: "Everest New Agency", email: "info@everest-new.example",
-    status: "SUSPENDED", wallet: "0", verifiedKyc: false, // never verified: activating it needs a verified KYC document
+    status: "SUSPENDED", verifiedKyc: false, // never verified: activating it needs a verified KYC document
     users: [{ email: "admin@everest-new.example", first: "Pema", last: "Suspended", role: "AGENCY_ADMIN" }],
   },
 ];
@@ -96,14 +96,6 @@ async function seedPartner(p: DemoPartner, passwordHash: string): Promise<boolea
     });
     for (const u of p.users) {
       await tx.user.create({ data: { email: u.email, password: passwordHash, firstName: u.first, lastName: u.last, roleId: (await ensurePartnerRole(tx, u.role)).id, isSuperAdmin: false, isActive: true, b2bPartnerId: partner.id, b2bRole: u.role } });
-    }
-    // Opening wallet balance goes through the ledger so the statement reconciles from day one.
-    if (new Prisma.Decimal(p.wallet).gt(0)) {
-      await tx.b2BLedgerEntry.create({ data: {
-        partnerId: partner.id, direction: "CREDIT", entryType: "ADJUSTMENT", amount: p.wallet, currency: "USD",
-        balanceAfter: p.wallet, description: "Demo opening balance",
-      } });
-      await tx.b2BPartner.update({ where: { id: partner.id }, data: { walletBalance: p.wallet } });
     }
   });
   return true;

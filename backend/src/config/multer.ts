@@ -173,6 +173,14 @@ export const uploadPaymentProof = multer({
   limits: { fileSize: 10 * 1024 * 1024, files: 1 },
 });
 
+// ── B2B traveller document — size-limited only: agencies may attach any file type under a name of their own.
+// The service still signature-checks the fixed types (passport, photo…), and anything that isn't a PDF/image is only ever served as a download. ──
+
+export const uploadTravellerDocument = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024, files: 1 },
+});
+
 export const uploadKyc = multer({
   storage: multer.memoryStorage(),
   fileFilter: documentFilter,

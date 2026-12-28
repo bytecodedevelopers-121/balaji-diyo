@@ -1,35 +1,12 @@
-import { Request, Response, CookieOptions } from 'express';
+import { Request, Response } from 'express';
 import { AuthService } from './auth.service';
-import { LoginDto, RegisterDto } from './dto';
+import { LoginDto } from './dto';
 import { SuccessResponseDto } from '../../common/dto/success-response.dto';
 import { ApiError } from '../../common/exceptions/api-error';
-import { appConfig } from '../../config/app-config';
-
-const REFRESH_TOKEN_COOKIE = 'refreshToken';
-
-const refreshCookieOptions: CookieOptions = {
-  httpOnly: true,
-  secure: appConfig.isProduction,
-  sameSite: appConfig.isProduction ? 'none' : 'lax',
-  path: '/api/auth',
-  maxAge: 7 * 24 * 60 * 60 * 1000,
-};
+import { REFRESH_TOKEN_COOKIE, refreshCookieOptions } from '../../common/utils/refresh-cookie';
 
 export class AuthController {
   constructor(private authService: AuthService) {}
-
-  register = async (req: Request, res: Response) => {
-    const dto = RegisterDto.parse(req.body);
-    const result = await this.authService.register(dto);
-
-    res.cookie(REFRESH_TOKEN_COOKIE, result.refreshToken, refreshCookieOptions);
-
-    SuccessResponseDto.created(res, {
-      message: 'Account created successfully',
-      data: { accessToken: result.accessToken, user: result.user },
-      req,
-    });
-  };
 
   login = async (req: Request, res: Response) => {
     const dto = LoginDto.parse(req.body);

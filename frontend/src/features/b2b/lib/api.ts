@@ -54,6 +54,9 @@ async function parse<T>(res: Response): Promise<Envelope<T>> {
   return body as Envelope<T>;
 }
 
+/** Types the browser may render from our origin; any other upload is saved to disk instead of opened. */
+const VIEWABLE = /^(application\/pdf|image\/(jpeg|png|webp))\b/;
+
 const makeClient = (base: string) => ({
   get: async <T>(path: string, params?: Record<string, string | number | boolean | undefined>): Promise<T> => {
     const qs = params ? new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== "").map(([k, v]) => [k, String(v)])).toString() : "";
@@ -72,17 +75,22 @@ const makeClient = (base: string) => ({
     a.href = url; a.download = filename; a.click();
     URL.revokeObjectURL(url);
   },
-  /** Fetches a protected file with the session cookie and opens it in a new tab. */
+  /** Fetches a protected file with the session cookie and opens it in a new tab (or downloads it if it can't be shown). */
   openFile: async (path: string): Promise<void> => {
     const res = await request(`${base}/${path}`);
     if (!res.ok) throw new PortalApiError("Could not open the file", res.status);
-    const url = URL.createObjectURL(await res.blob());
-    window.open(url, "_blank", "noopener");
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    if (VIEWABLE.test(blob.type)) window.open(url, "_blank", "noopener");
+    else {
+      const a = document.createElement("a");
+      a.href = url; a.download = /filename="([^"]+)"/.exec(res.headers.get("content-disposition") ?? "")?.[1] ?? "document"; a.click();
+    }
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
   },
 });
 
-/** Calls the Express API through the portal proxy: `portal.get("wallet/summary")` → GET /api/b2b/wallet/summary. */
+/** Calls the Express API through the portal proxy: `portal.get("dues")` → GET /api/b2b/dues. */
 export const portal = {
   ...makeClient("/b2b/api/partner"),
   session: async <T>(): Promise<T> => {
@@ -92,9 +100,6 @@ export const portal = {
   login: async (email: string, password: string) => parse<{ user: { mustChangePassword?: boolean } }>(await request("/b2b/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password }) })),
   logout: async () => { await request("/b2b/api/auth/logout", { method: "POST" }).catch(() => undefined); },
 };
-
-/** Internal-staff operations: `staff.get("bookings")` → GET /api/admin/b2b/bookings; `lookup/packages|departures` are read-only lookups. */
-export const staff = makeClient("/b2b/api/staff");
 
 /** The signed-in user's own profile and password, through `/b2b/api/account/*`. */
 export const account = {
