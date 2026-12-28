@@ -3,8 +3,8 @@ import { getPrivateBlob } from "@/lib/openFile";
 import type { ApiResponse, PaginatedResponse } from "@/types/api.types";
 import type { Departure } from "@/types/departure";
 import type {
-  AdminAllotment, AdminPartnerRow, AnyB2BBooking, B2BAuditEntry, BookingStatus, DepartureReportRow, PartnerSummary, PaymentProof,
-  PaymentStatus, ProofStatus, ReportOverview, SettlementOverviewRow, SettlementSummary, TravelBoardAgency, TravelBoardBooking,
+  AccountStatement, AdminAllotment, AdminPartnerRow, AnyB2BBooking, B2BAuditEntry, BookingStatus, DepartureReportRow, PartnerSummary, PaymentProof,
+  PaymentStatus, ProofStatus, ReportOverview, SettlementOverviewRow, TravelBoardAgency, TravelBoardBooking,
 } from "@/types/b2b";
 
 /** Day-to-day B2B operations for staff (all under /admin/b2b). Partner onboarding and prices live in b2b.service. */
@@ -58,7 +58,7 @@ export const b2bProofOps = {
 export const b2bFinanceOps = {
   partnerSummary: (partnerId: string) => get<PartnerSummary>(`${BASE}/partners/${partnerId}/summary`),
   settlements: (params: Period & { page?: number; perPage?: number }) => get<PaginatedResponse<SettlementOverviewRow>>(`${BASE}/settlements`, params),
-  statement: (partnerId: string, params: Period) => get<SettlementSummary>(`${BASE}/settlements`, { ...params, partnerId }),
+  statement: (partnerId: string, params: Period) => get<AccountStatement>(`${BASE}/settlements`, { ...params, partnerId }),
   statementExportUrl: (partnerId: string) => `${BASE}/partners/${partnerId}/settlements/export`,
 };
 

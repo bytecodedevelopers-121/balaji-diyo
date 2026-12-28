@@ -59,5 +59,9 @@ export const travellerIssues = (t: TravellerFacts, ctx: { endDate: Date; package
 export const missingDocTypes = (t: Pick<TravellerFacts, 'nationality'>, packageTitle: string, have: B2BTravellerDocType[]): B2BTravellerDocType[] =>
   requiredDocTypes(t, packageTitle).filter((d) => !have.includes(d));
 
+/** Whether the one document every traveller must have is on file: the passport photo page, or an ID proof where that is enough to travel. */
+export const hasIdentityDoc = (t: Pick<TravellerFacts, 'nationality'>, packageTitle: string, have: B2BTravellerDocType[]): boolean =>
+  have.includes('PASSPORT_FRONT') || (!needsPassport(t, packageTitle) && have.includes('ID_PROOF'));
+
 /** Last four characters only — IDs are never shown in full in lists. */
 export const maskId = (v: string | null): string | null => (v ? `${'•'.repeat(Math.max(v.length - 4, 0))}${v.slice(-4)}` : null);

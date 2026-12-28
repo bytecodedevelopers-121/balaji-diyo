@@ -1267,6 +1267,9 @@ model Booking {
   seatsTaken       Int                   @default(0)
   seatAllotmentId  String?
   b2bStatusReason  String?               @db.Text
+  // When staff approved it (its price became due) and when it was cancelled or rejected: the dates on the account statement.
+  confirmedAt      DateTime?
+  cancelledAt      DateTime?
   amendments       B2BBookingAmendment[]
 
   invoice    Invoice?
@@ -1323,21 +1326,25 @@ enum B2BTravellerDocType {
 
 // A file uploaded for one pilgrim of a B2B booking. Private storage; the key is never exposed.
 model B2BTravellerDocument {
-  id           String              @id @default(cuid())
-  travellerId  String
-  traveller    Traveller           @relation(fields: [travellerId], references: [id], onDelete: Cascade)
-  bookingId    String
-  partnerId    String
-  docType      B2BTravellerDocType
-  name         String?             @db.VarChar(100) // what the agency called it; set for OTHER
-  fileUrl      String
-  fileName     String
-  uploadedById String?
+  id                String              @id @default(cuid())
+  // Exactly one of the two travellers is set (check constraint); bookingId is that traveller's booking or custom booking.
+  travellerId       String?
+  traveller         Traveller?          @relation(fields: [travellerId], references: [id], onDelete: Cascade)
+  customTravellerId String?
+  customTraveller   CustomTraveller?    @relation(fields: [customTravellerId], references: [id], onDelete: Cascade)
+  bookingId         String
+  partnerId         String
+  docType           B2BTravellerDocType
+  name              String?             @db.VarChar(100) // what the agency called it; set for OTHER
+  fileUrl           String
+  fileName          String
+  uploadedById      String?
 
   createdAt DateTime @default(now())
 
   @@index([bookingId])
   @@index([travellerId, docType])
+  @@index([customTravellerId, docType])
   @@map("b2b_traveller_documents")
 }
 
@@ -1397,6 +1404,8 @@ model CustomTraveller {
   idType           String?       @db.VarChar(20)
   emergencyContact String?       @db.VarChar(200)
   dietary          String?       @db.VarChar(60)
+
+  documents B2BTravellerDocument[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

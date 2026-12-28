@@ -11,9 +11,9 @@ export const TravellerDto = z.object({
   dateOfBirth: dateInput.optional(),
   nationality: z.string().trim().min(2).max(80),
   countryCode: z.string().trim().min(1).max(10),
-  mobileNumber: text(30).optional(),
-  passportNo: text(40).optional(),
-  // Pilgrim details (all optional at booking time; they can be completed later and are checked before departure)
+  mobileNumber: text(30).min(1, 'Mobile number is required'),
+  passportNo: text(40).min(1, 'Passport / ID number is required'),
+  // Pilgrim details (optional at booking time; they can be completed later and are checked before departure)
   passportExpiry: dateInput.optional(),
   idType: z.enum(['PASSPORT', 'AADHAAR', 'VOTER_ID', 'NATIONAL_ID']).optional(),
   emergencyContact: text(200).optional(),
@@ -21,6 +21,10 @@ export const TravellerDto = z.object({
   isLead: z.boolean().optional(),
 });
 export type TravellerDtoType = z.infer<typeof TravellerDto>;
+
+/** A traveller inside a saved amendment: those requested before mobile and passport became compulsory can lack them. */
+export const SavedTravellerDto = TravellerDto.extend({ mobileNumber: text(30).optional(), passportNo: text(40).optional() });
+export type SavedTravellerDtoType = z.infer<typeof SavedTravellerDto>;
 
 export const CustomTravellerDto = TravellerDto.extend({ gender: z.string().trim().min(1).max(20) });
 

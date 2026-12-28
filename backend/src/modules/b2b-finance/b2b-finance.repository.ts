@@ -72,6 +72,12 @@ export class FinanceTx extends InventoryTx {
     return (await this.tx.b2BTravellerDocument.findMany({ where: { bookingId }, select: { fileUrl: true } })).map((d) => d.fileUrl);
   }
 
+  /** Owner and type of every document on a booking or custom request. */
+  async findTravellerDocTypes(bookingId: string) {
+    const docs = await this.tx.b2BTravellerDocument.findMany({ where: { bookingId }, select: { travellerId: true, customTravellerId: true, docType: true } });
+    return docs.map((d) => ({ travellerId: d.travellerId ?? d.customTravellerId, docType: d.docType }));
+  }
+
   findPendingProofCount(bookingId: string) {
     return this.tx.b2BPaymentProof.count({ where: { bookingId, status: 'PENDING' } });
   }
@@ -250,8 +256,10 @@ export class B2BFinanceRepository {
     return { items, total };
   }
 
-  findTravellerDocsRead(bookingId: string) {
-    return this.prisma.b2BTravellerDocument.findMany({ where: { bookingId }, orderBy: { createdAt: 'asc' }, select: { id: true, travellerId: true, docType: true, name: true, fileName: true, createdAt: true } });
+  /** Documents of a booking or a custom request; `travellerId` is the owner whichever kind it is. */
+  async findTravellerDocsRead(bookingId: string) {
+    const docs = await this.prisma.b2BTravellerDocument.findMany({ where: { bookingId }, orderBy: { createdAt: 'asc' }, select: { id: true, travellerId: true, customTravellerId: true, docType: true, name: true, fileName: true, createdAt: true } });
+    return docs.map(({ customTravellerId, ...d }) => ({ ...d, travellerId: d.travellerId ?? customTravellerId }));
   }
 
   findBookingPaymentsRead(bookingId: string) {

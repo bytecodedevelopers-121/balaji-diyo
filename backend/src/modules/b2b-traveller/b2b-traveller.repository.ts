@@ -1,5 +1,8 @@
 import { Prisma, PrismaClient, type B2BTravellerDocType } from '@prisma/client';
 
+/** Traveller ids are unique across both kinds, so one id finds the documents of either. */
+const ownedBy = (travellerId: string): Prisma.B2BTravellerDocumentWhereInput => ({ OR: [{ travellerId }, { customTravellerId: travellerId }] });
+
 export class B2BTravellerRepository {
   constructor(private prisma: PrismaClient) {}
 
@@ -9,6 +12,18 @@ export class B2BTravellerRepository {
       where: { id: bookingId, channel: 'B2B', ...(partnerId ? { b2bPartnerId: partnerId } : {}), ...(owner ? { b2bCreatedById: owner } : {}) },
       select: { id: true, b2bPartnerId: true, b2bStatus: true, startDate: true, endDate: true, package: { select: { title: true } }, travellers: { select: { id: true, isLead: true } } },
     });
+  }
+
+  /** A custom request, in the same shape as findBooking. */
+  findCustomBooking(id: string, partnerId: string | null, owner?: string) {
+    return this.prisma.customBooking.findFirst({
+      where: { id, channel: 'B2B', ...(partnerId ? { b2bPartnerId: partnerId } : {}), ...(owner ? { b2bCreatedById: owner } : {}) },
+      select: { id: true, b2bPartnerId: true, b2bStatus: true, startDate: true, package: { select: { title: true } } },
+    });
+  }
+
+  findCustomTraveller(customBookingId: string, id: string) {
+    return this.prisma.customTraveller.findFirst({ where: { id, customBookingId } });
   }
 
   findTraveller(bookingId: string, travellerId: string) {
@@ -29,24 +44,24 @@ export class B2BTravellerRepository {
     });
   }
 
-  listDocuments(bookingId: string) {
-    return this.prisma.b2BTravellerDocument.findMany({ where: { bookingId }, orderBy: { createdAt: 'asc' }, select: { id: true, travellerId: true, docType: true, name: true, fileName: true, createdAt: true } });
-  }
-
   countDocuments(travellerId: string) {
-    return this.prisma.b2BTravellerDocument.count({ where: { travellerId } });
+    return this.prisma.b2BTravellerDocument.count({ where: ownedBy(travellerId) });
   }
 
   findDocument(docId: string, travellerId: string, bookingId: string) {
-    return this.prisma.b2BTravellerDocument.findFirst({ where: { id: docId, travellerId, bookingId } });
+    return this.prisma.b2BTravellerDocument.findFirst({ where: { id: docId, bookingId, ...ownedBy(travellerId) } });
   }
 
   findDocumentsOfType(travellerId: string, docType: B2BTravellerDocType) {
-    return this.prisma.b2BTravellerDocument.findMany({ where: { travellerId, docType }, select: { id: true, fileUrl: true } });
+    return this.prisma.b2BTravellerDocument.findMany({ where: { docType, ...ownedBy(travellerId) }, select: { id: true, fileUrl: true } });
+  }
+
+  documentTypes(travellerId: string) {
+    return this.prisma.b2BTravellerDocument.findMany({ where: ownedBy(travellerId), select: { id: true, docType: true } });
   }
 
   createDocument(data: Prisma.B2BTravellerDocumentUncheckedCreateInput) {
-    return this.prisma.b2BTravellerDocument.create({ data, select: { id: true, travellerId: true, docType: true, name: true, fileName: true, createdAt: true } });
+    return this.prisma.b2BTravellerDocument.create({ data, select: { id: true, docType: true, name: true, fileName: true, createdAt: true } });
   }
 
   deleteDocuments(ids: string[]) {

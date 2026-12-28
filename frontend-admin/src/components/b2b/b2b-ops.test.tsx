@@ -11,7 +11,7 @@ import { useAuthStore } from "@/store/auth.store";
 import { makeBooking, signInWith } from "@/test/b2b-fixtures";
 import { renderWithQuery } from "@/test/render";
 import { server } from "@/test/server";
-import type { AnyB2BBooking, PartnerSummary, PaymentProof } from "@/types/b2b";
+import type { AnyB2BBooking, BookingTraveller, PartnerSummary, PaymentProof } from "@/types/b2b";
 
 const API = "http://localhost:5000/api/admin/b2b";
 const initialAuth = useAuthStore.getInitialState();
@@ -44,6 +44,13 @@ describe("booking decisions", () => {
     await userEvent.click(screen.getByRole("button", { name: "Approve booking" }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(bodies).toEqual([{}]);
+  });
+
+  it("can't approve while a traveller's passport is missing", () => {
+    const traveller = { id: "t1", fullName: "Asha Rai", identityMissing: true } as BookingTraveller;
+    show(<BookingActionDialog action="approve" booking={makeBooking({ travellers: [traveller] })} onClose={vi.fn()} />);
+    expect(screen.getByText(/upload the passport for Asha Rai/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Approve booking" })).toBeDisabled();
   });
 
   it("needs an agreed price to approve a custom request, then sends it", async () => {

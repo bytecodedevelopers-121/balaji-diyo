@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { portal, useQuery, type Page } from "../lib/api";
 import { Input, Select } from "./ui";
 import { CountryFields } from "./CountryFields";
-import { TravellerDocuments, draftProblem } from "./TravellerDocuments";
+import { IdentityDocument, TravellerDocuments, draftProblem, identityProblem } from "./TravellerDocuments";
 import type { IdType, SavedClient, TravellerInput } from "../types";
 
 export const ID_TYPES: { value: IdType; label: string }[] = [
@@ -23,27 +23,32 @@ export function resizeTravellers(list: TravellerInput[], count: number): Travell
   return next;
 }
 
-export type TravellerField = "fullName" | "email" | "nationality" | "countryCode" | "gender" | "documents";
+export type TravellerField = "fullName" | "email" | "nationality" | "countryCode" | "mobileNumber" | "passportNo" | "gender" | "identityDoc" | "documents";
+export interface TravellerRules { requireGender?: boolean; /** Each traveller needs a passport (or accepted ID) file. */ requireDocuments?: boolean }
 export type TravellerErrors = Partial<Record<TravellerField, string>>[];
 
 /** Per-field problems for each traveller (empty objects when a traveller is complete). */
-export function travellerErrors(list: TravellerInput[], opts: { requireGender?: boolean } = {}): TravellerErrors {
+export function travellerErrors(list: TravellerInput[], opts: TravellerRules = {}): TravellerErrors {
   return list.map((t) => {
     const e: Partial<Record<TravellerField, string>> = {};
     if (!t.fullName.trim()) e.fullName = "Full name is required";
     if (!/^\S+@\S+\.\S+$/.test(t.email.trim())) e.email = t.email.trim() ? "Enter a valid email" : "Email is required";
     if (t.nationality.trim().length < 2) e.nationality = "Nationality is required";
     if (!t.countryCode.trim()) e.countryCode = "Country code is required";
+    if (!t.mobileNumber?.trim()) e.mobileNumber = "Mobile number is required";
+    if (!t.passportNo?.trim()) e.passportNo = "Passport / ID number is required";
     if (opts.requireGender && !t.gender?.trim()) e.gender = "Gender is required";
+    const identity = opts.requireDocuments ? identityProblem(t) : null;
+    if (identity) e.identityDoc = identity;
     if (t.documents?.some(draftProblem)) e.documents = "Give each document a name and a file up to 10 MB";
     return e;
   });
 }
 
-const FIELD_LABEL: Record<TravellerField, string> = { fullName: "full name", email: "email", nationality: "nationality", countryCode: "country code", gender: "gender", documents: "a document name or valid file" };
+const FIELD_LABEL: Record<TravellerField, string> = { fullName: "full name", email: "email", nationality: "nationality", countryCode: "country code", mobileNumber: "mobile number", passportNo: "passport / ID number", gender: "gender", identityDoc: "a valid passport document", documents: "a document name or valid file" };
 
 /** First problem as one sentence ("Traveller 2: email is required."), or null when every traveller is complete. */
-export function validateTravellers(list: TravellerInput[], opts: { requireGender?: boolean } = {}): string | null {
+export function validateTravellers(list: TravellerInput[], opts: TravellerRules = {}): string | null {
   const errs = travellerErrors(list, opts);
   const bad = errs.filter((e) => Object.keys(e).length > 0).length;
   if (!bad) return null;
@@ -103,7 +108,6 @@ export function TravellerDetailFields({ t, onChange, disabled }: { t: TravellerI
     <div className="grid gap-3 sm:grid-cols-3">
       <Input label="Date of birth" type="date" value={t.dateOfBirth ?? ""} disabled={disabled} onChange={(e) => onChange({ dateOfBirth: e.target.value })} />
       <Select label="ID type" value={t.idType ?? ""} disabled={disabled} placeholder="—" options={ID_TYPES} onChange={(e) => onChange({ idType: (e.target.value || undefined) as IdType | undefined })} />
-      <Input label="Passport / ID no." value={t.passportNo ?? ""} disabled={disabled} onChange={(e) => onChange({ passportNo: e.target.value })} />
       <Input label="Passport expiry" type="date" value={t.passportExpiry ?? ""} disabled={disabled} onChange={(e) => onChange({ passportExpiry: e.target.value })} hint="Must be valid 6 months after the trip" />
       <Input label="Emergency contact" value={t.emergencyContact ?? ""} disabled={disabled} onChange={(e) => onChange({ emergencyContact: e.target.value })} hint="Name and phone" />
       <Select label="Dietary" value={t.dietary ?? ""} disabled={disabled} placeholder="—" options={["Vegetarian", "Jain", "Vegan", "No onion / garlic", "Halal", "Other"].map((v) => ({ value: v, label: v }))} onChange={(e) => onChange({ dietary: e.target.value })} />
@@ -115,10 +119,10 @@ export function TravellerDetailFields({ t, onChange, disabled }: { t: TravellerI
 const isComplete = (e: Partial<Record<TravellerField, string>> | undefined) => !e || Object.keys(e).length === 0;
 
 /**
- * One card per traveller: required contact fields up front, passport / ID details folded away.
+ * One card per traveller: required fields up front, the remaining details folded away.
  * Pass `errors` (from travellerErrors) once the user has tried to submit, to show problems under each field.
  */
-export function TravellerFields({ travellers, onChange, disabled, errors, requireGender, withDocuments }: { travellers: TravellerInput[]; onChange: (n: TravellerInput[]) => void; disabled?: boolean; errors?: TravellerErrors; requireGender?: boolean; /** Show the per-traveller documents section; the caller uploads them. */ withDocuments?: boolean }) {
+export function TravellerFields({ travellers, onChange, disabled, errors, requireGender, withDocuments }: { travellers: TravellerInput[]; onChange: (n: TravellerInput[]) => void; disabled?: boolean; errors?: TravellerErrors; requireGender?: boolean; /** Show the compulsory passport upload and other documents; the caller uploads them. */ withDocuments?: boolean }) {
   const update = (i: number, patch: Partial<TravellerInput>) => onChange(travellers.map((t, j) => (j === i ? { ...t, ...patch } : t)));
   const setLead = (i: number) => onChange(travellers.map((t, j) => ({ ...t, isLead: j === i })));
   const lead = travellers.find((t) => t.isLead);
@@ -127,7 +131,7 @@ export function TravellerFields({ travellers, onChange, disabled, errors, requir
     <div className="space-y-4">
       {travellers.map((tr, i) => {
         const e = errors?.[i] ?? {};
-        const done = isComplete(travellerErrors([tr], { requireGender })[0]);
+        const done = isComplete(travellerErrors([tr], { requireGender, requireDocuments: withDocuments })[0]);
         return (
           <fieldset key={i} className={cn("overflow-hidden rounded-xl border bg-white", errors && !isComplete(errors[i]) ? "border-red-200" : "border-(--b2b-hairline)")}>
             <legend className="sr-only">Traveller {i + 1}{tr.isLead ? " (lead)" : ""}</legend>
@@ -157,15 +161,17 @@ export function TravellerFields({ travellers, onChange, disabled, errors, requir
                 <Input label="Email" type="email" required autoComplete="off" placeholder="name@example.com" value={tr.email} disabled={disabled} error={e.email} onChange={(ev) => update(i, { email: ev.target.value })} />
                 <Select label="Gender" required={requireGender} value={tr.gender ?? ""} disabled={disabled} error={e.gender} placeholder="Select" options={[{ value: "Female", label: "Female" }, { value: "Male", label: "Male" }, { value: "Other", label: "Other" }]} onChange={(ev) => update(i, { gender: ev.target.value })} />
                 <CountryFields nationality={tr.nationality} countryCode={tr.countryCode} disabled={disabled} errors={{ nationality: e.nationality, countryCode: e.countryCode }} onChange={(p) => update(i, p)} />
-                <Input label="Mobile" type="tel" inputMode="tel" placeholder="Without country code" value={tr.mobileNumber ?? ""} disabled={disabled} onChange={(ev) => update(i, { mobileNumber: ev.target.value })} />
+                <Input label="Mobile" type="tel" inputMode="tel" required maxLength={30} placeholder="Without country code" value={tr.mobileNumber ?? ""} disabled={disabled} error={e.mobileNumber} onChange={(ev) => update(i, { mobileNumber: ev.target.value })} />
+                <Input label="Passport / ID no." required maxLength={40} autoComplete="off" value={tr.passportNo ?? ""} disabled={disabled} error={e.passportNo} onChange={(ev) => update(i, { passportNo: ev.target.value })} />
               </div>
               <details className="group rounded-lg border border-dashed border-(--b2b-hairline)">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2.5 text-sm [&::-webkit-details-marker]:hidden">
-                  <span><span className="font-medium text-neutral-800">Passport, ID &amp; other details</span> <span className="text-neutral-500">· optional now, needed before departure</span></span>
+                  <span><span className="font-medium text-neutral-800">Passport expiry &amp; other details</span> <span className="text-neutral-500">· optional now, needed before departure</span></span>
                   <ChevronDown className="size-4 shrink-0 text-neutral-400 transition-transform group-open:rotate-180" aria-hidden="true" />
                 </summary>
                 <div className="border-t border-dashed border-(--b2b-hairline) p-3"><TravellerDetailFields t={tr} disabled={disabled} onChange={(p) => update(i, p)} /></div>
               </details>
+              {withDocuments && <IdentityDocument t={tr} disabled={disabled} error={e.identityDoc} onChange={(identityDoc) => update(i, { identityDoc })} />}
               {withDocuments && <TravellerDocuments documents={tr.documents ?? []} disabled={disabled} showErrors={!!errors} onChange={(documents) => update(i, { documents })} />}
             </div>
           </fieldset>

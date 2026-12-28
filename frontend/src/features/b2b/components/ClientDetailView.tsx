@@ -51,9 +51,11 @@ function ClientForm({ c, lifecycle, onSaved }: { c: ClientDetail; lifecycle: Ret
     if (!f.fullName.trim()) return setError("Enter the full name as on the passport.");
     if (!/^\S+@\S+\.\S+$/.test(f.email.trim())) return setError("Enter a valid email.");
     if (f.nationality.trim().length < 2) return setError("Enter the nationality.");
+    if (!f.mobileNumber?.trim()) return setError("Enter the mobile number.");
+    if (!f.passportNo?.trim()) return setError("Enter the passport / ID number.");
     const body = {
-      fullName: f.fullName.trim(), email: f.email.trim(), gender: f.gender ?? "", nationality: f.nationality.trim(), countryCode: f.countryCode.trim(), mobileNumber: f.mobileNumber ?? "",
-      passportNo: f.passportNo?.trim() ?? "", dateOfBirth: f.dateOfBirth || null, passportExpiry: f.passportExpiry || null, idType: f.idType ?? null,
+      fullName: f.fullName.trim(), email: f.email.trim(), gender: f.gender ?? "", nationality: f.nationality.trim(), countryCode: f.countryCode.trim(), mobileNumber: f.mobileNumber.trim(),
+      passportNo: f.passportNo.trim(), dateOfBirth: f.dateOfBirth || null, passportExpiry: f.passportExpiry || null, idType: f.idType ?? null,
       emergencyContact: f.emergencyContact?.trim() ?? "", dietary: f.dietary ?? "",
     };
     if (await save.run(body)) onSaved();
@@ -116,14 +118,14 @@ function ClientForm({ c, lifecycle, onSaved }: { c: ClientDetail; lifecycle: Ret
       <Section title="Contact">
         <div className="grid gap-4 sm:grid-cols-2">
           <Input label="Email" type="email" required value={f.email} onChange={(e) => up({ email: e.target.value })} />
-          <Input label="Mobile" value={f.mobileNumber ?? ""} onChange={(e) => up({ mobileNumber: e.target.value })} />
+          <Input label="Mobile" type="tel" required maxLength={30} value={f.mobileNumber ?? ""} onChange={(e) => up({ mobileNumber: e.target.value })} />
           <div className="sm:col-span-2"><Input label="Emergency contact" value={f.emergencyContact ?? ""} onChange={(e) => up({ emergencyContact: e.target.value })} hint="Name and phone" /></div>
         </div>
       </Section>
       <Section title="Identity & preferences">
         <div className="grid gap-4 sm:grid-cols-2">
           <Select label="ID type" value={f.idType ?? ""} placeholder="—" options={ID_TYPES} onChange={(e) => up({ idType: (e.target.value || undefined) as IdType | undefined })} />
-          <Input label="Passport / ID no." value={f.passportNo ?? ""} onChange={(e) => up({ passportNo: e.target.value })} />
+          <Input label="Passport / ID no." required maxLength={40} value={f.passportNo ?? ""} onChange={(e) => up({ passportNo: e.target.value })} />
           <Input label="Passport expiry" type="date" value={f.passportExpiry ?? ""} onChange={(e) => up({ passportExpiry: e.target.value })} hint="Must be valid 6 months after the trip" />
           <Select label="Dietary" value={f.dietary ?? ""} placeholder="—" options={["Vegetarian", "Jain", "Vegan", "No onion / garlic", "Halal", "Other"].map((v) => ({ value: v, label: v }))} onChange={(e) => up({ dietary: e.target.value })} />
         </div>

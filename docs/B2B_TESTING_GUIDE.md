@@ -131,8 +131,11 @@ Set `B2B_PAYMENT_INSTRUCTIONS` (bank details etc.) to show them on the form.
 **Custom bookings are not paid here:** once approved they don't appear in the amount due and don't accept receipts. Collect that money outside the portal.
 
 ### F. Settlements & statement
-- Agency admin / finance: **Settlements** → pick a date range → bookings, payments received and amount due now, **Export CSV** (the payments).
-- Staff: **B2B → Settlements** → **Statement** (any agency; also the agency's *Statement* tab).
+- Agency admin / finance: **Settlements**. Staff: **B2B → Settlements** → **Statement**, or the agency's *Statement* tab. Both show the same figures.
+- **Account activity** lists each approved booking, price change, verified payment and cancellation with a running balance: opening + charged + adjustments − received = closing. Up to today, closing equals the amount due. Each currency has its own account.
+- **Payment receipts** lists every receipt sent or decided in the period: verified, pending and rejected (with the reason). Pending and rejected ones never change the balance. Only staff see who reviewed a receipt.
+- A price cut below what was paid shows as **Credit held** (not deducted from other bookings). Money kept on a cancelled booking shows as **Payments retained**.
+- **Download CSV** has the account lines and the receipts; **Print / save as PDF** prints everything. Dates are in UTC. Custom bookings are not included.
 
 ### G. Booking status and payment
 1. Every booking waits in **Pending approval**. Seats are taken and the price becomes due (**Unpaid**) when staff approve it. There is no instant booking.
@@ -141,6 +144,8 @@ Set `B2B_PAYMENT_INSTRUCTIONS` (bank details etc.) to show them on the form.
 4. Cancelling a part-paid booking clears what is still due and keeps the payments received. An agency can't cancel a confirmed booking after its departure date; staff can.
 
 ### H. Pilgrim details & documents
+- **Required to book** (departures and custom requests): each traveller's mobile number, passport / ID number and **passport document** (photo page; PDF/JPG/PNG/WebP, max 10 MB). Indian nationals can upload an ID proof instead, except on strict trips. Other documents are optional.
+- Staff **can't approve** a booking or custom request until every traveller has that document (`409`). The agency can add it on the booking page, and replace it, but not remove it.
 - Booking → **Travellers**: *Edit details* (DOB, passport/ID no., expiry, emergency contact, dietary) and *Upload* (passport front/back, photo, ID proof, medical certificate). Details can be completed after booking, up to departure.
 - Rules: a passport must be valid **6 months after the trip ends** (blocked, also when a booking moves to a later departure); Kailash-type trips need passport front + back + photo and warn at age 70+; Indian nationals can use an ID proof on other trips. "Strict" trips are those whose title contains a word from `B2B_STRICT_PACKAGE_KEYWORDS` (default `kailash`).
 - **Clients** (sidebar) lists pilgrims already booked (IDs masked); on checkout use *Fill from saved client*.

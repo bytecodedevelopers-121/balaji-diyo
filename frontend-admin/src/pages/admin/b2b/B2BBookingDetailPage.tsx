@@ -124,7 +124,7 @@ function Detail({ b }: { b: AnyB2BBooking }) {
           <AdminCard className="p-6">
             <SectionTitle title={`Travellers (${b.travellers.length})`} description={full?.docsReady ? `${full.docsReady.ready} of ${full.docsReady.total} have every required document` : undefined} />
             {b.travellers.length === 0 ? <p className="text-sm text-slate-500">No traveller details yet.</p> : (
-              <ul className="grid gap-3 lg:grid-cols-2">{b.travellers.map((t) => <Traveller key={t.id} t={t} bookingId={full ? b.id : null} />)}</ul>
+              <ul className="grid gap-3 lg:grid-cols-2">{b.travellers.map((t) => <Traveller key={t.id} t={t} bookingId={b.id} />)}</ul>
             )}
           </AdminCard>
 
@@ -181,11 +181,11 @@ function Detail({ b }: { b: AnyB2BBooking }) {
   );
 }
 
-function Traveller({ t, bookingId }: { t: BookingTraveller; bookingId: string | null }) {
+function Traveller({ t, bookingId }: { t: BookingTraveller; bookingId: string }) {
   const required = t.requiredDocs ?? [];
   // Extra uploads are shown as well, so nothing the agency sent is hidden from staff.
   const extra = (t.documents ?? []).filter((d) => !required.includes(d.docType));
-  const file = (d: TravellerDocument) => openFile(b2bBookingOps.travellerDocUrl(bookingId as string, t.id, d.id), d.fileName);
+  const file = (d: TravellerDocument) => openFile(b2bBookingOps.travellerDocUrl(bookingId, t.id, d.id), d.fileName);
   const chip = "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium";
   return (
     <li className="rounded-lg border border-slate-200 p-4">
@@ -200,21 +200,20 @@ function Traveller({ t, bookingId }: { t: BookingTraveller; bookingId: string | 
         {t.emergencyContact && <Field label="Emergency contact">{t.emergencyContact}</Field>}
         {t.dietary && <Field label="Dietary">{t.dietary}</Field>}
       </dl>
-      {bookingId && (
-        <div className="mt-3 space-y-2 border-t border-slate-100 pt-3">
-          {(t.issues ?? []).map((i) => <p key={i.code} className={cn("text-xs", i.severity === "blocker" ? "text-red-700" : "text-amber-700")}>{i.message}</p>)}
-          <div className="flex flex-wrap gap-1.5">
-            {required.map((type) => {
-              const doc = t.documents?.find((d) => d.docType === type);
-              return doc
-                ? <button key={type} type="button" onClick={() => file(doc)} className={cn(chip, "bg-emerald-50 text-emerald-800 hover:underline")}><FileText aria-hidden className="h-3 w-3" />{TRAVELLER_DOC_LABELS[type]}</button>
-                : <span key={type} className={cn(chip, "bg-slate-100 text-slate-600")}>{TRAVELLER_DOC_LABELS[type]}: missing</span>;
-            })}
-            {extra.map((d) => <button key={d.id} type="button" onClick={() => file(d)} title={d.fileName} className={cn(chip, "break-words text-left", "bg-slate-100 text-slate-700 hover:underline")}><FileText aria-hidden className="h-3 w-3 shrink-0" />{travellerDocLabel(d)}</button>)}
-            {required.length === 0 && extra.length === 0 && <span className="text-xs text-slate-500">No documents required</span>}
-          </div>
+      <div className="mt-3 space-y-2 border-t border-slate-100 pt-3">
+        {t.identityMissing && <p className="text-xs font-medium text-red-700">Passport not uploaded. The booking can't be approved without it.</p>}
+        {(t.issues ?? []).map((i) => <p key={i.code} className={cn("text-xs", i.severity === "blocker" ? "text-red-700" : "text-amber-700")}>{i.message}</p>)}
+        <div className="flex flex-wrap gap-1.5">
+          {required.map((type) => {
+            const doc = t.documents?.find((d) => d.docType === type);
+            return doc
+              ? <button key={type} type="button" onClick={() => file(doc)} className={cn(chip, "bg-emerald-50 text-emerald-800 hover:underline")}><FileText aria-hidden className="h-3 w-3" />{TRAVELLER_DOC_LABELS[type]}</button>
+              : <span key={type} className={cn(chip, "bg-slate-100 text-slate-600")}>{TRAVELLER_DOC_LABELS[type]}: missing</span>;
+          })}
+          {extra.map((d) => <button key={d.id} type="button" onClick={() => file(d)} title={d.fileName} className={cn(chip, "break-words text-left", "bg-slate-100 text-slate-700 hover:underline")}><FileText aria-hidden className="h-3 w-3 shrink-0" />{travellerDocLabel(d)}</button>)}
+          {required.length === 0 && extra.length === 0 && <span className="text-xs text-slate-500">No documents required</span>}
         </div>
-      )}
+      </div>
     </li>
   );
 }

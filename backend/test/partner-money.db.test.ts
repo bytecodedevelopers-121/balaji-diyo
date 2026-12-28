@@ -44,6 +44,16 @@ const custom = (b2bPartnerId: string, fullName: string, over: Record<string, unk
     } as never,
   });
 
+/** Puts the compulsory passport page on file for every traveller of a booking (adding one traveller if it has none) or custom request. */
+const passports = async (bookingId: string) => {
+  const c = await prisma.customBooking.findUnique({ where: { id: bookingId }, include: { travellers: true } });
+  const doc = { bookingId, partnerId: 'x', docType: 'PASSPORT_FRONT' as const, fileUrl: 'x', fileName: 'x' };
+  if (c) return prisma.b2BTravellerDocument.createMany({ data: c.travellers.map((t) => ({ ...doc, customTravellerId: t.id })) });
+  if (!(await prisma.traveller.count({ where: { bookingId } }))) await prisma.traveller.create({ data: { bookingId, fullName: 'Lead', email: 'l@example.test', nationality: 'Nepal', countryCode: '+977', isLead: true } });
+  const rows = await prisma.traveller.findMany({ where: { bookingId } });
+  return prisma.b2BTravellerDocument.createMany({ data: rows.map((t) => ({ ...doc, travellerId: t.id })) });
+};
+
 const call = async (who: string, method: string, path: string, body?: unknown) => {
   const res = await fetch(base + path, { method, headers: { authorization: `Bearer ${tokens[who]}`, 'content-type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) });
   const text = await res.text();
@@ -127,6 +137,10 @@ test('a custom request is approved at the agreed price', opts, async () => {
   const p = await partner();
   const c = await custom(p.id, 'Tara', { b2bStatus: 'PENDING_APPROVAL' });
   assert.equal((await call('ops', 'POST', `/bookings/${c.id}/approve`, {})).status, 400);
+  const early = await call('ops', 'POST', `/bookings/${c.id}/approve`, { netPayable: '500' });
+  assert.equal(early.status, 409);
+  assert.match(early.text, /Passport photo page missing for Tara/);
+  await passports(c.id);
   const res = await call('ops', 'POST', `/bookings/${c.id}/approve`, { netPayable: '500' });
   assert.equal(res.status, 200, res.text);
   assert.deepEqual([res.json.data.b2bStatus, res.json.data.netPayable], ['CONFIRMED', '500']);
@@ -207,7 +221,7 @@ test('statement CSV needs the finance permission and lists only that agency', op
   const res = await call('finance', 'GET', `/partners/${a.id}/settlements/export`);
   assert.equal(res.status, 200);
   assert.match(res.headers.get('content-type') ?? '', /text\/csv/);
-  assert.match(res.text, new RegExp(`BA-${mine.bookingNumber},12\\.5,USD`));
+  assert.match(res.text, new RegExp(`PAYMENT,BA-${mine.bookingNumber},RCT-\\d+,Payment received,,12\\.50,87\\.50`));
   assert.doesNotMatch(res.text, new RegExp(`BA-${other.bookingNumber}\\b`));
 });
 
@@ -254,17 +268,55 @@ test('booking decisions appear in the agency audit log, including entries writte
   assert.deepEqual(await keys(other.id), []);
 });
 
-test('statement counts bookings by status and payments received', opts, async () => {
+interface Line { type: string; charge: string; credit: string; balance: string }
+interface Receipt { status: string; receiptNo: string | null; reviewNote: string | null; reviewedBy?: string }
+const statement = async (id: string, qs = '') => (await call('finance', 'GET', `/settlements?partnerId=${id}${qs}`)).json.data;
+const lines = (entries: Line[]) => entries.map((e) => [e.type, e.charge, e.credit, e.balance]);
+
+test('statement: approval, part payment and cancellation, with every receipt whatever its outcome', opts, async () => {
   const p = await partner();
-  const done = await booking(p.id, { b2bStatus: 'COMPLETED', netPayable: 80 });
-  await pay(p.id, done.id, 50);
-  await booking(p.id, { b2bStatus: 'CHANGES_REQUESTED' });
-  const s = (await call('finance', 'GET', `/settlements?partnerId=${p.id}`)).json.data;
-  assert.equal(s.bookings.byStatus.COMPLETED.count, 1);
-  assert.equal(s.bookings.totals.count, 2);
-  assert.equal(s.bookings.totals.netPayable, '80');
-  assert.deepEqual(s.payments, [{ currency: 'USD', count: 1, amount: '50' }]);
-  assert.equal(s.due.amount, '30');
+  const departure = await prisma.departure.create({ data: { packageId, departureDate: days(20), departureCost: 100, departureStatus: 'available' } as never });
+  const b = await booking(p.id, { b2bStatus: 'PENDING_APPROVAL', departureId: departure.id });
+  const refused = await booking(p.id, { b2bStatus: 'PENDING_APPROVAL' });
+  assert.deepEqual((await statement(p.id)).accounts[0].entries, []);
+  assert.equal((await call('ops', 'POST', `/bookings/${refused.id}/reject`, { reason: 'Full' })).status, 200);
+  assert.equal((await call('ops', 'POST', `/bookings/${b.id}/approve`, {})).status, 200);
+  await pay(p.id, b.id, 40);
+  const bad = await proof(p.id, b.id, 10);
+  assert.equal((await call('finance', 'POST', `/payment-proofs/${bad.id}/reject`, { reason: 'Not in the bank' })).status, 200);
+  await proof(p.id, b.id, 5);
+
+  let s = await statement(p.id);
+  assert.deepEqual(lines(s.accounts[0].entries), [['BOOKING', '100', '0', '100'], ['PAYMENT', '0', '40', '60']]);
+  assert.equal(s.accounts[0].closing, s.due.amount);
+  const receipts: Receipt[] = s.receipts;
+  assert.deepEqual(receipts.map((r) => r.status).sort(), ['APPROVED', 'PENDING', 'REJECTED']);
+  const rejected = receipts.find((r) => r.status === 'REJECTED');
+  assert.deepEqual([rejected?.reviewNote, rejected?.reviewedBy, rejected?.receiptNo], ['Not in the bank', 'finance T', null]);
+  assert.match(receipts.find((r) => r.status === 'APPROVED')?.receiptNo ?? '', /^RCT-/);
+  assert.equal(JSON.stringify(s).includes('fileUrl'), false);
+
+  assert.equal((await call('ops', 'POST', `/bookings/${b.id}/cancel`, { reason: 'Client withdrew' })).status, 200);
+  s = await statement(p.id);
+  assert.deepEqual(lines(s.accounts[0].entries).at(-1), ['CANCELLED', '0', '60', '0']);
+  assert.deepEqual([s.accounts[0].retained, s.accounts[0].closing, s.due.amount], ['40', '0', '0']);
+});
+
+test('the agency sees its own statement, without reviewer names', opts, async () => {
+  const jwt = (await import('jsonwebtoken')).default;
+  const p = await partner();
+  await pay(p.id, (await booking(p.id)).id, 25);
+  const permission = await prisma.permission.upsert({ where: { name: 'read:portal_finance' }, update: {}, create: { action: 'read', subject: 'portal_finance', name: 'read:portal_finance' } });
+  const role = await prisma.role.create({ data: { name: `payer-${RUN}`, permissions: { connect: { id: permission.id } } } as never });
+  const user = await prisma.user.create({ data: { email: `payer-${RUN}@example.test`, password: 'x', firstName: 'P', lastName: 'T', roleId: role.id, isActive: true, b2bPartnerId: p.id } as never });
+  tokens.payer = jwt.sign({ userId: user.id, email: user.email }, 'test-only', { expiresIn: '10m' });
+  const res = await call('payer', 'GET', '/../../b2b/settlements/summary');
+  assert.equal(res.status, 200, res.text);
+  assert.deepEqual([res.json.data.accounts[0].closing, res.json.data.receipts.length], ['75', 1]);
+  assert.equal('reviewedBy' in res.json.data.receipts[0] || 'reviewedById' in res.json.data.receipts[0], false);
+  const csv = await call('payer', 'GET', '/../../b2b/settlements/export');
+  assert.equal(csv.status, 200);
+  assert.doesNotMatch(csv.text, /reviewed_by|finance T/);
 });
 
 test('an agency booking always waits for staff approval, which takes the seats and makes it due', opts, async () => {
@@ -277,16 +329,33 @@ test('an agency booking always waits for staff approval, which takes the seats a
   tokens.agent = jwt.sign({ userId: user.id, email: user.email }, 'test-only', { expiresIn: '10m' });
   await prisma.package.update({ where: { id: packageId }, data: { b2bNetPrice: 100 } as never });
   const departure = await prisma.departure.create({ data: { packageId, departureDate: days(20), departureCost: 100, departureStatus: 'available', totalSeats: 5 } as never });
-  const body = { departureId: departure.id, paxCount: 1, travellers: [{ fullName: 'Guest', email: 'g@example.test', nationality: 'Nepal', countryCode: '+977' }] };
+  const body = { departureId: departure.id, paxCount: 1, travellers: [{ fullName: 'Guest', email: 'g@example.test', nationality: 'Nepal', countryCode: '+977', mobileNumber: '9800000000', passportNo: 'P1234567' }] };
 
   assert.equal((await call('agent', 'POST', '/../../b2b/bookings/instant', body)).status, 404);
+  for (const blank of [{ mobileNumber: undefined }, { mobileNumber: '  ' }, { passportNo: undefined }, { passportNo: '' }])
+    assert.equal((await call('agent', 'POST', '/../../b2b/bookings/on-request', { kind: 'DEPARTURE', ...body, travellers: [{ ...body.travellers[0], ...blank }] })).status, 400);
   const made = await call('agent', 'POST', '/../../b2b/bookings/on-request', { kind: 'DEPARTURE', ...body });
   assert.equal(made.status, 201, made.text);
   assert.deepEqual([made.json.data.b2bStatus, made.json.data.outstanding], ['PENDING_APPROVAL', '0']);
   const seats = async () => (await prisma.booking.findUniqueOrThrow({ where: { id: made.json.data.id } })).seatsTaken;
   const before = await seats();
+  const early = await call('ops', 'POST', `/bookings/${made.json.data.id}/approve`, {});
+  assert.equal(early.status, 409);
+  assert.match(early.text, /Passport photo page missing for Guest/);
+  assert.equal(await seats() ?? 0, 0);
+  await passports(made.json.data.id);
   const approved = await call('ops', 'POST', `/bookings/${made.json.data.id}/approve`, {});
   assert.equal(approved.status, 200, approved.text);
   assert.deepEqual([approved.json.data.b2bStatus, approved.json.data.outstanding], ['CONFIRMED', '100']);
   assert.deepEqual([before ?? 0, await seats()], [0, 1]);
+});
+
+test('an amendment saved before mobile and passport were compulsory can still be approved', opts, async () => {
+  const p = await partner();
+  await prisma.package.update({ where: { id: packageId }, data: { b2bNetPrice: 100 } as never });
+  const departure = await prisma.departure.create({ data: { packageId, departureDate: days(20), departureCost: 100, departureStatus: 'available', totalSeats: 5 } as never });
+  const b = await booking(p.id, { b2bStatus: 'AMENDMENT_REQUESTED', departureId: departure.id, numberOfTraveller: 1 });
+  await prisma.b2BBookingAmendment.create({ data: { bookingId: b.id, payload: { paxCount: 1, travellers: [{ fullName: 'Old', email: 'o@example.test', nationality: 'Nepal', countryCode: '+977' }] } } });
+  const res = await call('ops', 'POST', `/bookings/${b.id}/amendment/resolve`, { action: 'APPROVE' });
+  assert.equal(res.status, 200, res.text);
 });

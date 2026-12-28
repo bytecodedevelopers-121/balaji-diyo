@@ -15,6 +15,7 @@ import { uploadDraftDocuments } from "./TravellerDocuments";
 import { useCan } from "./session";
 import type { AnyB2BBooking, CatalogPackageDetail, Quote, TravellerInput } from "../types";
 
+const RULES = { requireDocuments: true };
 const STEPS = ["Departure", "Travellers", "Submitted"];
 
 /** Checkout for a departure (?departureId=&packageId=&pax=). Every booking is a request that staff approve; the server prices it on submit. */
@@ -49,7 +50,7 @@ export function Checkout() {
   }, [ready, packageId, departureId, pax, runQuote]);
 
   const rows = useMemo(() => resizeTravellers(travellers, Math.max(pax, 0)), [travellers, pax]);
-  const errors = useMemo(() => travellerErrors(rows), [rows]);
+  const errors = useMemo(() => travellerErrors(rows, RULES), [rows]);
   const completeCount = errors.filter((e) => Object.keys(e).length === 0).length;
 
   if (!ready) {
@@ -67,23 +68,23 @@ export function Checkout() {
   const blockers = quote?.reasons ?? [];
   const seatShortage = blockers.length > 0 && blockers.every((b) => b.code === "INSUFFICIENT_SEATS");
   // A full departure can still be requested: the team may be able to make room.
-  const canSubmit = !!quote && (blockers.length === 0 || seatShortage);
+  const canSubmit = !!quote && canDocuments && (blockers.length === 0 || seatShortage);
   const shownBlockers = blockers.filter((b) => !(seatShortage && b.code === "INSUFFICIENT_SEATS"));
   const busy = requestA.pending || uploading;
   const serverError = requestA.error ?? quoteA.error;
-  const travellerProblem = tried ? validateTravellers(rows) : null;
+  const travellerProblem = tried ? validateTravellers(rows, RULES) : null;
   const backHref = `/b2b/packages/${packageId}`;
 
   const submit = async () => {
     setTried(true);
-    if (validateTravellers(rows)) {
+    if (validateTravellers(rows, RULES)) {
       document.querySelector("[aria-invalid='true']")?.scrollIntoView({ behavior: "smooth", block: "center" });
       return;
     }
     const base = { travellers: cleanTravellers(rows) };
     const r = await requestA.run({ kind: "DEPARTURE", departureId, paxCount: pax, ...(note.trim() ? { specialRequirement: note.trim() } : {}), ...base });
     if (!r) return;
-    if (r.kind === "BOOKING" && rows.some((t) => t.documents?.length)) {
+    if (r.kind === "BOOKING" && rows.length > 0) {
       setUploading(true);
       setFailedDocs(await uploadDraftDocuments(r.id, rows, r.travellers));
       setUploading(false);
@@ -99,7 +100,7 @@ export function Checkout() {
         <div className="flex justify-center pt-2"><Stepper steps={STEPS} current={2} /></div>
         {failedDocs.length > 0 && (
           <div className="mx-auto mt-6 max-w-xl"><Alert variant="warning" title="Some documents were not uploaded">
-            Your request itself went through. Add these again from the booking page:
+            Your request went through, but it can&apos;t be approved until every passport is uploaded. Add these again from the booking page:
             <ul className="mt-1 list-disc pl-5">{failedDocs.map((f, i) => <li key={i}>{f}</li>)}</ul>
           </Alert></div>
         )}
@@ -112,7 +113,7 @@ export function Checkout() {
         >
           {result.b2bStatus === "PENDING_APPROVAL"
             ? "Our operations team will review this request. Nothing is due and no seats are held until it's approved. You can follow its status under Bookings."
-            : <>{isBooking && Number(result.outstanding) > 0 && <>{formatLabelledMoney(result.outstanding, cur)} is due. Pay it by bank transfer from the <Link href="/b2b/payments" className="font-medium text-neutral-900 underline">Payments</Link> page. </>}Travellers can add passport and ID details from the booking page any time before departure.</>}
+            : <>{isBooking && Number(result.outstanding) > 0 && <>{formatLabelledMoney(result.outstanding, cur)} is due. Pay it by bank transfer from the <Link href="/b2b/payments" className="font-medium text-neutral-900 underline">Payments</Link> page. </>}You can add the remaining traveller details from the booking page any time before departure.</>}
         </FlowDone>
       </>
     );
@@ -175,10 +176,11 @@ export function Checkout() {
         <FlowSection
           step={1}
           title="Traveller details"
-          description={`Enter details for all ${pax} ${pax === 1 ? "traveller" : "travellers"}. The lead traveller is the main contact for this booking.`}
+          description={`Enter details for all ${pax} ${pax === 1 ? "traveller" : "travellers"}. The lead traveller is the main contact for this booking. A passport document is required for each traveller.`}
           action={<span className={cn("rounded-full px-2.5 py-1 text-xs font-medium tabular-nums", completeCount === pax ? "bg-green-100 text-green-800" : "bg-neutral-100 text-neutral-600")}>{completeCount} / {pax} complete</span>}
         >
-          <TravellerFields travellers={rows} onChange={setTravellers} disabled={busy} errors={tried ? errors : undefined} withDocuments={canDocuments} />
+          {!canDocuments && <div className="mb-4"><Alert variant="warning" title="You can't submit this booking">Every traveller&apos;s passport must be uploaded, and your role can&apos;t upload documents. Ask your agency admin for traveller access.</Alert></div>}
+          <TravellerFields travellers={rows} onChange={setTravellers} disabled={busy} errors={tried ? errors : undefined} withDocuments />
         </FlowSection>
 
         <FlowSection step={2} title="Special requests">
