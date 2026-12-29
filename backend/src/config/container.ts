@@ -146,6 +146,11 @@ import { PageSectionController } from '../modules/page-section/page-section.cont
 import { GlobalSettingRepository } from '../modules/global-setting/global-setting.repository';
 import { GlobalSettingService } from '../modules/global-setting/global-setting.service';
 import { GlobalSettingController } from '../modules/global-setting/global-setting.controller';
+import { EmailTemplateRepository } from '../modules/email-template/email-template.repository';
+import { EmailOutboxRepository } from '../modules/email-template/email-outbox.repository';
+import { EmailTemplateService } from '../modules/email-template/email-template.service';
+import { EmailOutboxService } from '../modules/email-template/email-outbox.service';
+import { EmailTemplateController } from '../modules/email-template/email-template.controller';
 import { RedirectManagerRepository } from '../modules/redirect-manager/redirect-manager.repository';
 import { RedirectManagerService } from '../modules/redirect-manager/redirect-manager.service';
 import { RedirectManagerController } from '../modules/redirect-manager/redirect-manager.controller';
@@ -325,6 +330,12 @@ export const globalCategoryController = new GlobalCategoryController(globalCateg
 const globalSettingRepository = new GlobalSettingRepository(prisma);
 const globalSettingService = new GlobalSettingService(globalSettingRepository);
 export const globalSettingController = new GlobalSettingController(globalSettingService);
+
+// ─── Email Templates & Outbox ─────────────────────────────────────────────────
+const emailTemplateRepository = new EmailTemplateRepository(prisma);
+const emailOutboxRepository = new EmailOutboxRepository(prisma);
+export const emailOutboxService = new EmailOutboxService(emailOutboxRepository, emailTemplateRepository);
+export const emailTemplateController = new EmailTemplateController(new EmailTemplateService(emailTemplateRepository, emailOutboxRepository));
 
 // ─── Redirect Manager ─────────────────────────────────────────────────────────
 const redirectManagerRepository = new RedirectManagerRepository(prisma);

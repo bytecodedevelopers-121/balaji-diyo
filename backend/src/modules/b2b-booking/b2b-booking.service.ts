@@ -20,6 +20,12 @@ import {
   type LockedPartner,
 } from "../b2b-finance/settlement-currency";
 import { sendMail } from "../../lib/mail";
+import { fallbackAdminRecipients } from "../../config/mail";
+import { adminPanelLink } from "../../config/admin-panel";
+import {
+  BOOKING_SUBMITTED_KEY,
+  type BookingSubmittedVariables,
+} from "../email-template/email-template.definitions";
 import {
   computeAvailability,
   type AllotmentSeats,
@@ -74,6 +80,13 @@ const AmendmentPayload = z.object({
 const DAY_MS = 86_400_000;
 
 const bookingRef = (n: number): string => `BA-${n}`;
+/** Custom requests have no number; staff search for them by this. */
+const customRef = (id: string): string => `CUSTOM-${id.slice(-6).toUpperCase()}`;
+
+const emailDate = (d: Date): string =>
+  d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+const emailMoney = (currency: string, amount: { toString(): string }): string =>
+  `${currency} ${Number(amount.toString()).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /** Exactly one lead traveller; defaults to the first. */
 const toTravellerRows = (list: SavedTravellerDtoType[]): TravellerRow[] => {
@@ -409,6 +422,38 @@ export class B2BBookingService {
     return b.seatsTaken;
   }
 
+  /** Queues the "awaiting approval" email to staff; it commits or rolls back with the submission itself. No traveller PII. */
+  private async notifyStaff(
+    tx: FinanceTx,
+    a: {
+      bookingId: string;
+      partnerId: string;
+      userId: string;
+      message?: string | null;
+    } & Pick<
+      BookingSubmittedVariables,
+      "submissionType" | "bookingRef" | "packageName" | "totalPrice"
+    > & { startDate: Date; travellers: number },
+  ): Promise<void> {
+    const variables: BookingSubmittedVariables = {
+      ...(await tx.findSubmitter(a.partnerId, a.userId)),
+      submissionType: a.submissionType,
+      bookingRef: a.bookingRef,
+      packageName: a.packageName,
+      startDate: emailDate(a.startDate),
+      travellerCount: String(a.travellers),
+      totalPrice: a.totalPrice,
+      agencyMessage: a.message || "—",
+      reviewUrl: adminPanelLink(`/b2b/bookings/${a.bookingId}`),
+    };
+    await tx.queueEmail({
+      templateKey: BOOKING_SUBMITTED_KEY,
+      variables,
+      relatedId: a.bookingId,
+      fallbackRecipients: fallbackAdminRecipients,
+    });
+  }
+
   // ═════════════════════════════ payments ═════════════════════════════
 
   /** Appends one row to the booking's payment history (immutable). */
@@ -642,6 +687,18 @@ export class B2BBookingService {
           netPayable: rate.netPayable.toString(),
         },
       );
+      await this.notifyStaff(tx, {
+        bookingId: booking.id,
+        partnerId,
+        userId,
+        submissionType: "New booking",
+        bookingRef: bookingRef(booking.bookingNumber),
+        packageName: reqPkg.title,
+        startDate: booking.startDate,
+        travellers: dto.paxCount,
+        totalPrice: emailMoney(rate.currency, rate.netPayable),
+        message: dto.specialRequirement,
+      });
       return booking.id;
     });
     return this.getPartnerBooking(partnerId, bookingId);
@@ -691,6 +748,18 @@ export class B2BBookingService {
           pax: dto.travellers.length,
         },
       );
+      await this.notifyStaff(tx, {
+        bookingId: custom.id,
+        partnerId,
+        userId,
+        submissionType: "Custom request",
+        bookingRef: customRef(custom.id),
+        packageName: inputs.pkg.title,
+        startDate: dto.startDate,
+        travellers: dto.travellers.length,
+        totalPrice: "To be quoted",
+        message: dto.specialRequirement,
+      });
       return custom.id;
     });
     return this.getPartnerBooking(partnerId, id);
@@ -952,6 +1021,18 @@ export class B2BBookingService {
           message: dto.message ?? null,
         },
       );
+      await this.notifyStaff(tx, {
+        bookingId: id,
+        partnerId,
+        userId,
+        submissionType: "Resubmitted booking",
+        bookingRef: bookingRef(b.bookingNumber),
+        packageName: b.package?.title ?? "—",
+        startDate: b.startDate,
+        travellers: b.numberOfTraveller,
+        totalPrice: emailMoney(b.currency ?? BASE_CATALOG_CURRENCY, b.netPayable ?? b.totalPrice),
+        message: dto.message,
+      });
     });
     return this.getPartnerBooking(partnerId, id);
   }

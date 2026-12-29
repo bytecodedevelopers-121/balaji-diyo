@@ -2,6 +2,7 @@ import { Prisma, PrismaClient } from '@prisma/client';
 import { InventoryTx } from '../b2b-inventory/b2b-inventory.repository';
 import { Dec } from '../b2b-common/b2b-money';
 import type { LockedPartner } from './settlement-currency';
+import { enqueueEmail } from '../email-template/email-outbox.repository';
 
 interface RawPartnerRow {
   id: string;
@@ -166,6 +167,21 @@ export class FinanceTx extends InventoryTx {
 
   resolveAmendment(id: string, data: Prisma.B2BBookingAmendmentUncheckedUpdateInput) {
     return this.tx.b2BBookingAmendment.update({ where: { id }, data });
+  }
+
+  // ── staff emails ────────────────────────────────────────────────────────
+  queueEmail(input: Parameters<typeof enqueueEmail>[1]) {
+    return enqueueEmail(this.tx, input);
+  }
+
+  /** Names for the "booking submitted" email. */
+  async findSubmitter(partnerId: string, userId: string): Promise<{ agencyName: string; submittedBy: string }> {
+    const [agency, user] = await Promise.all([
+      this.tx.b2BPartner.findUnique({ where: { id: partnerId }, select: { legalName: true } }),
+      this.tx.user.findUnique({ where: { id: userId }, select: { firstName: true, lastName: true, email: true } }),
+    ]);
+    const name = [user?.firstName, user?.lastName].filter(Boolean).join(' ');
+    return { agencyName: agency?.legalName ?? '—', submittedBy: name || user?.email || '—' };
   }
 
   /** Active, non-deleted users who should hear about finance events for this partner. */

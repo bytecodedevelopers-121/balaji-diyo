@@ -63,7 +63,7 @@ function notifyRefreshSubscribers(token: string | null) {
 }
 
 // Requests that write but aren't a "save" the admin should be told about.
-const SILENT_WRITE_URLS = ["/auth/", "/files/", "/media/upload"];
+const SILENT_WRITE_URLS = ["/auth/", "/files/", "/media/upload", "/preview"];
 
 const WRITE_FALLBACK_MESSAGE: Record<string, string> = {
   post: "Created successfully",

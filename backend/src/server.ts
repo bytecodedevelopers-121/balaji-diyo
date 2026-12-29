@@ -4,7 +4,8 @@ import prisma from "./config/prisma";
 import env from "./config/env";
 import { ensureUploadFolders } from "./config/storage";
 import { startBookingPaymentScheduler } from "./modules/b2b-booking/b2b-booking.scheduler";
-import { b2bBookingService } from "./config/container";
+import { startEmailOutboxScheduler } from "./modules/email-template/email-outbox.scheduler";
+import { b2bBookingService, emailOutboxService } from "./config/container";
 import { syncBuiltInPartnerRoles } from "./modules/b2b-common/b2b-permissions";
 // ── Crash guards ───────────────────────────────────────────────────────────
 process.on("uncaughtException", (err: Error) => {
@@ -68,6 +69,7 @@ async function startServer() {
         : app.listen(appConfig.port, appConfig.host, onListen);
 
     startBookingPaymentScheduler(b2bBookingService, (err) => console.error("❌ Booking payment sweep failed:", err));
+    startEmailOutboxScheduler(emailOutboxService, (err) => console.error("❌ Email queue run failed:", err));
 
     process.on("SIGTERM", () => shutdown("SIGTERM", server));
     process.on("SIGINT", () => shutdown("SIGINT", server));

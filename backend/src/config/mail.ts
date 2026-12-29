@@ -40,3 +40,6 @@ export const mailConfig: MailConfig = {
 };
 
 export const isMailConfigured = Boolean(mailConfig.host && mailConfig.user && mailConfig.password);
+
+/** BOOKING_ADMIN_EMAIL as a list: who gets staff emails whose recipients aren't set in the admin panel. */
+export const fallbackAdminRecipients = mailConfig.adminEmail.split(',').map((e) => e.trim()).filter(Boolean);

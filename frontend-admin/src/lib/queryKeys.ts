@@ -252,6 +252,14 @@ export const queryKeys = {
     detail: (id: string) => ["global-settings", id] as const,
   },
 
+  // editable system emails
+  emailTemplates: {
+    list: () => ["email-templates", "list"] as const,
+    detail: (key: string) => ["email-templates", "detail", key] as const,
+    preview: (key: string, content: object) => ["email-templates", "preview", key, content] as const,
+    deliveries: (params?: object) => (params ? (["email-templates", "deliveries", params] as const) : (["email-templates", "deliveries"] as const)),
+  },
+
   // global categories (settings groupings)
   globalCategories: {
     all: ["global-categories"] as const,

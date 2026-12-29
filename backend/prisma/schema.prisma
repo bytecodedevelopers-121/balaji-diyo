@@ -1963,3 +1963,57 @@ model B2BClientState {
   @@index([partnerId, status])
   @@map("b2b_client_states")
 }
+
+// ==================== EDITABLE EMAILS ====================
+// Staff-edited wording and recipients of a system email. The defaults live in code
+// (modules/email-template/email-template.definitions.ts); a row exists only once someone has saved changes.
+model EmailTemplate {
+  key         String   @id @db.VarChar(80)
+  subject     String   @db.VarChar(200)
+  heading     String   @db.VarChar(200)
+  bodyHtml    String   @db.Text
+  buttonLabel String   @db.VarChar(60)
+  // Empty = the BOOKING_ADMIN_EMAIL environment fallback.
+  recipients  String[]
+  isActive    Boolean  @default(true)
+  // Bumped on every save; a save made from an older version is refused.
+  version     Int      @default(1)
+  updatedById String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("email_templates")
+}
+
+enum EmailOutboxStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+// Transactional outbox: rows are written in the same transaction as the business change, one per recipient,
+// and sent by the worker (modules/email-template/email-outbox.service.ts).
+model EmailOutbox {
+  id            String            @id @default(cuid())
+  templateKey   String            @db.VarChar(80)
+  recipient     String            @db.VarChar(254)
+  variables     Json
+  // The record the email is about, e.g. a booking id.
+  relatedId     String?
+  status        EmailOutboxStatus @default(PENDING)
+  attemptCount  Int               @default(0)
+  // When it may next be tried. Claiming a row moves this forward, so a crashed worker's rows come back by themselves.
+  nextAttemptAt DateTime          @default(now())
+  subject       String? // as sent
+  lastError     String?           @db.Text
+  sentAt        DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status, nextAttemptAt])
+  @@index([templateKey, createdAt])
+  @@index([relatedId])
+  @@map("email_outbox")
+}
