@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useEditor, EditorContent } from "@tiptap/react";
+import { useEditor, EditorContent, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Underline from "@tiptap/extension-underline";
 import Placeholder from "@tiptap/extension-placeholder";
@@ -33,9 +33,11 @@ interface RichTextEditorProps {
   disabled?: boolean;
   placeholder?: string;
   minHeight?: number;
+  /** Gives the parent the live editor, e.g. to insert text at the cursor. */
+  onEditorReady?: (editor: Editor) => void;
 }
 
-export function RichTextEditor({ value, onChange, disabled, placeholder, minHeight = 220 }: RichTextEditorProps) {
+export function RichTextEditor({ value, onChange, disabled, placeholder, minHeight = 220, onEditorReady }: RichTextEditorProps) {
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
@@ -78,6 +80,11 @@ export function RichTextEditor({ value, onChange, disabled, placeholder, minHeig
   });
 
   const { sourceMode, sourceValue, setSourceValue, toggle: toggleSourceMode } = useSourceMode(editor);
+
+  // An effect rather than onCreate: useEditor can replace the instance on a remount, and the parent needs the current one.
+  useEffect(() => {
+    if (editor && !editor.isDestroyed) onEditorReady?.(editor);
+  }, [editor, onEditorReady]);
 
   // Sync external value changes (e.g. defaultValues loading after an async fetch).
   // The `isDestroyed` guard matters: Tiptap's useEditor tears down and rebuilds the

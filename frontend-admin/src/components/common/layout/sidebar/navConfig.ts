@@ -21,6 +21,7 @@ import {
   Link2,
   History,
   Handshake,
+  MailCheck,
   type LucideIcon,
 } from "lucide-react";
 import { PATHS } from "@/constants/PATHS";
@@ -232,6 +233,13 @@ export const NAV_ITEMS: NavItem[] = [
     path: PATHS.GLOBAL_SETTINGS,
     icon: Settings,
     permission: "read:settings",
+    section: "system",
+  },
+  {
+    label: "Email Templates",
+    path: PATHS.EMAIL_TEMPLATES,
+    icon: MailCheck,
+    permission: "read:email_template",
     section: "system",
   },
   {

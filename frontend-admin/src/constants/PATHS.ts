@@ -81,6 +81,8 @@ export const PATHS = {
   PAGE_CONTENT_EDIT: (pageKey: string) => `/page-content/${pageKey}`,
 
   GLOBAL_SETTINGS: "/global-settings",
+  EMAIL_TEMPLATES: "/email-templates",
+  EMAIL_TEMPLATE_EDIT: (key: string) => `/email-templates/${key}`,
   REDIRECTS: "/redirects",
   ACTIVITY_LOG: "/activity-log",
 

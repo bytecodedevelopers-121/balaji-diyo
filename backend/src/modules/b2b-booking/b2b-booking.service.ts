@@ -20,6 +20,12 @@ import {
   type LockedPartner,
 } from "../b2b-finance/settlement-currency";
 import { sendMail } from "../../lib/mail";
+import { fallbackAdminRecipients } from "../../config/mail";
+import { adminPanelLink } from "../../config/admin-panel";
+import {
+  BOOKING_SUBMITTED_KEY,
+  type BookingSubmittedVariables,
+} from "../email-template/email-template.definitions";
 import {
   computeAvailability,
   type AllotmentSeats,
@@ -36,7 +42,8 @@ import {
   travellerIssues,
   requiredDocTypes,
   missingDocTypes,
-  type TravellerIssue,
+  hasIdentityDoc,
+  type TravellerFacts,
 } from "../b2b-traveller/traveller.rules";
 import { daysUntil, derivePaymentStatus } from "./booking.policy";
 import {
@@ -50,8 +57,8 @@ import {
   ResubmitBookingDtoType,
   UpdateBookingDtoType,
   ResolveAmendmentDtoType,
-  TravellerDto,
-  type TravellerDtoType,
+  SavedTravellerDto,
+  type SavedTravellerDtoType,
 } from "./dto";
 
 export type Actor =
@@ -67,15 +74,22 @@ interface LockedDeparturePair {
 const AmendmentPayload = z.object({
   paxCount: z.number().int().min(1).optional(),
   departureId: z.string().optional(),
-  travellers: z.array(TravellerDto).optional(),
+  travellers: z.array(SavedTravellerDto).optional(),
 });
 
 const DAY_MS = 86_400_000;
 
 const bookingRef = (n: number): string => `BA-${n}`;
+/** Custom requests have no number; staff search for them by this. */
+const customRef = (id: string): string => `CUSTOM-${id.slice(-6).toUpperCase()}`;
+
+const emailDate = (d: Date): string =>
+  d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+const emailMoney = (currency: string, amount: { toString(): string }): string =>
+  `${currency} ${Number(amount.toString()).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /** Exactly one lead traveller; defaults to the first. */
-const toTravellerRows = (list: TravellerDtoType[]): TravellerRow[] => {
+const toTravellerRows = (list: SavedTravellerDtoType[]): TravellerRow[] => {
   const leads = list.filter((t) => t.isLead);
   if (leads.length > 1)
     throw ApiError.badRequest("Only one traveller can be the lead");
@@ -200,6 +214,36 @@ const customView = <C extends { b2bPartner: { currency: string } | null }>(c: C)
   ...c,
   currency: c.b2bPartner?.currency ?? BASE_CATALOG_CURRENCY,
 });
+
+type TravellerDocs = Awaited<ReturnType<B2BFinanceRepository["findTravellerDocsRead"]>>;
+
+/** Per pilgrim: uploaded files, what is still missing for this trip, and problems worth flagging. */
+const travellersView = <T extends TravellerFacts & { id: string }>(
+  rows: T[],
+  docs: TravellerDocs,
+  endDate: Date,
+  title: string,
+) => {
+  const travellers = rows.map((t) => {
+    const mine = docs.filter((d) => d.travellerId === t.id);
+    const have = mine.map((d) => d.docType);
+    return {
+      ...t,
+      documents: mine,
+      requiredDocs: requiredDocTypes(t, title),
+      missingDocs: missingDocTypes(t, title, have),
+      /** The compulsory document isn't there, so the booking can't be approved. */
+      identityMissing: !hasIdentityDoc(t, title, have),
+      issues: travellerIssues(t, { endDate, packageTitle: title }),
+    };
+  });
+  const ready = travellers.filter(
+    (t) =>
+      t.missingDocs.length === 0 &&
+      !t.issues.some((i) => i.code === "DETAILS_MISSING"),
+  ).length;
+  return { travellers, ready };
+};
 
 export class B2BBookingService {
   constructor(
@@ -376,6 +420,38 @@ export class B2BBookingService {
     await tx.adjustBookedSeats(b.departureId, b.seatAllotmentId, -b.seatsTaken);
     await tx.setBookingSeats(bookingId, 0, null);
     return b.seatsTaken;
+  }
+
+  /** Queues the "awaiting approval" email to staff; it commits or rolls back with the submission itself. No traveller PII. */
+  private async notifyStaff(
+    tx: FinanceTx,
+    a: {
+      bookingId: string;
+      partnerId: string;
+      userId: string;
+      message?: string | null;
+    } & Pick<
+      BookingSubmittedVariables,
+      "submissionType" | "bookingRef" | "packageName" | "totalPrice"
+    > & { startDate: Date; travellers: number },
+  ): Promise<void> {
+    const variables: BookingSubmittedVariables = {
+      ...(await tx.findSubmitter(a.partnerId, a.userId)),
+      submissionType: a.submissionType,
+      bookingRef: a.bookingRef,
+      packageName: a.packageName,
+      startDate: emailDate(a.startDate),
+      travellerCount: String(a.travellers),
+      totalPrice: a.totalPrice,
+      agencyMessage: a.message || "—",
+      reviewUrl: adminPanelLink(`/b2b/bookings/${a.bookingId}`),
+    };
+    await tx.queueEmail({
+      templateKey: BOOKING_SUBMITTED_KEY,
+      variables,
+      relatedId: a.bookingId,
+      fallbackRecipients: fallbackAdminRecipients,
+    });
   }
 
   // ═════════════════════════════ payments ═════════════════════════════
@@ -611,6 +687,18 @@ export class B2BBookingService {
           netPayable: rate.netPayable.toString(),
         },
       );
+      await this.notifyStaff(tx, {
+        bookingId: booking.id,
+        partnerId,
+        userId,
+        submissionType: "New booking",
+        bookingRef: bookingRef(booking.bookingNumber),
+        packageName: reqPkg.title,
+        startDate: booking.startDate,
+        travellers: dto.paxCount,
+        totalPrice: emailMoney(rate.currency, rate.netPayable),
+        message: dto.specialRequirement,
+      });
       return booking.id;
     });
     return this.getPartnerBooking(partnerId, bookingId);
@@ -660,6 +748,18 @@ export class B2BBookingService {
           pax: dto.travellers.length,
         },
       );
+      await this.notifyStaff(tx, {
+        bookingId: custom.id,
+        partnerId,
+        userId,
+        submissionType: "Custom request",
+        bookingRef: customRef(custom.id),
+        packageName: inputs.pkg.title,
+        startDate: dto.startDate,
+        travellers: dto.travellers.length,
+        totalPrice: "To be quoted",
+        message: dto.specialRequirement,
+      });
       return custom.id;
     });
     return this.getPartnerBooking(partnerId, id);
@@ -695,6 +795,7 @@ export class B2BBookingService {
         throw new ApiError(409, "Booking is not awaiting approval");
       assertDepartureRuns(dep, now);
       assertSettlesIn(partner, booking.currency, "This booking");
+      await this.assertIdentityDocs(tx, booking);
       const pax = booking.numberOfTraveller;
       const net = new Dec((booking.netPayable ?? ZERO).toString());
 
@@ -718,6 +819,7 @@ export class B2BBookingService {
         b2bStatus: "CONFIRMED",
         paymentOptions: B2B_PAY_TYPE,
         b2bStatusReason: dto.note ?? null,
+        confirmedAt: now,
       });
       // An approved on-request booking is both "approved" (ops decision) and "confirmed" (final state).
       await this.audit(
@@ -757,6 +859,7 @@ export class B2BBookingService {
         throw new ApiError(409, "Custom booking is not awaiting approval");
       if (custom.startDate.getTime() < startOfTodayUtc())
         throw new ApiError(409, "The requested start date has passed");
+      await this.assertIdentityDocs(tx, custom);
       await tx.updateCustomBooking(id, {
         b2bStatus: "CONFIRMED",
         netPayable: net,
@@ -775,6 +878,27 @@ export class B2BBookingService {
         },
       );
     });
+  }
+
+  /** No booking is approved until every traveller's passport (or accepted ID) is on file. */
+  private async assertIdentityDocs(
+    tx: FinanceTx,
+    b: {
+      id: string;
+      package: { title: string } | null;
+      travellers: { id: string; fullName: string; nationality: string }[];
+    },
+  ): Promise<void> {
+    const docs = await tx.findTravellerDocTypes(b.id);
+    const title = b.package?.title ?? "";
+    const missing = b.travellers.filter(
+      (t) => !hasIdentityDoc(t, title, docs.filter((d) => d.travellerId === t.id).map((d) => d.docType)),
+    );
+    if (missing.length > 0)
+      throw new ApiError(
+        409,
+        `Passport photo page missing for ${missing.map((t) => t.fullName).join(", ")}. The agency must upload it before this can be approved.`,
+      );
   }
 
   /** Staff ask the agency to fix something before they will approve. The note is shown to the agency; seats stay as they are. */
@@ -897,6 +1021,18 @@ export class B2BBookingService {
           message: dto.message ?? null,
         },
       );
+      await this.notifyStaff(tx, {
+        bookingId: id,
+        partnerId,
+        userId,
+        submissionType: "Resubmitted booking",
+        bookingRef: bookingRef(b.bookingNumber),
+        packageName: b.package?.title ?? "—",
+        startDate: b.startDate,
+        travellers: b.numberOfTraveller,
+        totalPrice: emailMoney(b.currency ?? BASE_CATALOG_CURRENCY, b.netPayable ?? b.totalPrice),
+        message: dto.message,
+      });
     });
     return this.getPartnerBooking(partnerId, id);
   }
@@ -918,6 +1054,7 @@ export class B2BBookingService {
         const rejected = await tx.updateBooking(id, {
           b2bStatus: "CANCELLED",
           b2bStatusReason: dto.reason,
+          cancelledAt: new Date(),
         });
         await this.audit(
           tx,
@@ -1011,6 +1148,7 @@ export class B2BBookingService {
       await tx.updateBooking(id, {
         b2bStatus: "CANCELLED",
         b2bStatusReason: reason,
+        cancelledAt: now,
       });
       await this.audit(
         tx,
@@ -1430,31 +1568,7 @@ export class B2BBookingService {
       this.repository.findProofsForBookingRead(b.id),
       this.repository.findTravellerDocsRead(b.id),
     ]);
-    const title = b.package?.title ?? "";
-    // Per pilgrim: uploaded files, what is still missing for this trip, and problems worth flagging.
-    const travellers = b.travellers.map((t) => {
-      const mine = docs.filter((d) => d.travellerId === t.id);
-      const issues: TravellerIssue[] = travellerIssues(t, {
-        endDate: b.endDate,
-        packageTitle: title,
-      });
-      return {
-        ...t,
-        documents: mine,
-        requiredDocs: requiredDocTypes(t, title),
-        missingDocs: missingDocTypes(
-          t,
-          title,
-          mine.map((d) => d.docType),
-        ),
-        issues,
-      };
-    });
-    const ready = travellers.filter(
-      (t) =>
-        t.missingDocs.length === 0 &&
-        !t.issues.some((i) => i.code === "DETAILS_MISSING"),
-    ).length;
+    const { travellers, ready } = travellersView(b.travellers, docs, b.endDate, b.package?.title ?? "");
     return {
       kind: "BOOKING" as const,
       ...b,
@@ -1467,6 +1581,21 @@ export class B2BBookingService {
     };
   }
 
+  private async customDetail<
+    T extends {
+      id: string;
+      startDate: Date;
+      endDate: Date | null;
+      package: { title: string } | null;
+      b2bPartner: { currency: string } | null;
+      travellers: (TravellerFacts & { id: string })[];
+    },
+  >(c: T) {
+    const docs = await this.repository.findTravellerDocsRead(c.id);
+    const { travellers, ready } = travellersView(c.travellers, docs, c.endDate ?? c.startDate, c.package?.title ?? "");
+    return { ...customView(c), travellers, docsReady: { ready, total: travellers.length } };
+  }
+
   async getPartnerBooking(partnerId: string, id: string, owner?: string) {
     const b = await this.repository.findBooking(id);
     if (b && b.channel === "B2B" && b.b2bPartnerId === partnerId) {
@@ -1476,7 +1605,7 @@ export class B2BBookingService {
     const c = await this.repository.findCustomBooking(id);
     if (c && c.channel === "B2B" && c.b2bPartnerId === partnerId) {
       this.assertVisible(c, owner);
-      return customView(c);
+      return this.customDetail(c);
     }
     throw new ApiError(404, "Booking not found"); // another tenant's id is indistinguishable from a missing one
   }
@@ -1485,7 +1614,7 @@ export class B2BBookingService {
     const b = await this.repository.findBooking(id);
     if (b && b.channel === "B2B") return this.bookingView(b);
     const c = await this.repository.findCustomBooking(id);
-    if (c && c.channel === "B2B") return customView(c);
+    if (c && c.channel === "B2B") return this.customDetail(c);
     throw new ApiError(404, "Booking not found");
   }
 

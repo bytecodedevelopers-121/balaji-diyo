@@ -70,6 +70,8 @@ const PaymentsPage = lazy(() => import("@/pages/content/payments/PaymentsPage"))
 const PageContentPage = lazy(() => import("@/pages/content/page-content/PageContentPage"));
 const PageGroupPage = lazy(() => import("@/pages/content/page-content/PageGroupPage"));
 const PageSectionsPage = lazy(() => import("@/pages/content/page-content/PageSectionsPage"));
+const EmailTemplatesPage = lazy(() => import("@/pages/content/email-templates/EmailTemplatesPage"));
+const EmailTemplateEditPage = lazy(() => import("@/pages/content/email-templates/EmailTemplateEditPage"));
 const GlobalSettingsPage = lazy(() => import("@/pages/content/global-settings/GlobalSettingsPage"));
 const RedirectsPage = lazy(() => import("@/pages/content/redirects/RedirectsPage"));
 const B2BPartnersPage = lazy(() => import("@/pages/admin/b2b/B2BPartnersPage"));
@@ -307,6 +309,13 @@ export const router = createBrowserRouter([
               {
                 element: <PermissionRoute permission="read:settings" />,
                 children: [{ path: "global-settings", element: withSuspense(<GlobalSettingsPage />) }],
+              },
+              {
+                element: <PermissionRoute permission="read:email_template" />,
+                children: [
+                  { path: "email-templates", element: withSuspense(<EmailTemplatesPage />) },
+                  { path: "email-templates/:key", element: withSuspense(<EmailTemplateEditPage />) },
+                ],
               },
               {
                 element: <PermissionRoute permission="read:redirect" />,

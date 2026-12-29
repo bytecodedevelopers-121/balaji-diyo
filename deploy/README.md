@@ -64,7 +64,8 @@ fill in real production values). **Never commit any of these.**
   (comma-separated, no spaces — see `backend/src/config/cors.ts`; without
   this, the browser gets CORS errors calling the API). For the partner portal also set
   `PUBLIC_SITE_URL` and `B2B_PORTAL_URL` to `https://boundlessadventure.com` (used in the password
-  links emailed to agencies) and `B2B_PAYMENT_INSTRUCTIONS` (bank details shown on the payment form).
+  links emailed to agencies), `ADMIN_PANEL_URL` to
+  `https://admin.boundlessadventure.com` (used in the "Review booking" link emailed to staff) and `B2B_PAYMENT_INSTRUCTIONS` (bank details shown on the payment form).
 - `frontend/.env.production` — `NEXT_PUBLIC_SITE_URL=https://boundlessadventure.com`,
   `NEXT_PUBLIC_API_URL=https://api.boundlessadventure.com/api`,
   `API_URL=https://api.boundlessadventure.com/api`,

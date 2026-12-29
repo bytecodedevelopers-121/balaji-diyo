@@ -5,7 +5,7 @@ import { buildAuditEntry } from '../b2b-common/b2b-audit';
 import { KycStorage } from '../b2b-common/b2b-kyc-storage';
 import { B2BFinanceRepository } from '../b2b-finance/b2b-finance.repository';
 import { B2BTravellerRepository } from './b2b-traveller.repository';
-import { maskId, travellerIssues } from './traveller.rules';
+import { hasIdentityDoc, maskId, travellerIssues } from './traveller.rules';
 import type { ClientsQueryDtoType, UpdateTravellerDtoType, UploadDocumentDtoType } from './dto';
 
 /** Anything still open can be completed; a finished or cancelled booking is read-only. */
@@ -15,11 +15,24 @@ const MAX_DOCS_PER_TRAVELLER = 12;
 export class B2BTravellerService {
   constructor(private repository: B2BTravellerRepository, private finance: B2BFinanceRepository, private storage: KycStorage) {}
 
+  /** The booking or custom request a document belongs to. */
+  private async documentBooking(partnerId: string | null, id: string, owner?: string) {
+    const b = await this.repository.findBooking(id, partnerId, owner);
+    if (b) return { ...b, custom: false };
+    const c = await this.repository.findCustomBooking(id, partnerId, owner);
+    if (!c) throw new ApiError(404, 'Booking not found');
+    return { ...c, custom: true };
+  }
+
+  private assertOpen(b: { b2bStatus: string | null; startDate: Date }): void {
+    if (!EDITABLE.has(b.b2bStatus ?? '')) throw new ApiError(409, 'This booking is closed; pilgrim details can no longer be changed');
+    if (b.startDate.getTime() < Date.now() - 86_400_000) throw new ApiError(409, 'The departure date has passed');
+  }
+
   private async editableBooking(partnerId: string, bookingId: string, owner?: string) {
     const b = await this.repository.findBooking(bookingId, partnerId, owner);
     if (!b) throw new ApiError(404, 'Booking not found');
-    if (!EDITABLE.has(b.b2bStatus ?? '')) throw new ApiError(409, 'This booking is closed; pilgrim details can no longer be changed');
-    if (b.startDate.getTime() < Date.now() - 86_400_000) throw new ApiError(409, 'The departure date has passed');
+    this.assertOpen(b);
     return b;
   }
 
@@ -63,8 +76,9 @@ export class B2BTravellerService {
 
   async uploadDocument(partnerId: string, userId: string, bookingId: string, travellerId: string, { docType, name }: UploadDocumentDtoType, file: Express.Multer.File | undefined, owner?: string) {
     if (!file) throw new ApiError(400, 'Attach a file');
-    await this.editableBooking(partnerId, bookingId, owner);
-    const t = await this.repository.findTraveller(bookingId, travellerId);
+    const b = await this.documentBooking(partnerId, bookingId, owner);
+    this.assertOpen(b);
+    const t = b.custom ? await this.repository.findCustomTraveller(bookingId, travellerId) : await this.repository.findTraveller(bookingId, travellerId);
     if (!t) throw new ApiError(404, 'Traveller not found');
     if ((await this.repository.countDocuments(travellerId)) >= MAX_DOCS_PER_TRAVELLER) throw new ApiError(409, `A traveller can have at most ${MAX_DOCS_PER_TRAVELLER} documents`);
 
@@ -72,7 +86,7 @@ export class B2BTravellerService {
     try {
       // One current file per type (except OTHER): uploading again replaces the old one.
       const old = docType === 'OTHER' ? [] : await this.repository.findDocumentsOfType(travellerId, docType);
-      const doc = await this.repository.createDocument({ travellerId, bookingId, partnerId, docType, name, fileUrl: stored.fileUrl, fileName: stored.fileName, uploadedById: userId });
+      const doc = await this.repository.createDocument({ ...(b.custom ? { customTravellerId: travellerId } : { travellerId }), bookingId, partnerId, docType, name, fileUrl: stored.fileUrl, fileName: stored.fileName, uploadedById: userId });
       if (old.length > 0) {
         await this.repository.deleteDocuments(old.map((o) => o.id));
         await this.storage.removeQuietly(old.map((o) => o.fileUrl));
@@ -81,7 +95,7 @@ export class B2BTravellerService {
         actorType: 'user', actorId: userId, action: 'traveller.document_uploaded', title: 'Pilgrim document uploaded', category: 'b2b_booking', categoryId: bookingId,
         data: { partnerId, travellerId, docType, documentId: doc.id },
       }));
-      return doc;
+      return { ...doc, travellerId };
     } catch (e) {
       await this.storage.removeQuietly([stored.fileUrl]);
       throw e;
@@ -89,9 +103,17 @@ export class B2BTravellerService {
   }
 
   async deleteDocument(partnerId: string, userId: string, bookingId: string, travellerId: string, docId: string, owner?: string): Promise<void> {
-    await this.editableBooking(partnerId, bookingId, owner);
+    const b = await this.documentBooking(partnerId, bookingId, owner);
+    this.assertOpen(b);
     const doc = await this.repository.findDocument(docId, travellerId, bookingId);
     if (!doc || doc.partnerId !== partnerId) throw new ApiError(404, 'Document not found');
+    // The compulsory document can be replaced (upload the same type again) but not taken away.
+    const t = b.custom ? await this.repository.findCustomTraveller(bookingId, travellerId) : await this.repository.findTraveller(bookingId, travellerId);
+    const all = await this.repository.documentTypes(travellerId);
+    const title = b.package?.title ?? '';
+    if (t && hasIdentityDoc(t, title, all.map((d) => d.docType)) && !hasIdentityDoc(t, title, all.filter((d) => d.id !== docId).map((d) => d.docType))) {
+      throw new ApiError(409, 'This document is required. Upload a new one to replace it.');
+    }
     await this.repository.deleteDocuments([doc.id]);
     await this.storage.removeQuietly([doc.fileUrl]);
     await this.finance.writeAudit(buildAuditEntry({
@@ -102,8 +124,7 @@ export class B2BTravellerService {
 
   /** `partnerId` null = staff, who may open any agency's document. */
   async getDocumentFile(partnerId: string | null, bookingId: string, travellerId: string, docId: string, owner?: string) {
-    const b = await this.repository.findBooking(bookingId, partnerId, owner);
-    if (!b) throw new ApiError(404, 'Booking not found');
+    await this.documentBooking(partnerId, bookingId, owner);
     const doc = await this.repository.findDocument(docId, travellerId, bookingId);
     if (!doc) throw new ApiError(404, 'Document not found');
     return { absolutePath: this.storage.resolve(doc.fileUrl), fileName: doc.fileName };

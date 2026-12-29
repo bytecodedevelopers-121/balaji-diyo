@@ -150,7 +150,7 @@ export class B2BReportService {
     const bookings = deps.length ? await this.repository.bookingsForDepartures(deps.map((x) => x.id)) : [];
     const docs = bookings.length ? await this.repository.documentTypesByTraveller(bookings.map((b) => b.id)) : [];
     const have = new Map<string, string[]>();
-    for (const x of docs) have.set(x.travellerId, [...(have.get(x.travellerId) ?? []), x.docType]);
+    for (const x of docs) if (x.travellerId) have.set(x.travellerId, [...(have.get(x.travellerId) ?? []), x.docType]);
 
     return deps.map((dep) => {
       const mine = bookings.filter((b) => b.departureId === dep.id);

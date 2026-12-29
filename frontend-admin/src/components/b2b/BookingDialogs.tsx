@@ -47,6 +47,7 @@ function ApproveDialog({ booking, onClose }: DialogProps) {
   const [net, setNet] = useState("");
   const [note, setNote] = useState("");
   const [netError, setNetError] = useState<string>();
+  const noPassport = booking.travellers.filter((t) => t.identityMissing).map((t) => t.fullName);
   const submit = () => {
     const amount = parseAmount(net);
     if (custom && !amount) return setNetError(`Enter the agreed price in ${currency}, above zero and with at most 2 decimals.`);
@@ -54,7 +55,8 @@ function ApproveDialog({ booking, onClose }: DialogProps) {
     approve.mutate({ ...(note.trim() ? { note: note.trim() } : {}), ...(custom && amount ? { netPayable: amount } : {}) }, { onSuccess: onClose });
   };
   return (
-    <Shell title="Approve" booking={booking} error={errorOf(approve)} onClose={onClose} busy={approve.isPending} footer={<AdminButton onClick={submit} isLoading={approve.isPending}>Approve booking</AdminButton>}>
+    <Shell title="Approve" booking={booking} error={errorOf(approve)} onClose={onClose} busy={approve.isPending} footer={<AdminButton onClick={submit} disabled={noPassport.length > 0} isLoading={approve.isPending}>Approve booking</AdminButton>}>
+      {noPassport.length > 0 && <Alert variant="warning" title="Passport missing" message={`The agency must upload the passport for ${noPassport.join(", ")} before this can be approved.`} />}
       <Alert variant="info" message={custom
         ? "The agency sees the agreed price on the request once you approve it."
         : `The seats are taken now, and ${formatMoney(booking.netPayable ?? 0, currency)} becomes due on the booking.`} />

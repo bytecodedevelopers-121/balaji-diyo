@@ -1267,6 +1267,9 @@ model Booking {
   seatsTaken       Int                   @default(0)
   seatAllotmentId  String?
   b2bStatusReason  String?               @db.Text
+  // When staff approved it (its price became due) and when it was cancelled or rejected: the dates on the account statement.
+  confirmedAt      DateTime?
+  cancelledAt      DateTime?
   amendments       B2BBookingAmendment[]
 
   invoice    Invoice?
@@ -1323,21 +1326,25 @@ enum B2BTravellerDocType {
 
 // A file uploaded for one pilgrim of a B2B booking. Private storage; the key is never exposed.
 model B2BTravellerDocument {
-  id           String              @id @default(cuid())
-  travellerId  String
-  traveller    Traveller           @relation(fields: [travellerId], references: [id], onDelete: Cascade)
-  bookingId    String
-  partnerId    String
-  docType      B2BTravellerDocType
-  name         String?             @db.VarChar(100) // what the agency called it; set for OTHER
-  fileUrl      String
-  fileName     String
-  uploadedById String?
+  id                String              @id @default(cuid())
+  // Exactly one of the two travellers is set (check constraint); bookingId is that traveller's booking or custom booking.
+  travellerId       String?
+  traveller         Traveller?          @relation(fields: [travellerId], references: [id], onDelete: Cascade)
+  customTravellerId String?
+  customTraveller   CustomTraveller?    @relation(fields: [customTravellerId], references: [id], onDelete: Cascade)
+  bookingId         String
+  partnerId         String
+  docType           B2BTravellerDocType
+  name              String?             @db.VarChar(100) // what the agency called it; set for OTHER
+  fileUrl           String
+  fileName          String
+  uploadedById      String?
 
   createdAt DateTime @default(now())
 
   @@index([bookingId])
   @@index([travellerId, docType])
+  @@index([customTravellerId, docType])
   @@map("b2b_traveller_documents")
 }
 
@@ -1397,6 +1404,8 @@ model CustomTraveller {
   idType           String?       @db.VarChar(20)
   emergencyContact String?       @db.VarChar(200)
   dietary          String?       @db.VarChar(60)
+
+  documents B2BTravellerDocument[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1953,4 +1962,58 @@ model B2BClientState {
   @@unique([partnerId, clientKey])
   @@index([partnerId, status])
   @@map("b2b_client_states")
+}
+
+// ==================== EDITABLE EMAILS ====================
+// Staff-edited wording and recipients of a system email. The defaults live in code
+// (modules/email-template/email-template.definitions.ts); a row exists only once someone has saved changes.
+model EmailTemplate {
+  key         String   @id @db.VarChar(80)
+  subject     String   @db.VarChar(200)
+  heading     String   @db.VarChar(200)
+  bodyHtml    String   @db.Text
+  buttonLabel String   @db.VarChar(60)
+  // Empty = the BOOKING_ADMIN_EMAIL environment fallback.
+  recipients  String[]
+  isActive    Boolean  @default(true)
+  // Bumped on every save; a save made from an older version is refused.
+  version     Int      @default(1)
+  updatedById String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("email_templates")
+}
+
+enum EmailOutboxStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+// Transactional outbox: rows are written in the same transaction as the business change, one per recipient,
+// and sent by the worker (modules/email-template/email-outbox.service.ts).
+model EmailOutbox {
+  id            String            @id @default(cuid())
+  templateKey   String            @db.VarChar(80)
+  recipient     String            @db.VarChar(254)
+  variables     Json
+  // The record the email is about, e.g. a booking id.
+  relatedId     String?
+  status        EmailOutboxStatus @default(PENDING)
+  attemptCount  Int               @default(0)
+  // When it may next be tried. Claiming a row moves this forward, so a crashed worker's rows come back by themselves.
+  nextAttemptAt DateTime          @default(now())
+  subject       String? // as sent
+  lastError     String?           @db.Text
+  sentAt        DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status, nextAttemptAt])
+  @@index([templateKey, createdAt])
+  @@index([relatedId])
+  @@map("email_outbox")
 }

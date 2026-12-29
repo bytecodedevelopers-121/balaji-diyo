@@ -8,11 +8,13 @@ import { cn } from "@/lib/utils";
 import { portal, useAction, useQuery } from "../lib/api";
 import { formatDate } from "../lib/format";
 import { Alert, Btn, Input, Textarea } from "./ui";
-import { useCanBook } from "./session";
+import { useCan, useCanBook } from "./session";
 import { FlowHeader, FlowLayout, FlowSection, PaxStepper, SummaryCard, SummaryRow, SummaryRows, tripEndDate } from "./BookingFlow";
 import { TravellerFields, cleanTravellers, resizeTravellers, travellerErrors, validateTravellers } from "./TravellerFields";
+import { uploadDraftDocuments } from "./TravellerDocuments";
 import type { AnyB2BBooking, CatalogPackageDetail, TravellerInput } from "../types";
 
+const RULES = { requireGender: true, requireDocuments: true };
 const STEPS = ["Trip details", "Client details", "Submitted"];
 const MAX_PAX = 500;
 
@@ -137,20 +139,23 @@ export function CustomBookingClients() {
   const [travellers, setTravellers] = useState<TravellerInput[]>([]);
   const [tried, setTried] = useState(false);
   const submit = useAction((body: Record<string, unknown>) => portal.send<AnyB2BBooking>("POST", "bookings/on-request", body));
+  const canDocuments = useCan("create:portal_traveller"); // same permission the upload endpoint requires
+  const [uploading, setUploading] = useState(false);
+  const busy = submit.pending || uploading;
   const pax = draft?.pax ?? 0;
   const rows = useMemo(() => resizeTravellers(travellers, pax), [travellers, pax]);
-  const errors = useMemo(() => travellerErrors(rows, { requireGender: true }), [rows]);
+  const errors = useMemo(() => travellerErrors(rows, RULES), [rows]);
 
   if (loading) return <PageSkeleton />;
   if (!draft) return <Empty>Your custom booking draft has expired. Start again from a package and choose <span className="font-medium">Request custom dates</span>.</Empty>;
 
   const completeCount = errors.filter((e) => Object.keys(e).length === 0).length;
-  const problem = tried ? validateTravellers(rows, { requireGender: true }) : null;
+  const problem = tried ? validateTravellers(rows, RULES) : null;
   const editHref = `/b2b/custom-booking?packageId=${draft.packageId}`;
 
   const send = async () => {
     setTried(true);
-    if (validateTravellers(rows, { requireGender: true })) {
+    if (validateTravellers(rows, RULES)) {
       document.querySelector("[aria-invalid='true']")?.scrollIntoView({ behavior: "smooth", block: "center" });
       return;
     }
@@ -159,7 +164,12 @@ export function CustomBookingClients() {
       ...(draft.specialRequirement.trim() ? { specialRequirement: draft.specialRequirement.trim() } : {}),
       travellers: cleanTravellers(rows),
     });
-    if (r) { sessionStorage.removeItem(KEY); router.push(`/b2b/bookings/${r.id}`); }
+    if (!r) return;
+    // A failed upload shows as a missing passport on the request page, where it can be added again.
+    setUploading(true);
+    await uploadDraftDocuments(r.id, rows, r.travellers);
+    sessionStorage.removeItem(KEY);
+    router.push(`/b2b/bookings/${r.id}`);
   };
 
   return (
@@ -174,7 +184,7 @@ export function CustomBookingClients() {
             footer={
               <>
                 {problem && <p role="alert" className="flex items-start gap-2 text-xs text-red-700"><AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />{problem}</p>}
-                <Btn className="w-full py-2.5" onClick={send} loading={submit.pending}>Submit custom request</Btn>
+                <Btn className="w-full py-2.5" onClick={send} loading={busy} disabled={!canDocuments}>Submit custom request</Btn>
                 <p className="text-center text-xs text-neutral-500">Nothing is charged until our team approves the request.</p>
               </>
             }
@@ -198,10 +208,11 @@ export function CustomBookingClients() {
       >
         <FlowSection
           title="Clients"
-          description="Name, email, nationality, country code and gender are required. Passport and ID can be added later."
+          description="Name, email, gender, nationality, country code, mobile, passport / ID number and a passport document are required."
           action={<span className={cn("rounded-full px-2.5 py-1 text-xs font-medium tabular-nums", completeCount === draft.pax ? "bg-green-100 text-green-800" : "bg-neutral-100 text-neutral-600")}>{completeCount} / {draft.pax} complete</span>}
         >
-          <TravellerFields travellers={rows} onChange={setTravellers} disabled={submit.pending} errors={tried ? errors : undefined} requireGender />
+          {!canDocuments && <div className="mb-4"><Alert variant="warning" title="You can't submit this booking">Every traveller&apos;s passport must be uploaded, and your role can&apos;t upload documents. Ask your agency admin for traveller access.</Alert></div>}
+          <TravellerFields travellers={rows} onChange={setTravellers} disabled={busy} errors={tried ? errors : undefined} requireGender withDocuments />
         </FlowSection>
       </FlowLayout>
     </>

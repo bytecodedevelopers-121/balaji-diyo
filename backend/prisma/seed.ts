@@ -145,6 +145,10 @@ const permissionsData = [
   { action: "update", subject: "settings", name: "update:settings" },
   { action: "delete", subject: "settings", name: "delete:settings" },
 
+  // Editable system emails and their delivery log
+  { action: "read", subject: "email_template", name: "read:email_template" },
+  { action: "update", subject: "email_template", name: "update:email_template" },
+
   // Redirect
   { action: "create", subject: "redirect", name: "create:redirect" },
   { action: "read", subject: "redirect", name: "read:redirect" },

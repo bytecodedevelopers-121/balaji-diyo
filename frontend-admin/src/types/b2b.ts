@@ -149,6 +149,8 @@ export interface BookingTraveller {
   documents?: TravellerDocument[];
   requiredDocs?: TravellerDocType[];
   missingDocs?: TravellerDocType[];
+  /** The compulsory passport (or accepted ID) is not on file, so the booking can't be approved. */
+  identityMissing?: boolean;
   issues?: { code: string; severity: "blocker" | "warning"; message: string }[];
 }
 
@@ -280,12 +282,37 @@ export type OnRequestInput =
 
 // ── Phase 4: settlements, developer portal ────────────────────────────
 
-export interface SettlementSummary {
+export type StatementEntryType = "BOOKING" | "PRICE_CHANGE" | "PAYMENT" | "CANCELLED" | "CREDIT_HELD" | "ADJUSTMENT";
+
+export interface StatementEntry {
+  id: string; date: string; type: StatementEntryType; bookingId: string; bookingRef: string; receiptNo: string | null;
+  details: string; charge: string; credit: string; balance: string;
+}
+
+/** opening + charged + adjustments - received = closing. */
+export interface StatementAccount {
+  currency: string; opening: string; charged: string; adjustments: string; received: string; closing: string;
+  /** Overpaid on live bookings, and kept on cancelled ones, at the end of the period. */
+  creditHeld: string; retained: string;
+  entries: StatementEntry[];
+}
+
+export interface StatementReceipt {
+  id: string; bookingId: string; bookingRef: string; receiptNo: string | null; method: PaymentMethod; referenceNo: string;
+  amount: string; receivedAmount: string | null; currency: string; transferredAt: string | null; createdAt: string;
+  status: ProofStatus; reviewedAt: string | null; reviewNote: string | null;
+  reviewedBy: string | null;
+}
+
+export interface AccountStatement {
+  partner: { id: string; partnerCode: string; legalName: string };
   period: { from: string; to: string };
+  generatedAt: string;
   currency: string;
-  bookings: { byStatus: Record<string, { count: number; netPayable: string }>; totals: { count: number; netPayable: string } };
-  /** Verified payments received in the period, one row per currency. */
-  payments: CurrencyDue[];
+  /** One per currency, the settlement currency first. */
+  accounts: StatementAccount[];
+  /** Transfer receipts sent or decided in the period, whatever their outcome. */
+  receipts: StatementReceipt[];
   /** Owed right now, whatever the period. */
   due: DueSplit;
 }

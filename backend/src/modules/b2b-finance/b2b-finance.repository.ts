@@ -2,6 +2,7 @@ import { Prisma, PrismaClient } from '@prisma/client';
 import { InventoryTx } from '../b2b-inventory/b2b-inventory.repository';
 import { Dec } from '../b2b-common/b2b-money';
 import type { LockedPartner } from './settlement-currency';
+import { enqueueEmail } from '../email-template/email-outbox.repository';
 
 interface RawPartnerRow {
   id: string;
@@ -70,6 +71,12 @@ export class FinanceTx extends InventoryTx {
   /** Storage keys of every pilgrim document on a booking (to delete the files when travellers are replaced). */
   async findTravellerDocKeys(bookingId: string): Promise<string[]> {
     return (await this.tx.b2BTravellerDocument.findMany({ where: { bookingId }, select: { fileUrl: true } })).map((d) => d.fileUrl);
+  }
+
+  /** Owner and type of every document on a booking or custom request. */
+  async findTravellerDocTypes(bookingId: string) {
+    const docs = await this.tx.b2BTravellerDocument.findMany({ where: { bookingId }, select: { travellerId: true, customTravellerId: true, docType: true } });
+    return docs.map((d) => ({ travellerId: d.travellerId ?? d.customTravellerId, docType: d.docType }));
   }
 
   findPendingProofCount(bookingId: string) {
@@ -162,6 +169,21 @@ export class FinanceTx extends InventoryTx {
     return this.tx.b2BBookingAmendment.update({ where: { id }, data });
   }
 
+  // ── staff emails ────────────────────────────────────────────────────────
+  queueEmail(input: Parameters<typeof enqueueEmail>[1]) {
+    return enqueueEmail(this.tx, input);
+  }
+
+  /** Names for the "booking submitted" email. */
+  async findSubmitter(partnerId: string, userId: string): Promise<{ agencyName: string; submittedBy: string }> {
+    const [agency, user] = await Promise.all([
+      this.tx.b2BPartner.findUnique({ where: { id: partnerId }, select: { legalName: true } }),
+      this.tx.user.findUnique({ where: { id: userId }, select: { firstName: true, lastName: true, email: true } }),
+    ]);
+    const name = [user?.firstName, user?.lastName].filter(Boolean).join(' ');
+    return { agencyName: agency?.legalName ?? '—', submittedBy: name || user?.email || '—' };
+  }
+
   /** Active, non-deleted users who should hear about finance events for this partner. */
   async findFinanceRecipients(partnerId: string): Promise<string[]> {
     const users = await this.tx.user.findMany({
@@ -250,8 +272,10 @@ export class B2BFinanceRepository {
     return { items, total };
   }
 
-  findTravellerDocsRead(bookingId: string) {
-    return this.prisma.b2BTravellerDocument.findMany({ where: { bookingId }, orderBy: { createdAt: 'asc' }, select: { id: true, travellerId: true, docType: true, name: true, fileName: true, createdAt: true } });
+  /** Documents of a booking or a custom request; `travellerId` is the owner whichever kind it is. */
+  async findTravellerDocsRead(bookingId: string) {
+    const docs = await this.prisma.b2BTravellerDocument.findMany({ where: { bookingId }, orderBy: { createdAt: 'asc' }, select: { id: true, travellerId: true, customTravellerId: true, docType: true, name: true, fileName: true, createdAt: true } });
+    return docs.map(({ customTravellerId, ...d }) => ({ ...d, travellerId: d.travellerId ?? customTravellerId }));
   }
 
   findBookingPaymentsRead(bookingId: string) {

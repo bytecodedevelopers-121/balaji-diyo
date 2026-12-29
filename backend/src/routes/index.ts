@@ -34,6 +34,7 @@ import customBookingRoutes from "../modules/custom-booking/custom-booking.routes
 import paymentRoutes from "../modules/payment/payment.routes";
 import globalCategoryRoutes from "../modules/global-category/global-category.routes";
 import globalSettingRoutes from "../modules/global-setting/global-setting.routes";
+import emailTemplateRoutes from "../modules/email-template/email-template.routes";
 import redirectManagerRoutes from "../modules/redirect-manager/redirect-manager.routes";
 import activityLogRoutes from "../modules/activity-log/activity-log.routes";
 import contactMessageRoutes from "../modules/contact-message/contact-message.routes";
@@ -92,6 +93,7 @@ router.use("/custom-bookings", customBookingRoutes);
 router.use("/payments", paymentRoutes);
 router.use("/global-categories", globalCategoryRoutes);
 router.use("/global-settings", globalSettingRoutes);
+router.use("/email-templates", emailTemplateRoutes);
 router.use("/redirects", redirectManagerRoutes);
 router.use("/activity-logs", activityLogRoutes);
 router.use("/contacts", contactMessageRoutes);

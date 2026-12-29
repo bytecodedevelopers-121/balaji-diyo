@@ -11,8 +11,9 @@ export const UpdateTravellerDto = z
     dateOfBirth: dateInput.nullable(),
     nationality: z.string().trim().min(2).max(80),
     countryCode: z.string().trim().min(1).max(10),
-    mobileNumber: text(30),
-    passportNo: text(40),
+    // Compulsory on every booking, so they can be corrected but not cleared.
+    mobileNumber: text(30).min(1, 'Mobile number is required'),
+    passportNo: text(40).min(1, 'Passport / ID number is required'),
     passportExpiry: dateInput.nullable(),
     idType: z.enum(['PASSPORT', 'AADHAAR', 'VOTER_ID', 'NATIONAL_ID']).nullable(),
     emergencyContact: text(200),
