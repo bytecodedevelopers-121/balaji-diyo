@@ -11,4 +11,7 @@ const docTypeList = z.preprocess(
 export const UploadKycDocumentDto = z.object({ docTypes: docTypeList });
 export type UploadKycDocumentDtoType = z.infer<typeof UploadKycDocumentDto>;
 
+/** Agency upload from the partner portal: one named file per request. */
+export const UploadMyKycDocumentDto = z.object({ docType: z.string().trim().min(1, 'Enter a document name').max(KYC_DOC_TYPE_MAX_LENGTH) });
+
 export const KycDocumentParamsDto = z.object({ docId: z.string().min(1).max(64) });

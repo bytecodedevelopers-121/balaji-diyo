@@ -8,6 +8,7 @@ export type B2BAuditAction =
   | 'partner.created_by_staff'
   | 'partner.password_reset_issued'
   | 'partner.kyc_uploaded_by_staff'
+  | 'partner.kyc_uploaded_by_agency'
   | 'partner.kyc_document_updated'
   | 'partner.kyc_document_verified'
   | 'partner.kyc_document_rejected'

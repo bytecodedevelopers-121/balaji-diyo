@@ -85,8 +85,8 @@ function Account({ a, from }: { a: StatementAccount; from: string }) {
         {e.receiptNo && <p className="mt-0.5 font-mono text-xs text-slate-500">{e.receiptNo}</p>}
       </>
     ) },
-    { key: "charge", label: "Charge", align: "right", render: (e) => side(e.charge) },
-    { key: "credit", label: "Credit", align: "right", render: (e) => side(e.credit) },
+    { key: "charge", label: "Due balance", align: "right", render: (e) => side(e.charge) },
+    { key: "credit", label: "Amount received", align: "right", render: (e) => side(e.credit) },
     { key: "balance", label: "Balance", align: "right", render: (e) => <span className="font-medium tabular-nums text-slate-900">{m(e.balance)}</span> },
   ];
   return (

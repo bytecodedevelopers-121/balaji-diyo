@@ -42,6 +42,7 @@ it("lists each entry with a running balance and held credit", async () => {
   const table = await screen.findByRole("table", { name: "Account activity NPR" });
   const rows = within(table).getAllByRole("row");
   expect(rows).toHaveLength(3);
+  expect(rows[0]).toHaveTextContent(/Due balance.*Amount received.*Balance/);
   expect(rows[2]).toHaveTextContent(/Payment received.*RCT-88.*400\.00.*1,100\.00/);
   expect(screen.getByText(/not deducted from other bookings/)).toBeInTheDocument();
 });
