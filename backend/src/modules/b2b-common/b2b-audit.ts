@@ -1,3 +1,4 @@
+import { currentClientIp } from '../../common/utils/request-context';
 import { Prisma } from '@prisma/client';
 
 export type B2BAuditAction =
@@ -85,5 +86,6 @@ export const buildAuditEntry = (a: AuditInput): Prisma.ActivityLogUncheckedCreat
   actionCategoryKey: a.category,
   actionCategoryId: a.categoryId,
   partnerId: agencyOf(a),
+  ipAddress: currentClientIp(),
   ...(a.data !== undefined ? { actionData: a.data } : {}),
 });

@@ -1,6 +1,7 @@
 import type { Request } from "express";
 import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import slowDown from "express-slow-down";
+import env from "./env";
 
 const rateLimitResponse = (message: string) => ({
   status: 429,
@@ -16,21 +17,35 @@ export const globalLimiter = rateLimit({
   message: rateLimitResponse("Too many requests, please try again later."),
 });
 
-/**
- * Sign-in: 20 failed attempts per account and address. Keyed on the email too because every partner-portal
- * sign-in reaches the API from the Next.js server's address, so an address-only limit would lock out all agencies.
- */
-export const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 20,
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+
+/** Sign-in: 10 failed attempts per account, from any address, then blocked until the window ends. */
+export const loginAccountLimiter = rateLimit({
+  windowMs: LOGIN_WINDOW_MS,
+  max: 10,
   standardHeaders: "draft-7",
   legacyHeaders: false,
   message: rateLimitResponse("Too many auth attempts, please try again later."),
   skipSuccessfulRequests: true,
   keyGenerator: (req: Request) => {
     const email: unknown = req.body?.email;
-    return `${ipKeyGenerator(req.ip ?? "")}|${typeof email === "string" ? email.trim().toLowerCase() : ""}`;
+    return typeof email === "string" ? email.trim().toLowerCase() : "";
   },
+});
+
+/**
+ * Sign-in: 50 failed attempts per address, against one password tried on many accounts. Off without
+ * PORTAL_PROXY_SECRET: every agency would then share the Next.js server's address and be locked out together.
+ */
+export const loginIpLimiter = rateLimit({
+  windowMs: LOGIN_WINDOW_MS,
+  max: 50,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: rateLimitResponse("Too many auth attempts, please try again later."),
+  skipSuccessfulRequests: true,
+  skip: () => !env.PORTAL_PROXY_SECRET,
+  keyGenerator: (req: Request) => ipKeyGenerator(req.ip ?? ""),
 });
 
 /** Progressive slow-down before the hard block kicks in */

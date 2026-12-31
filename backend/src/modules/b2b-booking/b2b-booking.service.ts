@@ -9,7 +9,7 @@ import {
   PaginationQueryDto,
 } from "../../common/dto/pagination.dto";
 import { buildAuditEntry, type B2BAuditAction } from "../b2b-common/b2b-audit";
-import { BASE_CATALOG_CURRENCY, Dec, ZERO, round2 } from "../b2b-common/b2b-money";
+import { BASE_CATALOG_CURRENCY, Dec, ZERO, displayMoney, round2 } from "../b2b-common/b2b-money";
 import {
   B2BFinanceRepository,
   DUE_STATUSES,
@@ -22,6 +22,7 @@ import {
 import { sendMail } from "../../lib/mail";
 import { fallbackAdminRecipients } from "../../config/mail";
 import { adminPanelLink } from "../../config/admin-panel";
+import { bookingAlert } from "../whatsapp/whatsapp.templates";
 import {
   BOOKING_SUBMITTED_KEY,
   type BookingSubmittedVariables,
@@ -85,8 +86,6 @@ const customRef = (id: string): string => `CUSTOM-${id.slice(-6).toUpperCase()}`
 
 const emailDate = (d: Date): string =>
   d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-const emailMoney = (currency: string, amount: { toString(): string }): string =>
-  `${currency} ${Number(amount.toString()).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /** Exactly one lead traveller; defaults to the first. */
 const toTravellerRows = (list: SavedTravellerDtoType[]): TravellerRow[] => {
@@ -422,7 +421,7 @@ export class B2BBookingService {
     return b.seatsTaken;
   }
 
-  /** Queues the "awaiting approval" email to staff; it commits or rolls back with the submission itself. No traveller PII. */
+  /** Queues the "awaiting approval" email and WhatsApp message to staff; they commit or roll back with the submission itself. No traveller PII. */
   private async notifyStaff(
     tx: FinanceTx,
     a: {
@@ -452,6 +451,7 @@ export class B2BBookingService {
       relatedId: a.bookingId,
       fallbackRecipients: fallbackAdminRecipients,
     });
+    await tx.queueWhatsAppAlert(bookingAlert({ ...variables, bookingId: a.bookingId }));
   }
 
   // ═════════════════════════════ payments ═════════════════════════════
@@ -696,7 +696,7 @@ export class B2BBookingService {
         packageName: reqPkg.title,
         startDate: booking.startDate,
         travellers: dto.paxCount,
-        totalPrice: emailMoney(rate.currency, rate.netPayable),
+        totalPrice: displayMoney(rate.currency, rate.netPayable),
         message: dto.specialRequirement,
       });
       return booking.id;
@@ -1030,7 +1030,7 @@ export class B2BBookingService {
         packageName: b.package?.title ?? "—",
         startDate: b.startDate,
         travellers: b.numberOfTraveller,
-        totalPrice: emailMoney(b.currency ?? BASE_CATALOG_CURRENCY, b.netPayable ?? b.totalPrice),
+        totalPrice: displayMoney(b.currency ?? BASE_CATALOG_CURRENCY, b.netPayable ?? b.totalPrice),
         message: dto.message,
       });
     });

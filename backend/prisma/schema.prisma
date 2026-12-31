@@ -63,8 +63,22 @@ model User {
   tempPasswordExpiresAt DateTime?
   passwordChangedAt     DateTime?
 
+  sessions UserSession[]
+
   @@index([b2bPartnerId])
   @@map("users")
+}
+
+// A signed-in session. Access and refresh tokens carry its id and stop working once the row is gone.
+model UserSession {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@map("user_sessions")
 }
 
 enum RoleScope {
@@ -2016,4 +2030,42 @@ model EmailOutbox {
   @@index([templateKey, createdAt])
   @@index([relatedId])
   @@map("email_outbox")
+}
+
+// ==================== WHATSAPP ALERTS ====================
+enum WhatsAppMessageStatus {
+  PENDING
+  SENT // accepted by Meta
+  DELIVERED
+  READ
+  FAILED
+}
+
+// Transactional outbox for WhatsApp, like EmailOutbox: one row per recipient, sent by
+// modules/whatsapp/whatsapp-outbox.service.ts and updated by Meta's delivery webhook.
+model WhatsAppMessage {
+  id                String                @id @default(cuid())
+  template          String                @db.VarChar(512)
+  language          String                @db.VarChar(20)
+  recipient         String                @db.VarChar(20)
+  bodyParams        String[]
+  buttonParam       String
+  // The record the message is about, e.g. a booking id.
+  relatedId         String?
+  status            WhatsAppMessageStatus @default(PENDING)
+  attemptCount      Int                   @default(0)
+  nextAttemptAt     DateTime              @default(now())
+  // Meta's id (wamid) for the accepted message.
+  providerMessageId String?               @unique
+  lastError         String?               @db.Text
+  sentAt            DateTime?
+  deliveredAt       DateTime?
+  readAt            DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status, nextAttemptAt])
+  @@index([relatedId])
+  @@map("whatsapp_messages")
 }

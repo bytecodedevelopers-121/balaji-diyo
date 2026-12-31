@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
 import type { SendMailParams } from '../src/lib/mail';
+import { sessionToken } from './session-token';
 
 const url = process.env.TEST_DATABASE_URL;
 const opts = { skip: url ? false : 'TEST_DATABASE_URL is not set' };
@@ -57,7 +58,6 @@ before(async () => {
   const { default: express } = await import('express');
   const { default: routes } = await import('../src/routes/index');
   const { errorHandler } = await import('../src/common/middleware/error.middleware');
-  const jwt = (await import('jsonwebtoken')).default;
 
   const category = await prisma.category.create({ data: { title: `Dest ${RUN}`, type: { create: { key: `type-${RUN}`, name: 'Destination' } } } as never });
   packageId = (await prisma.package.create({ data: { title: 'Kailash', price: 100, b2bNetPrice: 100, duration: 5, durationType: 'days', destinationId: category.id } as never })).id;
@@ -77,7 +77,7 @@ before(async () => {
     }
     const role = await prisma.role.create({ data: { name: `${name}-${RUN}`, permissions: { connect: links } } as never });
     const user = await prisma.user.create({ data: { email: `${name}-${RUN}@example.test`, password: 'x', firstName: 'Asha', lastName: name, roleId: role.id, isActive: true, b2bPartnerId } as never });
-    tokens[name] = jwt.sign({ userId: user.id, email: user.email }, 'test-only', { expiresIn: '10m' });
+    tokens[name] = await sessionToken(prisma, user);
   }
   const app = express();
   app.use(express.json());

@@ -28,6 +28,34 @@ export const refreshCookieOptions = () => cookieOptions(REFRESH_MAX_AGE);
 
 export const backendUrl = (path: string): string => `${getServerEnv().API_URL}${path}`;
 
+/**
+ * Tells the API who the visitor is; the secret is what makes it believe us. Vercel and our Nginx both overwrite
+ * X-Real-IP with the connecting address, whereas a visitor can put anything first in X-Forwarded-For.
+ */
+export function clientIpHeaders(request: Request): Record<string, string> {
+  const secret = getServerEnv().PORTAL_PROXY_SECRET;
+  const ip = request.headers.get("x-real-ip")?.trim();
+  return secret && ip ? { "X-Portal-Secret": secret, "X-Portal-Client-IP": ip } : {};
+}
+
+/** Ends the session on the API, so copies of its tokens stop working too. */
+export async function endBackendSession(tokens: { access?: string; refresh?: string }): Promise<void> {
+  if (!tokens.access && !tokens.refresh) return;
+  try {
+    const res = await fetch(backendUrl("/auth/logout"), {
+      method: "POST",
+      headers: {
+        ...(tokens.refresh ? { Cookie: `refreshToken=${tokens.refresh}` } : {}),
+        ...(tokens.access ? { Authorization: `Bearer ${tokens.access}` } : {}),
+      },
+      cache: "no-store",
+    });
+    if (!res.ok) console.error(`b2b: the API did not end the session (${res.status})`);
+  } catch (error) {
+    console.error("b2b: could not reach the API to end the session", error);
+  }
+}
+
 interface Envelope<T> { data?: T; message?: string }
 
 /** Exchanges the refresh token for a new access token; null if it is missing, expired or revoked. */

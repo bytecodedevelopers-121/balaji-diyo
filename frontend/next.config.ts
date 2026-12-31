@@ -30,7 +30,42 @@ function apiFileRemotePattern(): NonNullable<NextConfig["images"]>["remotePatter
   }
 }
 
+const apiOrigin = (() => {
+  try { return new URL(process.env.NEXT_PUBLIC_API_URL ?? "").origin; } catch { return ""; }
+})();
+
+// Report-only for now: the browser logs violations to the console and blocks nothing. Once the console stays clean
+// across the site, rename the header below to Content-Security-Policy to enforce it.
+const contentSecurityPolicy = [
+  "default-src 'self'",
+  // Next.js and Google Analytics use inline scripts; React's dev mode also needs eval.
+  `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "production" ? "" : " 'unsafe-eval'"} https://www.googletagmanager.com https://challenges.cloudflare.com https://*.tawk.to https://cdn.jsdelivr.net`,
+  "style-src 'self' 'unsafe-inline' https://*.tawk.to https://fonts.googleapis.com",
+  "font-src 'self' data: https://*.tawk.to https://fonts.gstatic.com",
+  // Editors embed images from any https host in blog and page content.
+  `img-src 'self' data: blob: https: ${apiOrigin}`,
+  `media-src 'self' blob: https: ${apiOrigin}`,
+  `connect-src 'self' ${apiOrigin} https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://*.tawk.to wss://*.tawk.to`,
+  "frame-src 'self' https://challenges.cloudflare.com https://maps.google.com https://www.google.com https://*.tawk.to https://www.youtube.com https://www.youtube-nocookie.com",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+].join("; ");
+
+const securityHeaders = [
+  { key: "Content-Security-Policy-Report-Only", value: contentSecurityPolicy },
+  { key: "X-Frame-Options", value: "SAMEORIGIN" },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+];
+
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
+
+  async headers() {
+    return [{ source: "/:path*", headers: securityHeaders }];
+  },
+
   // legacyRedirects is otherwise empty pending the old site's URL audit —
   // see src/config/legacy-routes.ts for both that and its one populated
   // entry (the /trekking-routes-map-of-nepal → /map rename).

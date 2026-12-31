@@ -1,6 +1,7 @@
 import axios, { AxiosError, type AxiosResponse, type InternalAxiosRequestConfig } from "axios";
 import { useAuthStore } from "@/store/auth.store";
 import { PATHS } from "@/constants/PATHS";
+import { loginPathFor } from "@/lib/loginRedirect";
 import { isConnectionError } from "@/lib/connectionError";
 import { toast } from "@/lib/toast";
 
@@ -135,7 +136,7 @@ axiosInstance.interceptors.response.use(
         await useAuthStore.getState().logout();
 
         if (window.location.pathname !== PATHS.LOGIN) {
-          window.location.href = PATHS.LOGIN;
+          window.location.href = loginPathFor(window.location);
         }
       }
 

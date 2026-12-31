@@ -35,6 +35,10 @@ const env = {
   // as GA4_PROPERTY_ID/PACO below.
   REVALIDATION_SECRET: getEnv("REVALIDATION_SECRET", false) || "",
 
+  // Shared with the frontend, which sends it with the partner's real IP
+  // address. Unset: the API only sees the frontend server's address.
+  PORTAL_PROXY_SECRET: getEnv("PORTAL_PROXY_SECRET", false) || "",
+
 } as const;
 
 export default env;

@@ -143,8 +143,8 @@ export class UserController {
     const changedAt = await this.service.changePassword(req.user!.userId, dto);
 
     // The change ends every earlier session; this one continues on a new refresh token.
-    const { userId, email, role, isSuperAdmin } = req.user!;
-    res.cookie(REFRESH_TOKEN_COOKIE, signRefreshToken({ userId, email, role, isSuperAdmin }, changedAt), refreshCookieOptions);
+    const { userId, email, role, isSuperAdmin, sessionId } = req.user!;
+    res.cookie(REFRESH_TOKEN_COOKIE, signRefreshToken({ userId, email, role, isSuperAdmin }, changedAt, sessionId), refreshCookieOptions);
 
     SuccessResponseDto.send(res, {
       message: 'Password changed successfully',

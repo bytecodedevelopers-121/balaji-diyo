@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ReceiptText } from "lucide-react";
 import { SearchInput } from "@/components/table/SearchInput";
@@ -23,7 +22,9 @@ export function PaymentProofsPanel({ partnerId }: { partnerId?: string }) {
   const url = useUrlFilters();
   const canVerify = usePermission("update:b2b_finance");
   const canSeeBooking = usePermission("read:b2b_booking");
-  const [reviewing, setReviewing] = useState<string | null>(null);
+  // In the URL, so the WhatsApp alert's button can open one receipt.
+  const reviewing = url.get("receipt");
+  const setReviewing = (receipt: string | null) => url.set({ receipt, page: url.page });
 
   // The all-agency page is a work queue, so it opens on receipts to verify; an agency's page opens on its full history.
   const initial: ProofStatus | undefined = partnerId ? undefined : "PENDING";

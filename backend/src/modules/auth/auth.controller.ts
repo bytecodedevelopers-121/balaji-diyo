@@ -35,6 +35,11 @@ export class AuthController {
   };
 
   logout = async (req: Request, res: Response) => {
+    const bearer = req.headers.authorization;
+    await this.authService.logout({
+      refresh: req.cookies?.[REFRESH_TOKEN_COOKIE],
+      access: bearer?.startsWith('Bearer ') ? bearer.slice(7) : undefined,
+    });
     res.clearCookie(REFRESH_TOKEN_COOKIE, { path: refreshCookieOptions.path });
 
     SuccessResponseDto.send(res, {
