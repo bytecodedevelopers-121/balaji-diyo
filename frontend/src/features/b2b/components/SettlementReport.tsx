@@ -47,7 +47,7 @@ function Account({ a, from }: { a: StatementAccount; from: string }) {
       )}
       <Card className="print:border-0 print:p-0 print:shadow-none">
         <h2 className="mb-3 font-semibold text-neutral-900">Account activity ({a.currency})</h2>
-        <Table head={["Date", "Details", "Reference", "Charge", "Credit", "Balance"]} right={["Charge", "Credit", "Balance"]} empty={a.entries.length ? undefined : "No activity in this period."}>
+        <Table head={["Date", "Details", "Reference", "Due balance", "Amount received", "Balance"]} right={["Due balance", "Amount received", "Balance"]} empty={a.entries.length ? undefined : "No activity in this period."}>
           <tr><Cell>{formatDate(from)}</Cell><Cell>Opening balance</Cell><Cell /><Cell /><Cell /><Cell money>{m(a.opening)}</Cell></tr>
           {a.entries.map((e) => (
             <tr key={e.id}>

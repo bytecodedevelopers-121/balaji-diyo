@@ -367,6 +367,8 @@ export interface PaymentProof {
   bookingId: string;
   bookingRef: string;
   partner?: { id: string; partnerCode: string; legalName: string; tradeName: string | null };
+  /** Other pending or verified receipts with this reference, any method or agency. Only on a single receipt. */
+  sameReference?: { id: string; bookingRef: string; method: PaymentMethod; status: ProofStatus; agency: string }[];
 }
 
 export interface BookingPayment {

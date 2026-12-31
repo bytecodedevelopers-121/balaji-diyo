@@ -98,6 +98,7 @@ Agencies cannot register themselves: staff create them.
 2. Its first admin is emailed a temporary password, valid 72 hours. If email isn't set up, the password is shown once on the confirmation screen.
 3. Sign in at `/b2b/login` with it: nothing else opens until the admin chooses their own password.
 4. On the agency's page: set its **Pricing**, add **Documents**, then try **Suspend**. Its users keep their sign-in but get `403` on everything except their agency's status.
+5. As the agency's admin, in the portal: **Agency profile → Documents → Upload a document** (name + PDF/JPG/PNG/WebP, max 10 MB). It shows as *Pending* there and on the agency's **Documents** tab in the admin app, where staff **Verify** or **Reject** it. Other roles and suspended agencies can't upload.
 
 ### B. Booking request (portal, as `agent@himalaya-travels.example`)
 1. **Packages → Demo Package.** Pick the first departure (`demo-dep-capped`) and 2 travellers: total **$1,400**, availability *4* (the agency's allotment).

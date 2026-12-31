@@ -75,6 +75,9 @@ fill in real production values). **Never commit any of these.**
   `REVALIDATION_SECRET` matching the backend's. Set `NEXT_PUBLIC_COMPANY_NAME`, `_EMAIL`, `_PHONE`,
   `_ADDRESS` and `_EMERGENCY` too: they are printed on agency invoices, receipts and vouchers
   (read at build time; without them documents show `info@example.com`).
+- `PORTAL_PROXY_SECRET` in both `backend/.env` and `frontend/.env.production` — the same random value
+  (`openssl rand -hex 32`). It lets the API trust the partner's IP address passed on by the portal. Without it the
+  audit log shows the frontend server's address and the per-address sign-in limit is off.
 - `frontend-admin/.env.production` — just `VITE_API_URL=https://api.boundlessadventure.com/api`.
   (Its `.env.example` also lists `VITE_SUPABASE_*` vars — checked, they're
   dead: the only component using Supabase isn't imported anywhere in the
@@ -134,6 +137,63 @@ cd /opt/boundless
 ./deploy/deploy.sh          # everything
 ./deploy/deploy.sh backend  # just one app
 ```
+
+## WhatsApp staff alerts (optional)
+
+The numbers in `WHATSAPP_ADMIN_RECIPIENTS` get a WhatsApp message when an agency submits or resubmits a booking or custom
+request, and when it submits a payment receipt. Messages are queued in the same database transaction as the submission
+(`whatsapp_messages` table), sent every 15 seconds, and retried for about 7 hours. A WhatsApp outage never blocks one.
+
+1. **Sender.** In the Meta app, add a real business phone number under WhatsApp and copy its *Phone number ID*. The free
+   test number only reaches numbers you have added to its recipient list.
+2. **Token.** Business settings > System users: create one, assign it the app and the WhatsApp account, and generate a
+   token with `business_management`, `whatsapp_business_management` and `whatsapp_business_messaging`. Choose the
+   longest expiry offered, and note the date if there is one. The API testing page's token is temporary.
+3. **Templates.** In WhatsApp Manager > Message templates, create the two below: category **Utility**, language
+   **English (US)**. Copy them exactly; the order of the variables matters, and `*stars*` make the labels bold. The last
+   line stays in the body: Meta refuses a body that ends with a variable, and the line is too long for a footer.
+   The button is *Visit website* with a *dynamic* URL and is required. Wait until both are approved.
+
+   **`b2b_booking_approval`**, header (text) `Booking needs your approval`:
+
+   ```
+   *Booking:* {{1}}
+   *Agency:* {{2}}
+   *Trip:* {{3}}
+   *Departs:* {{4}}
+   *Travellers:* {{5}}
+   *Net price:* {{6}}
+
+   Opens this record in the CMS, where you can approve or reject it.
+   ```
+
+   Button `Review booking`: `https://admin.boundlessadventure.com/b2b/bookings/{{1}}`.
+   Samples: BA-1454, Himal Travels, Kailash Mansarovar Yatra 2027, 17 May 2027, 1, USD 2,000.00.
+
+   **`b2b_payment_approval`**, header (text) `Payment needs your approval`:
+
+   ```
+   *Agency:* {{1}}
+   *Pays for:* Booking {{2}}
+   *Amount sent:* {{3}}
+   *Method:* {{4}}
+   *Booking total:* {{5}}
+
+   Opens this record in the CMS, where you can approve or reject it.
+   ```
+
+   Button `Review payment`: `https://admin.boundlessadventure.com/b2b/payment-proofs?receipt={{1}}`.
+   Samples: Himal Travels, BA-1446, USD 1,400.00, Khalti, USD 2,800.00.
+
+   The name and picture at the top of the chat are the phone number's display name and profile, set in WhatsApp Manager.
+4. **Settings.** Fill in the `WHATSAPP_*` values in `backend/.env` (see `.env.example`), set `WHATSAPP_ENABLED=true`, run
+   `npx prisma migrate deploy` and restart the backend.
+5. **Delivery updates.** In the app's WhatsApp > Configuration, set the callback URL to
+   `https://api.boundlessadventure.com/api/webhooks/whatsapp`, the verify token to `WHATSAPP_WEBHOOK_VERIFY_TOKEN`, and
+   subscribe to the `messages` field. Without this, messages still go out but stay at `SENT`.
+
+To see what happened to an alert:
+`SELECT "createdAt", recipient, status, "attemptCount", "lastError" FROM whatsapp_messages ORDER BY "createdAt" DESC LIMIT 20;`
 
 ## Go-live checklist
 

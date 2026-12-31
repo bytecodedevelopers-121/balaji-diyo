@@ -35,10 +35,11 @@ export class B2BTeamRepository {
     return this.prisma.role.findFirst({ where: { id: roleId, b2bPartnerId: partnerId, scope: 'PARTNER' }, select: { id: true, name: true } });
   }
 
+  /** Built-in roles are shared by every agency, so members are counted within this one. */
   listRoles(partnerId: string) {
     return this.prisma.role.findMany({
       where: { scope: 'PARTNER', OR: [{ b2bPartnerId: partnerId }, { b2bPartnerId: null, isSystem: true, name: { not: 'B2B Partner' } }] },
-      select: { id: true, name: true, description: true, isSystem: true, b2bPartnerId: true, permissions: { select: { name: true } }, _count: { select: { users: true } } },
+      select: { id: true, name: true, description: true, isSystem: true, b2bPartnerId: true, permissions: { select: { name: true } }, _count: { select: { users: { where: { b2bPartnerId: partnerId, deletedAt: null } } } } },
       orderBy: [{ isSystem: 'desc' }, { name: 'asc' }],
     });
   }

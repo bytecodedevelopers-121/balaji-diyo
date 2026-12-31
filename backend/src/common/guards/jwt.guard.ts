@@ -27,6 +27,7 @@ export interface AuthUserPayload {
   b2bPartnerStatus: B2BPartnerStatus | null;
   /** Signed in with a system-generated temporary password: everything except changing it is refused. */
   mustChangePassword: boolean;
+  sessionId: string;
   /** True when this agency user may only see bookings they created (booking-agent default; per-user override). */
 }
 
@@ -40,6 +41,7 @@ const PARTNER_ALLOWED_PATHS = /^\/api\/(b2b|auth)(\/|$)|^\/api\/users\/me\//;
 // While an account still holds a temporary password, only identity (/auth/*) and the password change itself are reachable.
 const PASSWORD_CHANGE_ALLOWED_PATHS = /^\/api\/auth(\/|$)|^\/api\/users\/me\/password$/;
 export const PASSWORD_CHANGE_REQUIRED_MESSAGE = 'Choose a new password to continue';
+export const SESSION_ENDED_MESSAGE = 'Your session has ended. Please sign in again.';
 export const TEMP_PASSWORD_EXPIRED_MESSAGE = 'Your temporary password has expired. Please contact us for new login details.';
 
 export const authenticate = async (
@@ -67,6 +69,8 @@ export const authenticate = async (
     if (!payload.userId) {
       throw new ApiError(401, 'Invalid token');
     }
+    // Checked before the query: an undefined id would match any of the user's sessions.
+    if (!payload.sid) throw new ApiError(401, SESSION_ENDED_MESSAGE);
 
     // Optional: Fetch fresh permissions from DB (recommended for security)
     const userWithPermissions = await prisma.user.findUnique({
@@ -78,12 +82,14 @@ export const authenticate = async (
           },
         },
         b2bPartner: { select: { status: true, deletedAt: true } },
+        sessions: { where: { id: payload.sid, expiresAt: { gt: new Date() } }, select: { id: true } },
       },
     });
 
     if (!userWithPermissions || !userWithPermissions.isActive || userWithPermissions.deletedAt) {
       throw new ApiError(401, 'User account is inactive or not found');
     }
+    if (userWithPermissions.sessions.length === 0) throw new ApiError(401, SESSION_ENDED_MESSAGE);
 
     if (userWithPermissions.b2bPartnerId) {
       if (!userWithPermissions.b2bPartner || userWithPermissions.b2bPartner.deletedAt) {
@@ -118,6 +124,7 @@ export const authenticate = async (
       b2bRole: userWithPermissions.b2bRole,
       b2bPartnerStatus: userWithPermissions.b2bPartner?.status ?? null,
       mustChangePassword: userWithPermissions.mustChangePassword,
+      sessionId: payload.sid,
     };
 
     next();

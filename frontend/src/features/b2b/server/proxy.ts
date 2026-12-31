@@ -1,7 +1,7 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { ACCESS_COOKIE, REFRESH_COOKIE, accessCookieOptions, backendUrl, readRefreshToken, refreshAccessToken, refreshCookieOptions } from "./session";
+import { ACCESS_COOKIE, REFRESH_COOKIE, accessCookieOptions, backendUrl, clientIpHeaders, readRefreshToken, refreshAccessToken, refreshCookieOptions } from "./session";
 import { requireCsrfHeader } from "./csrf";
 
 // Only these backend areas are reachable from the browser through the portal.
@@ -53,7 +53,7 @@ export async function proxyToBackend(request: Request, segments: string[], scope
   const send = (bearer: string | undefined) =>
     fetch(target, {
       method: request.method,
-      headers: { Accept: "application/json", ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}), ...(contentType ? { "Content-Type": contentType } : {}) },
+      headers: { Accept: "application/json", ...clientIpHeaders(request), ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}), ...(contentType ? { "Content-Type": contentType } : {}) },
       body,
       cache: "no-store",
       redirect: "manual",

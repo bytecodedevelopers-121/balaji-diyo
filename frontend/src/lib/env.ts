@@ -79,6 +79,8 @@ interface ServerEnv {
   API_URL: string;
   /** Shared secret for the future cache-revalidation webhook (app/api/revalidate). */
   REVALIDATION_SECRET: string;
+  /** Lets the API trust the visitor's IP the partner portal passes on. Optional; must match the backend's. */
+  PORTAL_PROXY_SECRET: string;
 }
 
 let serverEnv: ServerEnv | undefined;
@@ -97,6 +99,7 @@ export function getServerEnv(): ServerEnv {
         "REVALIDATION_SECRET",
         process.env.REVALIDATION_SECRET,
       ),
+      PORTAL_PROXY_SECRET: process.env.PORTAL_PROXY_SECRET ?? "",
     };
   }
   return serverEnv;

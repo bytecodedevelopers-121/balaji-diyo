@@ -4,6 +4,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BookingActionDialog } from "./BookingDialogs";
+import { PaymentProofsPanel } from "./PaymentProofsPanel";
 import { ProofReview } from "./ProofReview";
 import { PartnerMoneyStrip } from "./PartnerMoneyStrip";
 import { SidebarNav } from "@/components/common/layout/sidebar/SidebarNav";
@@ -114,6 +115,21 @@ describe("receipt review", () => {
     expect(screen.getByText(/settles the booking in full/)).toBeInTheDocument();
     await userEvent.click(approve);
     await waitFor(() => expect(bodies).toEqual([{ receivedAmount: 450 }]));
+  });
+
+  it("warns when another receipt carries the same reference", async () => {
+    server.use(http.get(`${API}/payment-proofs/proof-1`, () => ok({ ...proof, sameReference: [{ id: "proof-2", bookingRef: "BA-1449", method: "ESEWA", status: "APPROVED", agency: "Everest Tours" }] })));
+    show(<ProofReview id="proof-1" onClose={vi.fn()} />);
+    expect(await screen.findByText(/UTR-1 is also on BA-1449 \(Everest Tours, eSewa, verified\)/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Approve and apply to booking" })).toBeEnabled();
+  });
+
+  it("opens the receipt named in the link, and closes it", async () => {
+    server.use(http.get(`${API}/payment-proofs`, () => ok({ items: [], meta: { page: 1, perPage: 20, total: 0, totalPages: 0 } })));
+    show(<PaymentProofsPanel />, "/b2b/payment-proofs?receipt=proof-1");
+    expect(await screen.findByText("Payment from Himalaya Travels")).toBeInTheDocument();
+    await userEvent.click(screen.getAllByRole("button", { name: "Close" }).at(-1)!);
+    await waitFor(() => expect(screen.queryByText("Payment from Himalaya Travels")).not.toBeInTheDocument());
   });
 
   it("is read-only without the finance permission", async () => {

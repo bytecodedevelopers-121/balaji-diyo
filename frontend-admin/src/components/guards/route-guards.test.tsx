@@ -1,10 +1,11 @@
 import { RouterProvider, createMemoryRouter } from "react-router-dom";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { PrivateRoute } from "./PrivateRoute";
 import { PermissionRoute } from "./PermissionRoute";
 import { PublicRoute } from "./PublicRoute";
 import { useAuthStore } from "@/store/auth.store";
+import { pathAfterLogin } from "@/lib/loginRedirect";
 import { PATHS } from "@/constants/PATHS";
 
 const initialState = useAuthStore.getInitialState();
@@ -44,6 +45,19 @@ describe("route guards", () => {
 
     expect(await screen.findByText("Login screen")).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/login");
+  });
+
+  it("returns to the page a link asked for after signing in", async () => {
+    useAuthStore.setState({ isLoading: false, isAuthenticated: false });
+    const router = renderRoutes("/dashboard?receipt=p1");
+    expect(await screen.findByText("Login screen")).toBeInTheDocument();
+    act(() => useAuthStore.setState({ isAuthenticated: true }));
+    expect(await screen.findByText("Dashboard screen")).toBeInTheDocument();
+    expect(router.state.location.search).toBe("?receipt=p1");
+  });
+
+  it.each(["https://evil.test", "//evil.test", "/\\evil.test", "/login?next=/login", ""])("ignores an unsafe return address (%s)", (next) => {
+    expect(pathAfterLogin(`?next=${encodeURIComponent(next)}`)).toBe(PATHS.PACKAGES);
   });
 
   it("redirects an authenticated user away from the login page", async () => {

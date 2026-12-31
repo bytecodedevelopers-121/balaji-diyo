@@ -25,6 +25,18 @@ export class B2BPaymentProofRepository {
     return rows[0] ?? null;
   }
 
+  /** Other live receipts with the same reference under any method: possibly one transfer claimed twice. */
+  findSameReference(id: string, referenceNo: string) {
+    return this.db.$queryRaw<{ id: string; method: string; status: string; bookingNumber: number; agency: string }[]>`
+      SELECT p.id, p.method::text AS method, p.status::text AS status, b."bookingNumber", a."legalName" AS agency
+      FROM b2b_payment_proofs p
+      JOIN bookings b ON b.id = p."bookingId"
+      JOIN b2b_partners a ON a.id = p."partnerId"
+      WHERE lower(btrim(p."referenceNo")) = lower(btrim(${referenceNo})) AND p.status <> 'REJECTED' AND p.id <> ${id}
+      ORDER BY p."createdAt" DESC
+      LIMIT 20`;
+  }
+
   /** The booking a receipt wants to pay, with what is still owed (null if it is not this agency's). */
   findBookingForProof(partnerId: string, bookingId: string, owner?: string) {
     return this.db.booking.findFirst({

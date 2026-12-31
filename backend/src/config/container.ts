@@ -151,6 +151,9 @@ import { EmailOutboxRepository } from '../modules/email-template/email-outbox.re
 import { EmailTemplateService } from '../modules/email-template/email-template.service';
 import { EmailOutboxService } from '../modules/email-template/email-outbox.service';
 import { EmailTemplateController } from '../modules/email-template/email-template.controller';
+import { WhatsAppOutboxRepository } from '../modules/whatsapp/whatsapp-outbox.repository';
+import { WhatsAppOutboxService } from '../modules/whatsapp/whatsapp-outbox.service';
+import { WhatsAppWebhookController } from '../modules/whatsapp/whatsapp-webhook.controller';
 import { RedirectManagerRepository } from '../modules/redirect-manager/redirect-manager.repository';
 import { RedirectManagerService } from '../modules/redirect-manager/redirect-manager.service';
 import { RedirectManagerController } from '../modules/redirect-manager/redirect-manager.controller';
@@ -336,6 +339,10 @@ const emailTemplateRepository = new EmailTemplateRepository(prisma);
 const emailOutboxRepository = new EmailOutboxRepository(prisma);
 export const emailOutboxService = new EmailOutboxService(emailOutboxRepository, emailTemplateRepository);
 export const emailTemplateController = new EmailTemplateController(new EmailTemplateService(emailTemplateRepository, emailOutboxRepository));
+
+// ─── WhatsApp Alerts ──────────────────────────────────────────────────────────
+export const whatsappOutboxService = new WhatsAppOutboxService(new WhatsAppOutboxRepository(prisma));
+export const whatsappWebhookController = new WhatsAppWebhookController(whatsappOutboxService);
 
 // ─── Redirect Manager ─────────────────────────────────────────────────────────
 const redirectManagerRepository = new RedirectManagerRepository(prisma);

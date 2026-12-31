@@ -7,7 +7,8 @@ import { docTypeLabel, formatDate } from "../lib/format";
 import { PartnerStatusBadge, RoleBadge } from "./badges";
 import { Alert, Badge, Btn, Card, Centered, EntityHeader, PageHeader, Spinner } from "./ui";
 import { DueStats } from "./DueStats";
-import { useIsPartnerAdmin } from "./session";
+import { AgencyDocumentUpload } from "./AgencyDocumentUpload";
+import { useCan, useIsPartnerAdmin } from "./session";
 import type { MyPartner } from "../types";
 
 function Item({ label, value }: { label: string; value: ReactNode }) {
@@ -22,11 +23,12 @@ function Item({ label, value }: { label: string; value: ReactNode }) {
 /** Everything we hold about the agency: details, account standing and the documents on file. */
 export function ProfileView() {
   const isAdmin = useIsPartnerAdmin();
-  const { data: p, error, loading } = useQuery<MyPartner>("partner-me", () => portal.get<MyPartner>("partner/me"));
+  const canUpload = useCan("update:portal_account");
+  const { data: p, error, loading, reload } = useQuery<MyPartner>("partner-me", () => portal.get<MyPartner>("partner/me"));
   const [fileError, setFileError] = useState<string | null>(null);
 
-  if (loading) return <Centered><Spinner /></Centered>;
-  if (error || !p) return <Alert variant="error">{error ?? "Could not load your profile"}</Alert>;
+  if (loading && !p) return <Centered><Spinner /></Centered>;
+  if (!p) return <Alert variant="error">{error ?? "Could not load your profile"}</Alert>;
 
   return (
     <div className="space-y-6">
@@ -85,7 +87,9 @@ export function ProfileView() {
             ))}
           </ul>
         )}
+        {error && <div className="mt-3"><Alert variant="error">Could not refresh the list: {error}</Alert></div>}
         {fileError && <div className="mt-3"><Alert variant="error" onClose={() => setFileError(null)}>{fileError}</Alert></div>}
+        {canUpload && p.status === "ACTIVE" && <AgencyDocumentUpload onUploaded={reload} />}
         {!isAdmin && <p className="mt-3 text-xs text-neutral-500">Only an agency admin can view documents.</p>}
       </Card>
     </div>

@@ -1,6 +1,6 @@
 // src/pages/auth/LoginPage.tsx
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -17,7 +17,7 @@ import {
   Plane,
 } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
-import { PATHS } from "@/constants/PATHS";
+import { pathAfterLogin } from "@/lib/loginRedirect";
 import type { LoginCredentials } from "@/types/auth";
 
 // ---------------------------------------------------------------------------
@@ -94,6 +94,7 @@ function FlightJourney() {
  */
 export default function LoginPage() {
   const navigate = useNavigate();
+  const { search } = useLocation();
   const login = useAuthStore((s) => s.login);
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -116,7 +117,7 @@ export default function LoginPage() {
       await login(values.email, values.password);
 
       // Partner-agency accounts land on a screen pointing them at the partner portal (see InternalRoute).
-      navigate(PATHS.PACKAGES, { replace: true });
+      navigate(pathAfterLogin(search), { replace: true });
     } catch (error) {
       const message = isAxiosError<{ message?: string }>(error)
         ? (error.response?.data?.message ?? "Invalid email or password.")

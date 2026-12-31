@@ -50,7 +50,7 @@ export function printStatement(s: AccountStatement, company: string): void {
     <h3>Account activity (${esc(a.currency)})</h3>
     ${row("Opening balance", money(a.opening, a.currency))}${row("Bookings charged", money(a.charged, a.currency))}${row("Adjustments", money(a.adjustments, a.currency))}${row("Payments received", money(a.received, a.currency))}${row("Closing balance", money(a.closing, a.currency))}
     ${Number(a.creditHeld) ? row("Credit held (not deducted)", money(a.creditHeld, a.currency)) : ""}${Number(a.retained) ? row("Payments retained on cancelled bookings", money(a.retained, a.currency)) : ""}
-    <table><thead><tr><th>Date</th><th>Details</th><th>Reference</th><th class="r">Charge</th><th class="r">Credit</th><th class="r">Balance</th></tr></thead><tbody>
+    <table><thead><tr><th>Date</th><th>Details</th><th>Reference</th><th class="r">Due balance</th><th class="r">Amount received</th><th class="r">Balance</th></tr></thead><tbody>
     <tr><td>${esc(formatDay(s.period.from))}</td><td>Opening balance</td><td></td><td></td><td></td><td class="r">${esc(money(a.opening, a.currency))}</td></tr>
     ${a.entries.map((e) => `<tr><td>${esc(formatDay(e.date))}</td><td>${esc(e.details)}</td><td>${esc([e.bookingRef, e.receiptNo].filter(Boolean).join(" / "))}</td><td class="r">${esc(side(e.charge, a.currency))}</td><td class="r">${esc(side(e.credit, a.currency))}</td><td class="r">${esc(money(e.balance, a.currency))}</td></tr>`).join("")}
     </tbody></table>`).join("");

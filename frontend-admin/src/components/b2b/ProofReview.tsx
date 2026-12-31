@@ -8,7 +8,7 @@ import { Textarea } from "@/components/ui/Textarea";
 import { AdminButton } from "@/components/b2b/admin-kit";
 import { BalanceBar, PaymentHistoryList } from "@/components/b2b/BookingPayments";
 import { bookingBalance, methodLabel } from "@/components/b2b/booking-money";
-import { formatDateTime, formatDay, formatMoney, fromCents, parseAmount, toCents } from "@/components/b2b/b2b-helpers";
+import { PROOF_STATUS_LABEL, formatDateTime, formatDay, formatMoney, fromCents, parseAmount, toCents } from "@/components/b2b/b2b-helpers";
 import { LoadingBlock, ProofStatusPill, linkClass } from "@/components/b2b/ops-ui";
 import { useB2BAction, useB2BBooking, usePaymentProof, useReceiptFile } from "@/hooks/queries/useB2BOps";
 import { usePermission } from "@/hooks/usePermission";
@@ -102,6 +102,9 @@ function Review({ proof, onClose }: { proof: PaymentProof; onClose: () => void }
       }>
       <div className="space-y-5 text-sm">
         {failure && <Alert variant="error" message={getDetailedErrorMessage(failure)} />}
+        {!!proof.sameReference?.length && (
+          <Alert variant="warning" message={`Reference ${proof.referenceNo} is also on ${proof.sameReference.map((p) => `${p.bookingRef} (${p.agency}, ${methodLabel(p.method)}, ${PROOF_STATUS_LABEL[p.status].toLowerCase()})`).join("; ")}. Check your statement: one transfer may have been claimed more than once.`} />
+        )}
         <div className="grid gap-6 lg:grid-cols-2">
           <ReceiptPreview proof={proof} />
           <div className="space-y-5">

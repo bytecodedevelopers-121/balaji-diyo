@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { ACCESS_COOKIE, REFRESH_COOKIE, accessCookieOptions, backendUrl, readRefreshToken, refreshCookieOptions } from "@/features/b2b/server/session";
+import { ACCESS_COOKIE, REFRESH_COOKIE, accessCookieOptions, backendUrl, clientIpHeaders, endBackendSession, readRefreshToken, refreshCookieOptions } from "@/features/b2b/server/session";
 import { requireCsrfHeader } from "@/features/b2b/server/csrf";
 
 interface Envelope<T> { data?: T; message?: string; errors?: unknown }
@@ -17,7 +17,7 @@ export async function POST(request: Request) {
 
   const login = await fetch(backendUrl("/auth/login"), {
     method: "POST",
-    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    headers: { "Content-Type": "application/json", Accept: "application/json", ...clientIpHeaders(request) },
     body: JSON.stringify({ email: credentials.email, password: credentials.password }),
     cache: "no-store",
   });
@@ -32,9 +32,11 @@ export async function POST(request: Request) {
 
   const me = await fetch(backendUrl("/auth/me"), { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" });
   const meBody = (await me.json().catch(() => ({}))) as Envelope<Me>;
-  if (!me.ok || !meBody.data) return fail(401, "Invalid email or password");
-  // Staff work in the admin app. No cookie is set, so the session just issued is dropped here.
-  if (!meBody.data.b2bPartnerId) return fail(403, "This sign-in is for partner agencies. Balaji Diyo staff sign in to the admin app.");
+  // No cookie is set below, so the session just issued would otherwise stay open unused.
+  const drop = () => endBackendSession({ access: accessToken, refresh: refreshToken ?? undefined });
+  if (!me.ok || !meBody.data) { await drop(); return fail(401, "Invalid email or password"); }
+  // Staff work in the admin app.
+  if (!meBody.data.b2bPartnerId) { await drop(); return fail(403, "This sign-in is for partner agencies. Balaji Diyo staff sign in to the admin app."); }
 
   const res = NextResponse.json({ status: "success", statusCode: 200, message: "Signed in", data: { user: meBody.data } });
   res.cookies.set(ACCESS_COOKIE, accessToken, accessCookieOptions());

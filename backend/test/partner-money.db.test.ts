@@ -6,6 +6,7 @@ import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
+import { sessionToken } from './session-token';
 
 const url = process.env.TEST_DATABASE_URL;
 const opts = { skip: url ? false : 'TEST_DATABASE_URL is not set' };
@@ -66,7 +67,6 @@ before(async () => {
   const { default: express } = await import('express');
   const { default: routes } = await import('../src/routes/index');
   const { errorHandler } = await import('../src/common/middleware/error.middleware');
-  const jwt = (await import('jsonwebtoken')).default;
 
   const category = await prisma.category.create({ data: { title: `Dest ${RUN}`, type: { create: { key: `type-${RUN}`, name: "Destination" } } } as never });
   packageId = (await prisma.package.create({ data: { title: 'Kailash', price: 100, duration: 5, durationType: 'days', destinationId: category.id } as never })).id;
@@ -83,7 +83,7 @@ before(async () => {
     }
     const role = await prisma.role.create({ data: { name: `${name}-${RUN}`, permissions: { connect: links } } as never });
     const user = await prisma.user.create({ data: { email: `${name}-${RUN}@example.test`, password: 'x', firstName: name, lastName: 'T', roleId: role.id, isActive: true } as never });
-    tokens[name] = jwt.sign({ userId: user.id, email: user.email }, 'test-only', { expiresIn: '10m' });
+    tokens[name] = await sessionToken(prisma, user);
   }
   const app = express();
   app.use(express.json());
@@ -303,13 +303,12 @@ test('statement: approval, part payment and cancellation, with every receipt wha
 });
 
 test('the agency sees its own statement, without reviewer names', opts, async () => {
-  const jwt = (await import('jsonwebtoken')).default;
   const p = await partner();
   await pay(p.id, (await booking(p.id)).id, 25);
   const permission = await prisma.permission.upsert({ where: { name: 'read:portal_finance' }, update: {}, create: { action: 'read', subject: 'portal_finance', name: 'read:portal_finance' } });
   const role = await prisma.role.create({ data: { name: `payer-${RUN}`, permissions: { connect: { id: permission.id } } } as never });
   const user = await prisma.user.create({ data: { email: `payer-${RUN}@example.test`, password: 'x', firstName: 'P', lastName: 'T', roleId: role.id, isActive: true, b2bPartnerId: p.id } as never });
-  tokens.payer = jwt.sign({ userId: user.id, email: user.email }, 'test-only', { expiresIn: '10m' });
+  tokens.payer = await sessionToken(prisma, user);
   const res = await call('payer', 'GET', '/../../b2b/settlements/summary');
   assert.equal(res.status, 200, res.text);
   assert.deepEqual([res.json.data.accounts[0].closing, res.json.data.receipts.length], ['75', 1]);
@@ -320,13 +319,12 @@ test('the agency sees its own statement, without reviewer names', opts, async ()
 });
 
 test('an agency booking always waits for staff approval, which takes the seats and makes it due', opts, async () => {
-  const jwt = (await import('jsonwebtoken')).default;
   const p = await partner();
   await prisma.b2BPartner.update({ where: { id: p.id }, data: { status: 'ACTIVE' } });
   const permission = await prisma.permission.upsert({ where: { name: 'create:portal_booking' }, update: {}, create: { action: 'create', subject: 'portal_booking', name: 'create:portal_booking' } });
   const role = await prisma.role.create({ data: { name: `agent-${RUN}`, permissions: { connect: { id: permission.id } } } as never });
   const user = await prisma.user.create({ data: { email: `agent-${RUN}@example.test`, password: 'x', firstName: 'A', lastName: 'T', roleId: role.id, isActive: true, b2bPartnerId: p.id } as never });
-  tokens.agent = jwt.sign({ userId: user.id, email: user.email }, 'test-only', { expiresIn: '10m' });
+  tokens.agent = await sessionToken(prisma, user);
   await prisma.package.update({ where: { id: packageId }, data: { b2bNetPrice: 100 } as never });
   const departure = await prisma.departure.create({ data: { packageId, departureDate: days(20), departureCost: 100, departureStatus: 'available', totalSeats: 5 } as never });
   const body = { departureId: departure.id, paxCount: 1, travellers: [{ fullName: 'Guest', email: 'g@example.test', nationality: 'Nepal', countryCode: '+977', mobileNumber: '9800000000', passportNo: 'P1234567' }] };

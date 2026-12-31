@@ -4,9 +4,10 @@ import { PaginationDto, PaginationQueryDto } from '../../common/dto/pagination.d
 import { sendMail } from '../../lib/mail';
 import { buildAuditEntry } from '../b2b-common/b2b-audit';
 import { KycStorage } from '../b2b-common/b2b-kyc-storage';
-import { Dec } from '../b2b-common/b2b-money';
+import { Dec, displayMoney } from '../b2b-common/b2b-money';
 import { DUE_STATUSES, B2BFinanceRepository, FinanceTx } from '../b2b-finance/b2b-finance.repository';
 import { assertSettlesIn } from '../b2b-finance/settlement-currency';
+import { paymentAlert } from '../whatsapp/whatsapp.templates';
 import { B2BPaymentProofRepository } from './b2b-payment-proof.repository';
 import type { ApproveProofDtoType, ProofListQueryDtoType, RejectProofDtoType, SubmitProofDtoType } from './dto';
 
@@ -62,8 +63,13 @@ export class B2BPaymentProofService {
           actorType: 'user', actorId: actor.userId, action: 'payment_proof.submitted', title: 'Payment proof submitted',
           category: 'b2b_payment', categoryId: partnerId, data: { proofId: proof.id, method: dto.method, referenceNo: dto.referenceNo, amount: dto.amount.toString(), bookingId: b.id },
         }));
+        const bookingRef = `BA-${b.bookingNumber}`;
+        await tx.queueWhatsAppAlert(paymentAlert({
+          proofId: proof.id, agencyName: partner.legalName, bookingRef, method: dto.method,
+          amountSent: displayMoney(partner.currency, dto.amount), bookingTotal: displayMoney(b.currency ?? partner.currency, b.netPayable ?? 0),
+        }));
         const { fileUrl: _key, ...view } = proof;
-        return { ...view, hasReceipt: true, bookingRef: `BA-${b.bookingNumber}` };
+        return { ...view, hasReceipt: true, bookingRef };
       });
     } catch (e) {
       await this.storage.removeQuietly([stored.fileUrl]);
@@ -127,7 +133,9 @@ export class B2BPaymentProofService {
   async get(id: string) {
     const proof = await this.repository.findById(id);
     if (!proof) throw new ApiError(404, 'Payment proof not found');
-    return toView(proof);
+    // The unique index covers one method only: providers number independently, so a match elsewhere is a warning, not an error.
+    const same = await this.repository.findSameReference(id, proof.referenceNo);
+    return { ...toView(proof), sameReference: same.map(({ bookingNumber, ...p }) => ({ ...p, bookingRef: `BA-${bookingNumber}` })) };
   }
 
   async getFile(id: string) {

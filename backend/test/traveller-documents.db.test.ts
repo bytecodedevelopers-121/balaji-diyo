@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
+import { sessionToken } from './session-token';
 
 const url = process.env.TEST_DATABASE_URL;
 const opts = { skip: url ? false : 'TEST_DATABASE_URL is not set' };
@@ -31,7 +32,6 @@ before(async () => {
   const { default: routes } = await import('../src/routes/index');
   const { errorHandler } = await import('../src/common/middleware/error.middleware');
   const { PRIVATE_ROOT } = await import('../src/config/storage');
-  const jwt = (await import('jsonwebtoken')).default;
 
   const category = await prisma.category.create({ data: { title: `Docs ${RUN}`, type: { create: { key: `docs-${RUN}`, name: 'Destination' } } } as never });
   const pkg = await prisma.package.create({ data: { title: 'Pokhara', price: 100, duration: 5, durationType: 'days', destinationId: category.id } as never });
@@ -46,7 +46,7 @@ before(async () => {
   }
   const role = await prisma.role.create({ data: { name: `docs-${RUN}`, permissions: { connect: links } } as never });
   const user = await prisma.user.create({ data: { email: `docs-${RUN}@example.test`, password: 'x', firstName: 'D', lastName: 'T', roleId: role.id, isActive: true, b2bPartnerId: partner.id } as never });
-  auth = { authorization: `Bearer ${jwt.sign({ userId: user.id, email: user.email }, 'test-only', { expiresIn: '10m' })}` };
+  auth = { authorization: `Bearer ${await sessionToken(prisma, user)}` };
   const b = await prisma.booking.create({
     data: {
       packageId: pkg.id, startDate: new Date(Date.now() + 20 * 86_400_000), endDate: new Date(Date.now() + 25 * 86_400_000), numberOfTraveller: 1, fullName: 'Lead', email: 'l@example.test', nationality: 'Nepal', countryCode: '+977',

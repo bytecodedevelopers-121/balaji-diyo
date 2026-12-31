@@ -56,7 +56,7 @@ export class B2BSettlementService {
   async exportCsv(partnerId: string, period: Period, viewer: 'staff' | 'partner'): Promise<string> {
     const s = await this.statement(partnerId, period, viewer);
     const day = (d: Date | null) => (d ? utcDay(d) : '');
-    const header = ['section', 'currency', 'date_utc', 'type', 'booking', 'reference', 'details', 'charge', 'credit', 'balance', 'receipt_status', 'amount_sent', 'amount_verified', 'decided_utc', ...(viewer === 'staff' ? ['reviewed_by'] : [])];
+    const header = ['section', 'currency', 'date_utc', 'type', 'booking', 'reference', 'details', 'due_balance', 'amount_received', 'balance', 'receipt_status', 'amount_sent', 'amount_verified', 'decided_utc', ...(viewer === 'staff' ? ['reviewed_by'] : [])];
     const rows = [
       ...s.accounts.flatMap((a) => [
         ['ACCOUNT', a.currency, day(s.period.from), 'OPENING_BALANCE', '', '', 'Opening balance', '', '', a.opening.toFixed(2)],

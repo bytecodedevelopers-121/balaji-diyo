@@ -5,7 +5,8 @@ import env from "./config/env";
 import { ensureUploadFolders } from "./config/storage";
 import { startBookingPaymentScheduler } from "./modules/b2b-booking/b2b-booking.scheduler";
 import { startEmailOutboxScheduler } from "./modules/email-template/email-outbox.scheduler";
-import { b2bBookingService, emailOutboxService } from "./config/container";
+import { startWhatsAppOutboxScheduler } from "./modules/whatsapp/whatsapp-outbox.scheduler";
+import { b2bBookingService, emailOutboxService, whatsappOutboxService } from "./config/container";
 import { syncBuiltInPartnerRoles } from "./modules/b2b-common/b2b-permissions";
 // ── Crash guards ───────────────────────────────────────────────────────────
 process.on("uncaughtException", (err: Error) => {
@@ -70,6 +71,7 @@ async function startServer() {
 
     startBookingPaymentScheduler(b2bBookingService, (err) => console.error("❌ Booking payment sweep failed:", err));
     startEmailOutboxScheduler(emailOutboxService, (err) => console.error("❌ Email queue run failed:", err));
+    startWhatsAppOutboxScheduler(whatsappOutboxService, (err) => console.error("❌ WhatsApp queue run failed:", err));
 
     process.on("SIGTERM", () => shutdown("SIGTERM", server));
     process.on("SIGINT", () => shutdown("SIGINT", server));

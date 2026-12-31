@@ -12,6 +12,7 @@ import { globalLimiter, speedLimiter } from "./config/rate-limit";
 import { PUBLIC_ROOT } from "./config/storage";
 
 import apiRoutes from "./routes/index";
+import { portalClientIp } from "./common/middleware/portal-client-ip.middleware";
 import { requestId } from "./common/middleware/request-id.middleware";
 import { httpLogger } from "./common/utils/logger";
 import { notFound } from "./common/middleware/not-found.middleware";
@@ -21,6 +22,7 @@ const app = express();
 
 // ── Trust proxy (correct IP behind nginx / ELB) ────────────────────────────
 app.set("trust proxy", appConfig.trustProxy);
+app.use(portalClientIp);
 
 // ── Security ───────────────────────────────────────────────────────────────
 app.use(helmet(helmetOptions));
@@ -32,6 +34,8 @@ app.use(requestId);
 
 // ── Parsing ────────────────────────────────────────────────────────────────
 app.use(cookieParser());
+// Meta signs the exact bytes of its webhook calls, so this route must run before the JSON parser.
+app.use("/api/webhooks/whatsapp", express.raw({ type: "application/json", limit: "3mb" }));
 app.use(express.json({ limit: appConfig.bodyLimit }));
 app.use(express.urlencoded({ extended: true, limit: appConfig.bodyLimit }));
 

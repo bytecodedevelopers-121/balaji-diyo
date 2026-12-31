@@ -1,3 +1,4 @@
+import { currentClientIp } from '../../common/utils/request-context';
 import { Prisma } from '@prisma/client';
 
 export type B2BAuditAction =
@@ -7,6 +8,7 @@ export type B2BAuditAction =
   | 'partner.created_by_staff'
   | 'partner.password_reset_issued'
   | 'partner.kyc_uploaded_by_staff'
+  | 'partner.kyc_uploaded_by_agency'
   | 'partner.kyc_document_updated'
   | 'partner.kyc_document_verified'
   | 'partner.kyc_document_rejected'
@@ -85,5 +87,6 @@ export const buildAuditEntry = (a: AuditInput): Prisma.ActivityLogUncheckedCreat
   actionCategoryKey: a.category,
   actionCategoryId: a.categoryId,
   partnerId: agencyOf(a),
+  ipAddress: currentClientIp(),
   ...(a.data !== undefined ? { actionData: a.data } : {}),
 });

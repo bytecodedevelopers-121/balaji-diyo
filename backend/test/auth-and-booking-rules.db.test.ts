@@ -8,6 +8,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
+import { sessionToken } from './session-token';
 
 const url = process.env.TEST_DATABASE_URL;
 const opts = { skip: url ? false : 'TEST_DATABASE_URL is not set' };
@@ -27,7 +28,7 @@ let base = '';
 let packageId = '';
 let partnerId = '';
 let passwordHash = '';
-let sign: (user: { id: string; email: string }) => string;
+let sign: (user: { id: string; email: string }) => Promise<string>;
 let staff = '';
 let agent = '';
 let n = 0;
@@ -72,16 +73,15 @@ before(async () => {
   const { default: cookieParser } = await import('cookie-parser');
   const { default: routes } = await import('../src/routes/index');
   const { errorHandler } = await import('../src/common/middleware/error.middleware');
-  const jwt = (await import('jsonwebtoken')).default;
   passwordHash = await (await import('bcrypt')).default.hash(PASSWORD, 4);
-  sign = (u) => jwt.sign({ userId: u.id, email: u.email }, 'test-only', { expiresIn: '10m' });
+  sign = (u) => sessionToken(prisma, u);
 
   const category = await prisma.category.create({ data: { title: `Dest ${RUN}`, type: { create: { key: `type-${RUN}`, name: 'Destination' } } } as never });
   packageId = (await prisma.package.create({ data: { title: 'Mustang', price: 100, duration: 5, durationType: 'days', destinationId: category.id } as never })).id;
   partnerId = (await prisma.b2BPartner.create({ data: { partnerCode: `R-${RUN}`, legalName: 'Rules Agency', email: `r-${RUN}@example.test`, country: 'Nepal', currency: 'USD', status: 'ACTIVE' } })).id;
   await prisma.b2BPartnerPackagePrice.create({ data: { partnerId, packageId, priceUsd: 100 } });
-  staff = sign(await user(['read:b2b_booking', 'update:b2b_booking', 'update:user']));
-  agent = sign(await user(['read:portal_booking', 'create:portal_booking', 'create:portal_finance'], { b2bPartnerId: partnerId }));
+  staff = await sign(await user(['read:b2b_booking', 'update:b2b_booking', 'update:user']));
+  agent = await sign(await user(['read:portal_booking', 'create:portal_booking', 'create:portal_finance'], { b2bPartnerId: partnerId }));
 
   const app = express();
   app.use(cookieParser());
@@ -111,7 +111,7 @@ test('nobody can create an account anonymously', opts, async () => {
 
 test('repeated wrong passwords lock that account only', opts, async () => {
   const [a, b] = [await user([]), await user([])];
-  for (let i = 0; i < 20; i++) assert.equal((await login(a.email, 'Wrong#1234')).status, 401);
+  for (let i = 0; i < 10; i++) assert.equal((await login(a.email, 'Wrong#1234')).status, 401);
   assert.equal((await login(a.email.toUpperCase(), PASSWORD)).status, 429);
   assert.equal((await login(b.email, PASSWORD)).status, 200);
 });
@@ -128,12 +128,12 @@ test('changing a password ends other sessions and keeps the current one', opts, 
 
 test('a role without booking permission cannot read bookings or clients', opts, async () => {
   const b = await booking();
-  const none = sign(await user(['read:portal_team'], { b2bPartnerId: partnerId }));
+  const none = await sign(await user(['read:portal_team'], { b2bPartnerId: partnerId }));
   for (const path of ['/b2b/bookings', `/b2b/bookings/${b.id}`, '/b2b/clients']) {
     assert.equal((await call(none, 'GET', path)).status, 403, path);
     assert.equal((await call(agent, 'GET', path)).status, 200, path);
   }
-  const payer = sign(await user(['create:portal_finance'], { b2bPartnerId: partnerId }));
+  const payer = await sign(await user(['create:portal_finance'], { b2bPartnerId: partnerId }));
   assert.equal((await call(payer, 'GET', '/b2b/bookings')).status, 200);
   assert.equal((await call(payer, 'GET', '/b2b/clients')).status, 403);
 });

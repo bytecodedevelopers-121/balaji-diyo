@@ -3,6 +3,7 @@ import { InventoryTx } from '../b2b-inventory/b2b-inventory.repository';
 import { Dec } from '../b2b-common/b2b-money';
 import type { LockedPartner } from './settlement-currency';
 import { enqueueEmail } from '../email-template/email-outbox.repository';
+import { enqueueStaffAlert } from '../whatsapp/whatsapp-outbox.repository';
 
 interface RawPartnerRow {
   id: string;
@@ -169,12 +170,16 @@ export class FinanceTx extends InventoryTx {
     return this.tx.b2BBookingAmendment.update({ where: { id }, data });
   }
 
-  // ── staff emails ────────────────────────────────────────────────────────
+  // ── staff alerts ────────────────────────────────────────────────────────
   queueEmail(input: Parameters<typeof enqueueEmail>[1]) {
     return enqueueEmail(this.tx, input);
   }
 
-  /** Names for the "booking submitted" email. */
+  queueWhatsAppAlert(alert: Parameters<typeof enqueueStaffAlert>[1]) {
+    return enqueueStaffAlert(this.tx, alert);
+  }
+
+  /** Names for the "booking submitted" alerts. */
   async findSubmitter(partnerId: string, userId: string): Promise<{ agencyName: string; submittedBy: string }> {
     const [agency, user] = await Promise.all([
       this.tx.b2BPartner.findUnique({ where: { id: partnerId }, select: { legalName: true } }),
